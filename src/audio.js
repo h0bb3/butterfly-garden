@@ -48,9 +48,15 @@ export function createAudio(ctx) {
     const pink = noiseBuffer(6, true), white = noiseBuffer(3, false);
     const half = ac.createConstantSource(); half.offset.value = 0.5; half.start();
 
-    // a little air: a short feedback delay, filtered, that the birds and the bee sit in
-    const room = ac.createDelay(1), fb = gain(0.32), rf = filt('lowpass', 2600), wet = gain(0.5);
-    room.delayTime.value = 0.19; room.connect(rf).connect(fb).connect(room); rf.connect(wet).connect(master);
+    // open air: a diffuse reverb from a generated impulse (decaying noise that darkens as it fades), so birds
+    // and the bee sound like they are out in the meadow and not in a tin can
+    const room = ac.createConvolver(), irN = ac.sampleRate * 1.8 | 0, ir = ac.createBuffer(2, irN, ac.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = ir.getChannelData(c); let lp = 0;
+      for (let i = 0; i < irN; i++) { const k = i / irN, a = 0.6 - 0.55 * k; lp += (Math.random() * 2 - 1 - lp) * a; d[i] = lp * Math.pow(1 - k, 3) * (i < 300 ? i / 300 : 1); }
+    }
+    room.buffer = ir;
+    const wet = gain(0.55); room.connect(wet).connect(master);
 
     // wind: a low roar that grows with height and speed, and the hiss of grass blades near the ground
     windLoF = filt('lowpass', 380, 0.5); windLo = gain(0);
@@ -80,39 +86,46 @@ export function createAudio(ctx) {
     beeF = filt('lowpass', 700, 2.5); bee = gain(0); beeP = new StereoPannerNode(ac);
     b1.connect(beeF); b2.connect(beeF); beeF.connect(bee).connect(beeP); beeP.connect(master); beeP.connect(room);
 
-    // songbirds: each is one sine with a fast vibrato; songs are scheduled as frequency and gain automation
+    // songbirds: a near-pure tone with faint harmonics, plus a narrow band of breath noise that follows its pitch,
+    // with a slow shallow vibrato; songs are scheduled as gliding frequency and soft gain automation
+    const wave = ac.createPeriodicWave(new Float32Array([0, 0, 0, 0]), new Float32Array([0, 1, 0.09, 0.025]));
     for (let i = 0; i < 3; i++) {
-      const o = osc('sine', 3000), vib = osc('sine', 40), vg = gain(0), g = gain(0), p = new StereoPannerNode(ac), lp = filt('lowpass', 7000, 0.5);
+      const o = osc('sine', 3000), vib = osc('sine', 12), vg = gain(0), g = gain(0), p = new StereoPannerNode(ac), lp = filt('lowpass', 7000, 0.5);
+      o.setPeriodicWave(wave);
+      const br = src(white), bf = filt('bandpass', 3000, 9), bg = gain(0.5);
       vib.connect(vg).connect(o.frequency);
+      br.connect(bf).connect(bg).connect(g);
       o.connect(g).connect(lp).connect(p); p.connect(master); p.connect(room);
-      birds.push({ o, vib, vg, g, p, lp, next: 2 + i * 3.5 + rnd(0, 3) });
+      birds.push({ o, bf, vib, vg, g, p, lp, dry: 1, next: 2 + i * 3.5 + rnd(0, 3) });
     }
     master.gain.setTargetAtTime(on ? 1.5 : 0, ac.currentTime, 1.2);
   }
 
   // one phrase of song, starting at t0; returns its length (s)
   function sing(b, t0) {
-    const { o, vg, g, vib, p, lp } = b, F = o.frequency, A = g.gain;
+    const { o, bf, vg, g, vib, p, lp } = b, F = o.frequency, B = bf.frequency, A = g.gain;
     const kind = Math.random(), dist = rnd(0, 1);
     p.pan.setValueAtTime(rnd(-0.9, 0.9), t0);
     lp.frequency.setValueAtTime(7500 - 4500 * dist, t0);
     const vol = 0.11 * (1 - 0.7 * dist);
     let t = t0;
+    // a note glides (curved, not linear) from f0 to f1 and swells in and out; vd = vibrato depth as a fraction of f
     const note = (f0, f1, d, v, vd, vr) => {
-      F.setValueAtTime(f0, t); F.exponentialRampToValueAtTime(f1, t + d);
-      vib.frequency.setValueAtTime(vr, t); vg.gain.setValueAtTime(vd, t);
-      A.setValueAtTime(0, t); A.linearRampToValueAtTime(v, t + Math.min(0.012, d * 0.3)); A.setTargetAtTime(0, t + d * 0.7, d * 0.12);
+      F.setTargetAtTime(f0, t, 0.003); F.setTargetAtTime(f1, t + d * 0.15, d * 0.35);
+      B.setTargetAtTime(f0, t, 0.003); B.setTargetAtTime(f1, t + d * 0.15, d * 0.35);
+      vib.frequency.setValueAtTime(vr, t); vg.gain.setTargetAtTime(vd * f0, t, 0.01);
+      A.setTargetAtTime(v, t, d * 0.12); A.setTargetAtTime(0, t + d * 0.55, d * 0.16);
       t += d;
     };
     if (kind < 0.4) {                       // warble: a run of short sweeping notes
       const n = 5 + (Math.random() * 6 | 0), base = rnd(2600, 3800);
-      for (let i = 0; i < n; i++) { const f = base * rnd(0.75, 1.35); note(f, f * rnd(0.8, 1.3), rnd(0.06, 0.13), vol * rnd(0.6, 1), rnd(30, 140), rnd(25, 60)); t += rnd(0.01, 0.06); }
+      for (let i = 0; i < n; i++) { const f = base * rnd(0.75, 1.35); note(f, f * rnd(0.8, 1.3), rnd(0.07, 0.15), vol * rnd(0.6, 1), rnd(0, 0.012), rnd(9, 18)); t += rnd(0.01, 0.06); }
     } else if (kind < 0.7) {                // trill: one note repeated fast, rising or falling
       const n = 8 + (Math.random() * 10 | 0), f = rnd(3800, 5600), dir = rnd(0.97, 1.03);
-      for (let i = 0; i < n; i++) { const fi = f * Math.pow(dir, i); note(fi * 1.15, fi * 0.85, 0.035, vol * 0.8, 0, 30); t += 0.022; }
+      for (let i = 0; i < n; i++) { const fi = f * Math.pow(dir, i); note(fi * 1.12, fi * 0.9, 0.045, vol * 0.8, 0, 10); t += 0.02; }
     } else {                                // fluted call: two or three mellow slurred notes, blackbird-like
       const n = 2 + (Math.random() * 2 | 0), base = rnd(1700, 2500);
-      for (let i = 0; i < n; i++) { const f = base * rnd(0.85, 1.25); note(f, f * rnd(0.9, 1.15), rnd(0.18, 0.32), vol * 1.2, rnd(8, 25), rnd(6, 9)); t += rnd(0.04, 0.12); }
+      for (let i = 0; i < n; i++) { const f = base * rnd(0.85, 1.25); note(f, f * rnd(0.9, 1.15), rnd(0.2, 0.36), vol * 1.2, rnd(0.004, 0.01), rnd(5, 7)); t += rnd(0.04, 0.12); }
     }
     return t - t0;
   }
