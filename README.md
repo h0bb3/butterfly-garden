@@ -12,8 +12,9 @@ A real-time WebGPU fantasy meadow seen through the senses of a butterfly. It has
 | Shift | Fly faster |
 | F | Automatic flight along the scripted path |
 | V | Toggle the butterfly senses |
+| M | Sound on / off (procedural Web Audio ambience; starts on the first click or tap) |
 | B | 60 s benchmark (GPU ms average / p99 / max shown at the end) |
-| Touch | Left stick flies (push past the rim to speed up), drag looks, ▲ ▼ rise / descend, buttons for guided flight and senses |
+| Touch | Left stick flies (push past the rim to speed up), drag looks, ▲ ▼ rise / descend, buttons for guided flight, senses and sound |
 
 Vertical reel (1080×1920): [download from the v1.0 release](https://github.com/h0bb3/butterfly-garden/releases/download/v1.0/reel.mp4), made with `tools/reel.py`. Videos are kept out of git: upload new cuts as release assets. The original prompt is in [PROMPT.md](PROMPT.md).
 
@@ -37,7 +38,7 @@ All ten scene modules are built and integrated, and the page is deployed. Three 
    - Run `python tools/review.py meadow.html --out review/round1 --video 30`. It renders the six fixed poses, consecutive-frame bursts, storyboards, motion sheets and an mp4.
    - Give `review/round1` to a fresh agent that sees only the images. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
    - Fix everything above "minor", then repeat until the critic reports nothing above minor.
-4. **Rebuild, commit and push:** `python tools/build.py` → `meadow.html`, then commit and push. If the 213 KB size changes, update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
+4. **Rebuild, commit and push:** `python tools/build.py` → `meadow.html`, then commit and push. If the size changes (224 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
 
 ---
 

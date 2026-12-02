@@ -55,7 +55,7 @@ fn breeze(p: vec3f, back: f32) -> vec3f {
   let a = textureSampleLevel(noiseTex, sampRepeat, q * 0.0062, 2.0).r;
   let n = textureSampleLevel(noiseTex, sampRepeat, q * 0.031 + vec2f(0.37, 0.11), 4.5);
   let gust = saturate(a * 1.9 - 0.45) * (0.5 + n.g);
-  let hv = (d * (0.4 + 1.2 * gust) + vec2f(-d.y, d.x) * ((n.a - 0.5) * 1.6 * (0.25 + 0.6 * gust))) * G.wind.z;
+  let hv = (d * (0.4 + 1.2 * gust) + vec2f(-d.y, d.x) * ((n.r - 0.5) * 1.6 * (0.25 + 0.6 * gust))) * G.wind.z;
   return vec3f(hv.x, (n.b - 0.55) * 0.3 * G.wind.z, hv.y);
 }
 // Air velocity at p, `back` seconds ago: the wind scaled by wf, plus eddies of two sizes as strong as the gusts.

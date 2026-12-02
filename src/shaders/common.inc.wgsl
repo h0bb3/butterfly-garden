@@ -72,12 +72,15 @@ fn terrainNormal(xz: vec2f) -> vec3f {
 fn meadowHeight(d: vec4f) -> f32 { return saturate(d.g * 2.5) * (0.30 + 0.38 * d.g + 0.36 * d.a); }
 
 // ---- wind ----
+// Detail fetches use a blurred mip: at gust speed the finest octaves would sweep past a point 10-25 times a second
+// and make everything twitch. Mip 3.5 keeps them to slow, rolling motion.
+const WIND_LOD = 3.5;
 // Travelling gust field, 0 .. ~1.4 (dimensionless). Cheap: two noise fetches. Scale your sway by G.wind.z.
 fn gustAt(xz: vec2f) -> f32 {
   let t = G.camPos.w;
   let q = xz - G.wind.xy * (t * G.wind.w);
-  let a = textureSampleLevel(noiseTex, sampRepeat, q * 0.0062, 0.0).r;
-  let b = textureSampleLevel(noiseTex, sampRepeat, q * 0.031 + vec2f(0.37, 0.11), 0.0).g;
+  let a = textureSampleLevel(noiseTex, sampRepeat, q * 0.0062, 1.0).r;
+  let b = textureSampleLevel(noiseTex, sampRepeat, q * 0.031 + vec2f(0.37, 0.11), WIND_LOD).g;
   return saturate(a * 1.9 - 0.45) * (0.5 + b);
 }
 // Wind velocity (m/s) at a world position: mean flow + gusts + lateral meander + a little lift.
@@ -86,10 +89,10 @@ fn windAt(p: vec3f) -> vec3f {
   let t = G.camPos.w;
   let d = G.wind.xy;
   let q = p.xz - d * (t * G.wind.w);
-  let a = textureSampleLevel(noiseTex, sampRepeat, q * 0.0062, 0.0).r;
-  let n = textureSampleLevel(noiseTex, sampRepeat, q * 0.031 + vec2f(0.37, 0.11), 0.0);
+  let a = textureSampleLevel(noiseTex, sampRepeat, q * 0.0062, 1.0).r;
+  let n = textureSampleLevel(noiseTex, sampRepeat, q * 0.031 + vec2f(0.37, 0.11), WIND_LOD);
   let gust = saturate(a * 1.9 - 0.45) * (0.5 + n.g);
-  let side = vec2f(-d.y, d.x) * ((n.a - 0.5) * 1.6);
+  let side = vec2f(-d.y, d.x) * ((n.r - 0.5) * 1.6);   // r: the broadest detail channel
   let hv = (d * (0.4 + 1.2 * gust) + side * (0.25 + 0.6 * gust)) * G.wind.z;
   return vec3f(hv.x, (n.b - 0.55) * 0.3 * G.wind.z, hv.y);
 }

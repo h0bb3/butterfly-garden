@@ -10,5 +10,6 @@ import { createFauna } from './fauna.js';
 import { createClouds } from './clouds.js';
 import { createVolumetric } from './volumetric.js';
 import { createParticles } from './particles.js';
+import { createAudio } from './audio.js';
 
-start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles]);
+start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles, createAudio]);

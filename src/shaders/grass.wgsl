@@ -46,7 +46,7 @@ fn meadowTint(n: vec4f, td: vec4f) -> vec4f {
 fn grassWind(p: vec3f) -> vec2f {
   let d = G.wind.xy;
   let q = vec2f(dot(p.xz, d) - G.camPos.w * G.wind.w * 0.55, dot(p.xz, vec2f(-d.y, d.x)));
-  return windAt(p).xz + d * (G.wind.z * RIPPLE * (textureSampleLevel(noiseTex, sampRepeat, q * vec2f(0.045, 0.011), 0.0).g - 0.5));
+  return windAt(p).xz + d * (G.wind.z * RIPPLE * (textureSampleLevel(noiseTex, sampRepeat, q * vec2f(0.045, 0.011), WIND_LOD).g - 0.5));
 }
 const RIPPLE = 1.3;
 

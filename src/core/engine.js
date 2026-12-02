@@ -477,7 +477,7 @@ export async function start(factories) {
   setPose(0);
   if (Q.has('pose')) setPose(+Q.get('pose') || 0);
   TI[5] = hudOn && hasTS ? 1 : 0;
-  msg.textContent = TOUCH ? 'left stick to fly  ·  drag to look  ·  ▲ ▼ rise / descend  ·  push the stick past its rim to speed up' : 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  B benchmark';
+  msg.textContent = TOUCH ? 'left stick to fly  ·  drag to look  ·  ▲ ▼ rise / descend  ·  push the stick past its rim to speed up' : 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  M sound  ·  B benchmark';
 
   // ---------------- capture / automation API (tooling; allocation rules do not apply) ----------------
   BG.info = { adapter: adapter.info ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, description: adapter.info.description } : null, timestampQuery: hasTS, modules: modules.map(m => m.name) };

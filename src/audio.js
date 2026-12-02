@@ -1,0 +1,188 @@
+// AUDIO: procedural ambience with Web Audio, no sound files. Wind in the grass, rustling oak leaves, crickets,
+// a passing bee and songbirds. Browsers only allow sound after a user gesture, so it starts on the first click, tap
+// or key press; M (or the Sound button on touch screens) mutes it and the choice is remembered.
+// Every node is built once. Per frame there is only a cheap throttled update that moves AudioParams, and the birds
+// and the bee are scheduled ahead as parameter automation, never as new nodes.
+const OAK = [0, 9, 0];          // canopy centre of the oak (m)
+
+export function createAudio(ctx) {
+  const Q = new URLSearchParams(location.search);
+  if (Q.has('capture') || Q.has('bench') || !window.AudioContext) return null;
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+  let on = localStorage.getItem('bm-sound') !== '0';
+  let ac = null, master, windLo, windLoF, grass, grassF, leaves, crick, bee, beeP, beeF, birds = [];
+  let nextUpd = 0, nextBee = 0, px = 0, py = 0, pz = 0, spd = 0, btn = null;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function noiseBuffer(sec, pink) {
+    const n = ac.sampleRate * sec | 0, b = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = b.getChannelData(c);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < n; i++) {
+        const w = Math.random() * 2 - 1;
+        if (!pink) { d[i] = w; continue; }
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.969 * b2 + w * 0.153852;
+        b3 = 0.8665 * b3 + w * 0.3104856; b4 = 0.55 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.016898;
+        d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11; b6 = w * 0.115926;
+      }
+      // crossfade the loop point so the loop never clicks
+      const f = 2048;
+      for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k); }
+    }
+    return b;
+  }
+  const src = buf => { const s = ac.createBufferSource(); s.buffer = buf; s.loop = true; s.loopEnd = buf.duration - 2048 / ac.sampleRate; s.start(0, Math.random() * buf.duration * 0.5); return s; };
+  const filt = (type, f, q) => { const n = ac.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q ?? 0.7; return n; };
+  const gain = v => { const g = ac.createGain(); g.gain.value = v; return g; };
+  const osc = (type, f) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; };
+  // adds 0.5 + 0.5 * square(f) to an AudioParam: a 0/1 pulse train
+  function pulse(param, f, cs) { const o = osc('square', f), g = gain(0.5); o.connect(g).connect(param); cs.connect(param); return o; }
+
+  function build() {
+    ac = new AudioContext({ latencyHint: 'playback' });
+    master = gain(0);
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.ratio.value = 3;
+    master.connect(comp).connect(ac.destination);
+    const pink = noiseBuffer(6, true), white = noiseBuffer(3, false);
+    const half = ac.createConstantSource(); half.offset.value = 0.5; half.start();
+
+    // a little air: a short feedback delay, filtered, that the birds and the bee sit in
+    const room = ac.createDelay(1), fb = gain(0.32), rf = filt('lowpass', 2600), wet = gain(0.5);
+    room.delayTime.value = 0.19; room.connect(rf).connect(fb).connect(room); rf.connect(wet).connect(master);
+
+    // wind: a low roar that grows with height and speed, and the hiss of grass blades near the ground
+    windLoF = filt('lowpass', 380, 0.5); windLo = gain(0);
+    src(pink).connect(windLoF).connect(windLo).connect(master);
+    grassF = filt('bandpass', 2200, 0.45); grass = gain(0);
+    const gsrc = src(pink), hs = filt('highshelf', 5000); hs.gain.value = -8;
+    gsrc.connect(grassF).connect(hs).connect(grass).connect(master);
+
+    // oak leaves: bright noise chopped by a fast random envelope (slow noise at audio rate on the gain) = rattling
+    const lsrc = src(white), lhp = filt('highpass', 2400), lbp = filt('peaking', 6000, 0.8); lbp.gain.value = 5;
+    const chop = gain(0), lfo = src(white), llp = filt('lowpass', 22, 0.9), ldepth = gain(5.5);
+    lfo.connect(llp).connect(ldepth).connect(chop.gain);
+    leaves = gain(0);
+    lsrc.connect(lhp).connect(lbp).connect(chop).connect(leaves).connect(master);
+
+    // crickets: sines near 4.5 kHz gated by a fast pulse train (the chirp) and a slow one (chirp groups)
+    crick = gain(0); crick.connect(master);
+    for (const [f, fast, slow, pan] of [[4420, 31, 1.6, -0.6], [4710, 27, 1.15, 0.45], [4130, 36, 2.2, 0.1], [4960, 24, 0.7, 0.8]]) {
+      const c = osc('sine', f), a = gain(0), b = gain(0), p = new StereoPannerNode(ac, { pan }), v = gain(rnd(0.5, 1));
+      pulse(a.gain, fast, half); pulse(b.gain, slow, half);
+      c.connect(a).connect(b).connect(v).connect(p).connect(crick);
+    }
+
+    // a bee: two detuned buzzes through a lowpass, flown past now and then
+    const b1 = osc('sawtooth', 182), b2 = osc('sawtooth', 186.5), bv = osc('sine', 5.3), bvg = gain(4);
+    bv.connect(bvg); bvg.connect(b1.frequency); bvg.connect(b2.frequency);
+    beeF = filt('lowpass', 700, 2.5); bee = gain(0); beeP = new StereoPannerNode(ac);
+    b1.connect(beeF); b2.connect(beeF); beeF.connect(bee).connect(beeP); beeP.connect(master); beeP.connect(room);
+
+    // songbirds: each is one sine with a fast vibrato; songs are scheduled as frequency and gain automation
+    for (let i = 0; i < 3; i++) {
+      const o = osc('sine', 3000), vib = osc('sine', 40), vg = gain(0), g = gain(0), p = new StereoPannerNode(ac), lp = filt('lowpass', 7000, 0.5);
+      vib.connect(vg).connect(o.frequency);
+      o.connect(g).connect(lp).connect(p); p.connect(master); p.connect(room);
+      birds.push({ o, vib, vg, g, p, lp, next: 2 + i * 3.5 + rnd(0, 3) });
+    }
+    master.gain.setTargetAtTime(on ? 1.5 : 0, ac.currentTime, 1.2);
+  }
+
+  // one phrase of song, starting at t0; returns its length (s)
+  function sing(b, t0) {
+    const { o, vg, g, vib, p, lp } = b, F = o.frequency, A = g.gain;
+    const kind = Math.random(), dist = rnd(0, 1);
+    p.pan.setValueAtTime(rnd(-0.9, 0.9), t0);
+    lp.frequency.setValueAtTime(7500 - 4500 * dist, t0);
+    const vol = 0.11 * (1 - 0.7 * dist);
+    let t = t0;
+    const note = (f0, f1, d, v, vd, vr) => {
+      F.setValueAtTime(f0, t); F.exponentialRampToValueAtTime(f1, t + d);
+      vib.frequency.setValueAtTime(vr, t); vg.gain.setValueAtTime(vd, t);
+      A.setValueAtTime(0, t); A.linearRampToValueAtTime(v, t + Math.min(0.012, d * 0.3)); A.setTargetAtTime(0, t + d * 0.7, d * 0.12);
+      t += d;
+    };
+    if (kind < 0.4) {                       // warble: a run of short sweeping notes
+      const n = 5 + (Math.random() * 6 | 0), base = rnd(2600, 3800);
+      for (let i = 0; i < n; i++) { const f = base * rnd(0.75, 1.35); note(f, f * rnd(0.8, 1.3), rnd(0.06, 0.13), vol * rnd(0.6, 1), rnd(30, 140), rnd(25, 60)); t += rnd(0.01, 0.06); }
+    } else if (kind < 0.7) {                // trill: one note repeated fast, rising or falling
+      const n = 8 + (Math.random() * 10 | 0), f = rnd(3800, 5600), dir = rnd(0.97, 1.03);
+      for (let i = 0; i < n; i++) { const fi = f * Math.pow(dir, i); note(fi * 1.15, fi * 0.85, 0.035, vol * 0.8, 0, 30); t += 0.022; }
+    } else {                                // fluted call: two or three mellow slurred notes, blackbird-like
+      const n = 2 + (Math.random() * 2 | 0), base = rnd(1700, 2500);
+      for (let i = 0; i < n; i++) { const f = base * rnd(0.85, 1.25); note(f, f * rnd(0.9, 1.15), rnd(0.18, 0.32), vol * 1.2, rnd(8, 25), rnd(6, 9)); t += rnd(0.04, 0.12); }
+    }
+    return t - t0;
+  }
+
+  function flyBee(t0) {
+    const d = rnd(2.5, 5), side = Math.random() < 0.5 ? -1 : 1;
+    beeP.pan.setValueAtTime(-0.9 * side, t0); beeP.pan.linearRampToValueAtTime(0.9 * side, t0 + d);
+    const A = bee.gain, pk = rnd(0.025, 0.06);
+    A.setValueAtTime(0, t0); A.linearRampToValueAtTime(pk, t0 + d * 0.5); A.linearRampToValueAtTime(0, t0 + d);
+    beeF.frequency.setValueAtTime(450, t0); beeF.frequency.linearRampToValueAtTime(950, t0 + d * 0.5); beeF.frequency.linearRampToValueAtTime(450, t0 + d);
+  }
+
+  function setOn(v) {
+    on = v; localStorage.setItem('bm-sound', v ? '1' : '0');
+    if (btn) btn.classList.toggle('on', v);
+    if (ac) master.gain.setTargetAtTime(v ? 1.5 : 0, ac.currentTime, 0.25);
+  }
+  const wake = () => {
+    if (!ac) build();
+    if (ac.state === 'suspended' && !document.hidden) ac.resume();
+  };
+  for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) setOn(!on); });
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
+  if (TOUCH) {
+    btn = document.createElement('div');
+    btn.className = 'tb ts' + (on ? ' on' : '');
+    btn.textContent = 'Sound';
+    btn.style.cssText = 'position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:grid;place-items:center;height:36px;padding:0 14px;border-radius:18px;background:#0006;border:1.5px solid #fff5;color:#fff;font:600 13px system-ui,sans-serif;touch-action:none';
+    btn.addEventListener('click', () => { wake(); setOn(!on); btn.style.background = on ? '#f3cf7acc' : '#0006'; btn.style.color = on ? '#1d1405' : '#fff'; });
+    if (on) { btn.style.background = '#f3cf7acc'; btn.style.color = '#1d1405'; }
+    document.body.appendChild(btn);
+  }
+
+  window.BG && (BG.audio = () => ({ ac, master, on }));   // tooling: level checks
+  return {
+    name: 'audio',
+    update(c) {
+      if (ac === null || ac.state !== 'running') return;
+      const now = ac.currentTime;
+      if (now < nextUpd) return;
+      const dtu = now - nextUpd + 0.1; nextUpd = now + 0.1;
+      const P = c.camPos, x = P[0], y = P[1], z = P[2];
+      // camera speed (m/s), smoothed; ignore jumps (pose changes, the flight path looping)
+      const dx = x - px, dy = y - py, dz = z - pz;
+      let v = Math.sqrt(dx * dx + dy * dy + dz * dz) / (dtu > 0.05 ? dtu : 0.1);
+      if (v > 40) v = 0;
+      spd += (v - spd) * 0.35; px = x; py = y; pz = z;
+      const t = c.time;
+      // gusts: slow overlapping swells (not tied to the GPU field, but at its pace)
+      let gust = 0.55 + 0.25 * Math.sin(t * 0.23) + 0.15 * Math.sin(t * 0.61 + 1.3) + 0.08 * Math.sin(t * 1.37 + 0.4);
+      if (gust < 0.15) gust = 0.15;
+      const ground = c.heightAt ? c.heightAt(x, z) : 0;
+      let h = y - ground; if (h < 0) h = 0;
+      const low = h < 1 ? 1 : h > 8 ? 0 : 1 - (h - 1) / 7;           // 1 down in the grass, 0 high above it
+      const s = spd > 12 ? 1 : spd / 12;
+      const k = 0.35;                                                   // smoothing time constant (s)
+      windLo.gain.setTargetAtTime((0.22 + 0.35 * (1 - low)) * gust + 0.35 * s, now, k);
+      windLoF.frequency.setTargetAtTime(260 + 300 * gust + 900 * s, now, k);
+      grass.gain.setTargetAtTime((0.05 + 0.32 * low) * gust * gust, now, k);
+      grassF.frequency.setTargetAtTime(1500 + 1400 * gust, now, k);
+      const ox = x - OAK[0], oy = y - OAK[1], oz = z - OAK[2], od = Math.sqrt(ox * ox + oy * oy + oz * oz);
+      const near = od < 10 ? 1 : od > 55 ? 0 : 1 - (od - 10) / 45;
+      leaves.gain.setTargetAtTime(near * near * (0.03 + 0.1 * gust), now, k);
+      crick.gain.setTargetAtTime(0.004 + 0.016 * low, now, 0.8);
+      for (let i = 0; i < birds.length; i++) {
+        const b = birds[i];
+        if (now >= b.next - 0.3) b.next = now + 0.3 + sing(b, Math.max(now + 0.05, b.next)) + rnd(2, 9);
+      }
+      if (now >= nextBee) { if (nextBee > 0) flyBee(now + 0.05); nextBee = now + rnd(10, 25) * (1.6 - 0.6 * low); }
+    },
+  };
+}

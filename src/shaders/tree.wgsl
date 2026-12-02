@@ -15,8 +15,8 @@ fn sway(p: vec3f, s: vec4f, w2: f32) -> vec4f {
   let t = G.camPos.w;
   // the same field as gustAt(): the broad gust front moves the heavy wood, its fine ripple only twigs and leaves
   let q = p.xz - G.wind.xy * (t * G.wind.w);
-  let gs = saturate(textureSampleLevel(noiseTex, sampRepeat, q * 0.0062, 0.0).r * 1.9 - 0.45);
-  let g = gs * (0.5 + textureSampleLevel(noiseTex, sampRepeat, q * 0.031 + vec2f(0.37, 0.11), 0.0).g);
+  let gs = saturate(textureSampleLevel(noiseTex, sampRepeat, q * 0.0062, 1.0).r * 1.9 - 0.45);
+  let g = gs * (0.5 + textureSampleLevel(noiseTex, sampRepeat, q * 0.031 + vec2f(0.37, 0.11), WIND_LOD).g);
   let wd = vec3f(G.wind.x, 0.0, G.wind.y);
   let p0 = s.y * TAU; let p1 = s.w * TAU;
   var d = (wd * (0.25 + 0.6 * gs + 0.4 * sin(t * 0.83 + p0) * (0.3 + gs)) + vec3f(0.0, 0.5, 0.0) * sin(t * 1.17 + p0 * 2.0 + 1.0) * (0.3 + 0.6 * gs)) * s.x;

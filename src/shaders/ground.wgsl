@@ -204,7 +204,7 @@ fn flowerTint(n: vec4f, w: f32) -> vec3f {
     // the meadow's canopy colour at distance
     var grass = mix(vec3f(0.040, 0.092, 0.017), vec3f(0.078, 0.104, 0.024), d.a) * (0.8 + 0.4 * n1.r);
     grass += flowerTint(ns, sw) * (d.b * FLOWER_FAR);
-    grass *= 0.97 + 0.16 * saturate(textureSampleLevel(noiseTex, sampRepeat, (xz - G.wind.xy * (G.camPos.w * G.wind.w)) * 0.0062, 0.0).r * 1.9 - 0.45);   // gusts silvering the grass (the broad term of gustAt)
+    grass *= 0.97 + 0.16 * saturate(textureSampleLevel(noiseTex, sampRepeat, (xz - G.wind.xy * (G.camPos.w * G.wind.w)) * 0.0062, 1.0).r * 1.9 - 0.45);   // gusts silvering the grass (the broad term of gustAt)
     var cover = smoothstep(0.08, 0.5, d.g);                        // grass cover
     var lodF = smoothstep(RK.p.y, RK.p.z, dist);                   // near thatch -> distant grass canopy
     var s: Sf;
