@@ -1,0 +1,92 @@
+# Butterfly Meadow
+
+A real-time WebGPU fantasy meadow seen through the senses of a butterfly. It has a giant oak, grass and wildflowers moving in the wind, volumetric clouds and light shafts. The butterfly's senses of smell, pheromones and ultraviolet vision appear as glowing particles and patterns. No engines, no asset files: everything is procedural and ships as one self-contained `index.html`.
+
+**Live:** https://h0bb3.github.io/butterfly-garden/ (Chrome or Edge, WebGPU required)
+
+| Key | Action |
+|---|---|
+| Click | Lock the mouse and fly |
+| WASD, mouse | Move and look |
+| Q / E | Up / down |
+| Shift | Fly faster |
+| F | Automatic flight along the scripted path |
+| V | Toggle the butterfly senses |
+| B | 60 s benchmark (GPU ms average / p99 / max shown at the end) |
+
+URL options: `?hud` shows fps and GPU time, `?bench` starts the benchmark, `?fly` starts the automatic flight.
+
+---
+
+## Status (parked 2026-12-02)
+
+All ten scene modules are built and integrated, and the page is deployed. Three goals of the original brief are **not met yet**:
+
+1. **Blind visual critic gate: not run on the integrated scene.** Each module was built by a specialist agent. The per-module critique and refine loop was stopped early to save tokens, so some modules got a critique pass and some did not.
+2. **Performance gate: unverified on the target hardware.** The target is an RTX 5070 Ti at 2560×1440 with at most 11 ms average and no frame over 16.7 ms. The dev machine has a GTX 1070, where the 60 s fly-through measured 17.45 ms average, 23.57 ms p99 and 23.91 ms max GPU time; the full result is in `tools/workflows/last_flight_bench.json`. The 5070 Ti is very roughly 3.5–4× faster (about 4.5–5 ms average), but that is an estimate. To measure: open the page on the target machine and press B.
+3. **Zero per-frame JS allocations: not met.** The engine core allocates nothing, but the full scene shows about 223 bytes per frame. Most comes from WebGPU objects the browser creates every frame, which cannot be avoided. Part comes from the volumetric module's own code (`src/volumetric.js`, its `volumetric()` hook and a helper it calls). Fix those first, then re-check with `tools/alloccheck.py`.
+
+## Next steps, in order
+
+1. **Fix the allocations** in `src/volumetric.js` and any other module hook that `tools/alloccheck.py index.html` attributes bytes to. The rules are in the header comment of `src/core/engine.js`.
+2. **Measure per-module cost** with `tools/bench.py` on each `build/<module>.html`, and trim the most expensive modules if the target-hardware numbers fail.
+3. **Run the visual critic loop:**
+   - Run `python tools/review.py index.html --out review/round1 --video 30`. It renders the six fixed poses, consecutive-frame bursts, storyboards, motion sheets and an mp4.
+   - Give `review/round1` to a fresh agent that sees only the images. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
+   - Fix everything above "minor", then repeat until the critic reports nothing above minor.
+4. **Rebuild, commit and push:** `python tools/build.py` → `index.html`, then commit and push. GitHub Pages redeploys from `main` automatically.
+
+---
+
+## Working on it
+
+### One-time setup (Windows, no Node needed)
+
+```bash
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install playwright pillow numpy   # Playwright drives the installed Chrome (channel "chrome")
+# esbuild standalone binary -> tools/bin/esbuild.exe (gitignored)
+mkdir -p tools/bin && curl -sSL https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.25.0.tgz | tar -xz -C tools/bin --strip-components=1 package/esbuild.exe
+```
+
+ffmpeg is needed only for `tools/review.py --video`.
+
+### Build
+
+```bash
+.venv/Scripts/python.exe tools/build.py                       # release: minified -> index.html (prints size)
+.venv/Scripts/python.exe tools/build.py --dev --entry src/entry.js --out build/full_dev.html   # readable build
+.venv/Scripts/python.exe tools/build.py --dev --entry src/dev_tree.js --out build/tree.html    # one module in isolation
+```
+
+The release build minifies WGSL and renames its identifiers with `tools/wgslmin.py`. The output is verified pixel-identical to the dev build.
+
+### Tools (all render with the real GPU in Chrome; serialised by `build/.gpu.lock`)
+
+| Tool | Purpose |
+|---|---|
+| `tools/capture.py <page> --out shots/x --pose all --crops --view 1280x720` | Deterministic screenshots: 6 fixed poses, `--cam "x,y,z,yaw,pitch"`, or `--flight t0:t1:fps` sequences |
+| `tools/bench.py <page>` | Quick GPU ms at 9 views via timestamp queries |
+| `tools/bench.py <page> --flight [--gc]` | The real-time 60 s scripted fly-through: average / p99 / max GPU and frame time, CSV log, optional GC trace |
+| `tools/alloccheck.py <page>` | Per-frame JS allocation sites (V8 sampling heap profiler) |
+| `tools/review.py <page> --out review/N [--video 30]` | The blind critic's review package |
+| `tools/smoke.py <page>` | Opens the page the way a user does (headed Chrome, `file://`) |
+
+### Code map
+
+- `src/core/engine.js`: device setup, globals (bind group 0), frame loop, camera and world bounds, benchmark, capture API (`window.BG`). **Its header comment is the module contract and the zero-allocation rules.**
+- `src/core/world.js`: world constants, sun direction, rock positions, terrain height/material map, the six review poses and the scripted 60 s flight path.
+- `src/core/{sky,shadow,post,gpu,math,terrain}.js`:
+  - `sky.js`: baked atmosphere
+  - `shadow.js`: static sun shadow map and baked soft ground shadow
+  - `post.js`: compute-based MSAA resolve, bloom, AgX tone map
+  - `gpu.js`: helpers and noise textures
+  - `math.js`: matrices
+  - `terrain.js`: fallback ground
+- **Modules** (`src/<name>.js` + `src/shaders/<name>*.wgsl`): `tree`, `grass`, `flowers`, `ground`, `rocks`, `backdrop`, `clouds`, `volumetric`, `particles`, `fauna`. They are wired together in `src/entry.js`; each has a `src/dev_<name>.js` entry for working on it alone.
+- `src/shaders/common.inc.wgsl`: the shared shader library (globals, wind field, shadows, sky and fog, flower species). `#include` is resolved by the build.
+- `tools/workflows/build-meadow-modules.js`: the multi-agent workflow that built the modules. It contains the full per-module design briefs and the blind-critic prompt. Run a subset with `args: {keys: ["tree", ...]}`.
+
+### Dev machine notes
+
+This was built on a GTX 1070 / 4-core i5 / Windows 10 / Chrome 158. Workflow agents are capped at 2 concurrent per workflow there, so run several workflows side by side for wide fan-outs.

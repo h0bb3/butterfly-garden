@@ -1,0 +1,47 @@
+{
+ "width": 2560,
+ "height": 1440,
+ "seconds": 60,
+ "frames": 3600,
+ "fps": 60,
+ "gpuMs": {
+  "n": 3257,
+  "avg": 17.452,
+  "p50": 17.32,
+  "p95": 22.784,
+  "p99": 23.571,
+  "max": 23.91
+ },
+ "frameMs": {
+  "n": 3600,
+  "avg": 16.666,
+  "p50": 16.7,
+  "p95": 16.7,
+  "p99": 16.8,
+  "max": 16.8
+ },
+ "untimedFrames": 343,
+ "adapter": "nvidia pascal",
+ "info": {
+  "adapter": {
+   "vendor": "nvidia",
+   "architecture": "pascal",
+   "description": ""
+  },
+  "timestampQuery": true,
+  "modules": [
+   "rocks",
+   "tree",
+   "flowers",
+   "fauna",
+   "clouds",
+   "volumetric",
+   "particles",
+   "grass",
+   "backdrop",
+   "ground"
+  ]
+ },
+ "mode": "headed vsync",
+ "jsHeapBytes": 56800000
+}
