@@ -10,7 +10,7 @@ export function createAudio(ctx) {
   if (Q.has('capture') || Q.has('bench') || !window.AudioContext) return null;
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   let on = localStorage.getItem('bm-sound') !== '0';
-  let ac = null, master, windLo, windLoF, grass, grassF, leaves, crick, bee, beeP, beeF, birds = [];
+  let ac = null, master, windLo, windLoF, grass, grassF, leaves, crick, crickets = [], bee, beeP, beeF, birds = [];
   let nextUpd = 0, nextBee = 0, px = 0, py = 0, pz = 0, spd = 0, btn = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -36,8 +36,6 @@ export function createAudio(ctx) {
   const filt = (type, f, q) => { const n = ac.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q ?? 0.7; return n; };
   const gain = v => { const g = ac.createGain(); g.gain.value = v; return g; };
   const osc = (type, f) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; };
-  // adds 0.5 + 0.5 * square(f) to an AudioParam: a 0/1 pulse train
-  function pulse(param, f, cs) { const o = osc('square', f), g = gain(0.5); o.connect(g).connect(param); cs.connect(param); return o; }
 
   function build() {
     ac = new AudioContext({ latencyHint: 'playback' });
@@ -46,7 +44,6 @@ export function createAudio(ctx) {
     comp.threshold.value = -18; comp.ratio.value = 3;
     master.connect(comp).connect(ac.destination);
     const pink = noiseBuffer(6, true), white = noiseBuffer(3, false);
-    const half = ac.createConstantSource(); half.offset.value = 0.5; half.start();
 
     // open air: a diffuse reverb from a generated impulse (decaying noise that darkens as it fades), so birds
     // and the bee sound like they are out in the meadow and not in a tin can
@@ -72,12 +69,14 @@ export function createAudio(ctx) {
     leaves = gain(0);
     lsrc.connect(lhp).connect(lbp).connect(chop).connect(leaves).connect(master);
 
-    // crickets: sines near 4.5 kHz gated by a fast pulse train (the chirp) and a slow one (chirp groups)
-    crick = gain(0); crick.connect(master);
-    for (const [f, fast, slow, pan] of [[4420, 31, 1.6, -0.6], [4710, 27, 1.15, 0.45], [4130, 36, 2.2, 0.1], [4960, 24, 0.7, 0.8]]) {
-      const c = osc('sine', f), a = gain(0), b = gain(0), p = new StereoPannerNode(ac, { pan }), v = gain(rnd(0.5, 1));
-      pulse(a.gain, fast, half); pulse(b.gain, slow, half);
-      c.connect(a).connect(b).connect(v).connect(p).connect(crick);
+    // crickets: a tone near 4.5 kHz with a little rasp, sounded in chirps of 2-5 soft pulses (scheduled in chirp())
+    crick = gain(0); crick.connect(master); crick.connect(room);
+    const cw = ac.createPeriodicWave(new Float32Array([0, 0, 0, 0]), new Float32Array([0, 1, 0.18, 0.05]));
+    for (const [f, pan, d] of [[4420, -0.65, 0.3], [4710, 0.5, 0.7], [4150, 0.1, 0.9], [4930, 0.8, 0.5]]) {
+      const c = osc('sine', f), g = gain(0), lp = filt('lowpass', 9000 - 4000 * d, 0.5), p = new StereoPannerNode(ac, { pan }), v = gain(1 - 0.6 * d);
+      c.setPeriodicWave(cw);
+      c.connect(g).connect(lp).connect(v).connect(p); p.connect(crick);
+      crickets.push({ c, g, f, next: rnd(0.5, 3), per: rnd(0.45, 0.85), n: 3 + (Math.random() * 2 | 0) });
     }
 
     // a bee: two detuned buzzes through a lowpass, flown past now and then
@@ -126,6 +125,19 @@ export function createAudio(ctx) {
     } else {                                // fluted call: two or three mellow slurred notes, blackbird-like
       const n = 2 + (Math.random() * 2 | 0), base = rnd(1700, 2500);
       for (let i = 0; i < n; i++) { const f = base * rnd(0.85, 1.25); note(f, f * rnd(0.9, 1.15), rnd(0.2, 0.36), vol * 1.2, rnd(0.004, 0.01), rnd(5, 7)); t += rnd(0.04, 0.12); }
+    }
+    return t - t0;
+  }
+
+  // one chirp: n pulses, each a short swell with a slight pitch drop; rhythm and pulse count drift like a live insect
+  function chirp(k, t0) {
+    const n = k.n + (Math.random() < 0.25 ? (Math.random() < 0.5 ? -1 : 1) : 0), A = k.g.gain, F = k.c.frequency;
+    let t = t0;
+    for (let i = 0; i < n; i++) {
+      const pd = rnd(0.014, 0.02), f = k.f * rnd(0.995, 1.005);
+      F.setValueAtTime(f * 1.01, t); F.linearRampToValueAtTime(f * 0.985, t + pd);
+      A.setTargetAtTime(rnd(0.7, 1) * (i === 0 ? 0.7 : 1), t, 0.003); A.setTargetAtTime(0, t + pd * 0.6, 0.004);
+      t += pd + rnd(0.012, 0.018);
     }
     return t - t0;
   }
@@ -190,7 +202,14 @@ export function createAudio(ctx) {
       const ox = x - OAK[0], oy = y - OAK[1], oz = z - OAK[2], od = Math.sqrt(ox * ox + oy * oy + oz * oz);
       const near = od < 10 ? 1 : od > 55 ? 0 : 1 - (od - 10) / 45;
       leaves.gain.setTargetAtTime(near * near * (0.03 + 0.1 * gust), now, k);
-      crick.gain.setTargetAtTime(0.004 + 0.016 * low, now, 0.8);
+      crick.gain.setTargetAtTime(0.0015 + 0.006 * low, now, 0.8);
+      for (let i = 0; i < crickets.length; i++) {
+        const k = crickets[i];
+        if (now < k.next - 0.25) continue;
+        const t0 = Math.max(now + 0.03, k.next);
+        chirp(k, t0);
+        k.next = t0 + k.per * rnd(0.9, 1.12) + (Math.random() < 0.06 ? rnd(2, 7) : 0);   // now and then it pauses
+      }
       for (let i = 0; i < birds.length; i++) {
         const b = birds[i];
         if (now >= b.next - 0.3) b.next = now + 0.3 + sing(b, Math.max(now + 0.05, b.next)) + rnd(2, 9);
