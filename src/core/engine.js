@@ -44,7 +44,7 @@ export async function start(factories) {
   const Q = new URLSearchParams(location.search);
   const canvas = $('c'), msg = $('m'), ov = $('o'), hud = $('h');
   const BG = window.BG = { ready: false, error: null, benchResult: null };
-  const fail = s => { msg.textContent = s; BG.error = s; };
+  const fail = s => { msg.textContent = s; BG.error = s; if (window.gcEvent) gcEvent('meadow-error', s); };   // analytics: how many cannot run it
   if (!navigator.gpu) return fail('This scene needs WebGPU. Please open it in a recent Chrome or Edge.');
   let adapter = null;
   for (let i = 0; i < 8 && !adapter; i++) {
@@ -296,6 +296,8 @@ export async function start(factories) {
     prepare();
   }
 
+  let flown = 0;
+  const flew = how => { if (!flown && window.gcEvent) gcEvent('meadow-fly', how); flown = 1; };
   const onKey = (e, v) => {
     switch (e.code) {
       case 'KeyW': case 'ArrowUp': keys[0] = v; break;
@@ -306,7 +308,7 @@ export async function start(factories) {
       case 'KeyE': keys[5] = v; break;
       case 'ShiftLeft': case 'ShiftRight': keys[6] = v; break;
       case 'KeyB': if (v && (TI[MODE] === 0 || TI[MODE] === 3)) startBench(); return;
-      case 'KeyF': if (v && TI[MODE] !== 1) { TI[MODE] = TI[MODE] === 3 ? 0 : 3; if (document.pointerLockElement) document.exitPointerLock(); cam[4] = Math.max(-1.5, Math.min(1.5, cam[4])); } return;
+      case 'KeyF': if (v && TI[MODE] !== 1) { flew('guided flight (F)'); TI[MODE] = TI[MODE] === 3 ? 0 : 3; if (document.pointerLockElement) document.exitPointerLock(); cam[4] = Math.max(-1.5, Math.min(1.5, cam[4])); } return;
       case 'KeyV': if (v) ctx.sense = ctx.sense > 0.5 ? 0 : 1; return;
       case 'KeyH': if (v) { hudOn = !hudOn; hud.textContent = ''; TI[5] = hudOn && hasTS ? 1 : 0; } return;
       default: return;
@@ -316,11 +318,11 @@ export async function start(factories) {
   addEventListener('keydown', e => onKey(e, 1));
   addEventListener('keyup', e => onKey(e, 0));
   addEventListener('blur', () => keys.fill(0));
-  canvas.addEventListener('click', () => { if (TOUCH) return; if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
+  canvas.addEventListener('click', () => { if (TOUCH) return; flew('mouse'); if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
   if (TOUCH) setupTouch({
     cam, keys, JOY,
-    onActivity() { ov.style.opacity = 0; if (TI[MODE] === 3) TI[MODE] = 0; },
-    toggleFly() { if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; return TI[MODE] === 3; },
+    onActivity() { flew('touch'); ov.style.opacity = 0; if (TI[MODE] === 3) TI[MODE] = 0; },
+    toggleFly() { flew('touch, guided flight'); if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; return TI[MODE] === 3; },
     toggleSense() { ctx.sense = ctx.sense > 0.5 ? 0 : 1; return ctx.sense > 0.5; },
   });
   document.addEventListener('pointerlockchange', () => { ov.style.opacity = document.pointerLockElement === canvas ? 0 : 1; });
@@ -422,6 +424,7 @@ export async function start(factories) {
     msg.textContent = `fly-through ${r.width}x${r.height} · ${r.fps} fps · GPU ms avg ${g ? g.avg : 'n/a'} / p99 ${g ? g.p99 : 'n/a'} / max ${g ? g.max : 'n/a'} · frame ms avg ${f.avg} / p99 ${f.p99} / max ${f.max}`;
     ov.style.opacity = 1;
     console.log('BENCH ' + JSON.stringify({ ...r, gpuLog: undefined, frameLog: undefined }));
+    if (window.gcEvent) gcEvent('meadow-bench', `${r.adapter} · ${r.width}x${r.height} · GPU avg ${g ? g.avg : 'n/a'} ms · p99 ${g ? g.p99 : 'n/a'} · ${r.fps} fps`);
   }
   function showHud() {
     S[2] += S[5]; S[3]++;
