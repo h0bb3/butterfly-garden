@@ -10,7 +10,7 @@ export function createAudio(ctx) {
   if (Q.has('capture') || Q.has('bench') || !window.AudioContext) return null;
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   let on = localStorage.getItem('bm-sound') !== '0';
-  let ac = null, master, windLo, windLoF, grass, grassF, leaves, crick, crickets = [], bee, beeP, beeF, birds = [];
+  let ac = null, master, windLo, windLoF, grass, grassF, leaves, air, crick, crickets = [], bee, beeP, beeF, birds = [];
   let nextUpd = 0, nextBee = 0, px = 0, py = 0, pz = 0, spd = 0, btn = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -61,6 +61,9 @@ export function createAudio(ctx) {
     grassF = filt('bandpass', 2200, 0.45); grass = gain(0);
     const gsrc = src(pink), hs = filt('highshelf', 5000); hs.gain.value = -8;
     gsrc.connect(grassF).connect(hs).connect(grass).connect(master);
+    // high air: the soft shimmer on top of the wind that rises with each gust
+    const asrc = src(pink), ahp = filt('highpass', 3200, 0.5), alp = filt('lowpass', 5200, 0.7); air = gain(0);
+    asrc.connect(ahp).connect(alp).connect(air).connect(master);
 
     // oak leaves: bright noise chopped by a fast random envelope (slow noise at audio rate on the gain) = rattling
     const lsrc = src(white), lhp = filt('highpass', 2400), lbp = filt('peaking', 6000, 0.8); lbp.gain.value = 5;
@@ -199,6 +202,7 @@ export function createAudio(ctx) {
       windLoF.frequency.setTargetAtTime(260 + 300 * gust + 900 * s, now, k);
       grass.gain.setTargetAtTime((0.05 + 0.32 * low) * gust * gust, now, k);
       grassF.frequency.setTargetAtTime(1500 + 1400 * gust, now, k);
+      air.gain.setTargetAtTime((0.09 + 0.1 * low) * gust * gust + 0.07 * s, now, k);
       const ox = x - OAK[0], oy = y - OAK[1], oz = z - OAK[2], od = Math.sqrt(ox * ox + oy * oy + oz * oz);
       const near = od < 10 ? 1 : od > 55 ? 0 : 1 - (od - 10) / 45;
       leaves.gain.setTargetAtTime(near * near * (0.03 + 0.1 * gust), now, k);
