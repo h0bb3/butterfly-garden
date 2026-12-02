@@ -147,7 +147,7 @@ def main():
     audio = []
     if wav:
         inputs += ["-i", str(wav)]
-        graph += f";[{len(parts)}:a]atrim=0:{total:.3f},afade=t=in:st=0:d=1.2,afade=t=out:st={total - 1.2:.2f}:d=1.2[a]"
+        graph += f";[{len(parts)}:a]atrim=0:{total:.3f},loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:st=0:d=1.2,afade=t=out:st={total - 1.2:.2f}:d=1.2[a]"
         audio = ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[v]", *audio, "-c:v", "libx264", "-profile:v", "high",
                     "-level", "4.1", "-crf", "23", "-maxrate", "4M", "-bufsize", "8M", "-preset", "slow", *thr, "-pix_fmt", "yuv420p", "-movflags", "+faststart",
