@@ -4,6 +4,9 @@
   python tools/reel.py meadow.html --sheet build/reel_sheet.png          storyboard: a portrait frame every 2 s of the flight
   python tools/reel.py meadow.html --out assets/reel.mp4 --seg 2:9 --seg 20:27 ...   render segments (flight seconds) + titles
 
+A segment is "t0:t1[:slow]" (flight seconds of the scripted path) or "bf:i:t0:t1[:slow]": a chase camera that follows
+butterfly i (shaders/fauna.inc.wgsl) from behind over simulation seconds t0..t1 (tools/js/chase.js).
+
 Each segment is rendered at --fps with motion slowed by --slow (simulation and camera time both scaled), segments are
 joined with cross-fades, and an opening title and closing URL card are drawn with ffmpeg.
 The soundtrack is the scene's own procedural audio (src/audio.js) rendered offline along the same camera path
@@ -32,9 +35,11 @@ def main():
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--slow", type=float, default=0.6, help="playback speed factor of the flight (0.6 = slow motion)")
     ap.add_argument("--fade", type=float, default=0.8)
+    ap.add_argument("--gentle", action="store_true", help="lower peak load: 2 encoder threads, a faster x264 preset and a short pause after every frame")
     ap.add_argument("--mute", action="store_true", help="no soundtrack")
     ap.add_argument("--reuse", action="store_true", help="reuse already rendered segment files")
     a = ap.parse_args()
+    thr = ["-threads", "2"] if a.gentle else []
     html = (ROOT / a.html).resolve()
     tmp = ROOT / "build" / "reel"
     tmp.mkdir(parents=True, exist_ok=True)
@@ -55,28 +60,46 @@ def main():
                 s.paste(im, ((i % 10) * 218, (i // 10) * 386))
             s.save(ROOT / a.sheet)
             print("sheet", a.sheet, "(frame i = flight second 2*i, row-major)")
+        page.add_script_tag(path=str(ROOT / "tools" / "js" / "chase.js"))
+
+        def parse(sg):
+            v = sg.split(":")
+            bf = v[0] == "bf"
+            if bf:
+                v = v[1:]
+            i = int(v.pop(0)) if bf else -1
+            return {"bf": i, "t0": float(v[0]), "t1": float(v[1]), "slow": float(v[2]) if len(v) > 2 else a.slow}
+
+        def view(g, t):  # shot options for simulation second t of segment g
+            if g["bf"] < 0:
+                return {"flight": t, "time": t}
+            return {"cam": page.evaluate("a => __chase.cam(a[0], a[1])", [g["bf"], t]), "time": t}
+
+        segs = [parse(sg) for sg in a.seg]
         parts = []
-        for k, sg in enumerate(a.seg):
-            t0, t1 = (float(v) for v in sg.split(":"))
-            n = int(round((t1 - t0) / a.slow * a.fps))
-            dt = a.slow / a.fps
+        for k, g in enumerate(segs):
+            t0, t1, slow = g["t0"], g["t1"], g["slow"]
+            n = int(round((t1 - t0) / slow * a.fps))
+            dt = slow / a.fps
             f = tmp / f"seg{k}.mp4"
             if a.reuse and f.exists():
                 parts.append((f, n / a.fps)); continue
             ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(a.fps), "-c:v", "mjpeg", "-i", "-",
-                                   "-c:v", "libx264", "-crf", "12", "-preset", "medium", "-pix_fmt", "yuv420p", str(f)], stdin=subprocess.PIPE)
+                                   "-c:v", "libx264", "-crf", "12", "-preset", "veryfast" if a.gentle else "medium", *thr, "-pix_fmt", "yuv420p", str(f)], stdin=subprocess.PIPE)
             t_start = time.time()
             for i in range(n):
                 t = t0 + i * dt
-                o = {"flight": t, "time": t, "dt": dt, "type": "image/jpeg", "quality": 0.95}
+                o = {**view(g, t), "dt": dt, "type": "image/jpeg", "quality": 0.95}
                 if i:
                     o["keep"] = True
                 ff.stdin.write(base64.b64decode(shot(o).split(",", 1)[1]))
+                if a.gentle:
+                    time.sleep(0.12)
                 if i % 30 == 0:
                     touch()
             ff.stdin.close(); ff.wait()
             parts.append((f, n / a.fps))
-            print(f"segment {k} {sg}: {n} frames in {time.time() - t_start:.0f}s")
+            print(f"segment {k} {a.seg[k]}: {n} frames in {time.time() - t_start:.0f}s")
         wav = None
         if parts and not a.mute:
             # reel timeline -> (segment, flight second), sampled every 0.1 s; the later segment wins in a cross-fade
@@ -84,13 +107,14 @@ def main():
             for k, (_, d) in enumerate(parts):
                 starts.append(off); off += d - a.fade
             total = off + a.fade
-            segs = [tuple(float(v) for v in sg.split(":")) for sg in a.seg]
             path = []
             for i in range(int(total / 0.1) + 1):
                 tau = i * 0.1
                 k = max(j for j in range(len(starts)) if starts[j] <= tau)
-                t = segs[k][0] + (tau - starts[k]) * a.slow
-                x, y, z = page.evaluate("t => BG.flightPos(t)", t)
+                g = segs[k]
+                t = g["t0"] + (tau - starts[k]) * g["slow"]
+                v = view(g, t)
+                x, y, z = v["cam"][:3] if "cam" in v else page.evaluate("t => BG.flightPos(t)", t)
                 path.append([x, y, z, t])
             t_start = time.time()
             wav = tmp / "audio.wav"
@@ -126,7 +150,7 @@ def main():
         graph += f";[{len(parts)}:a]atrim=0:{total:.3f},afade=t=in:st=0:d=1.2,afade=t=out:st={total - 1.2:.2f}:d=1.2[a]"
         audio = ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[v]", *audio, "-c:v", "libx264", "-profile:v", "high",
-                    "-level", "4.1", "-crf", "23", "-maxrate", "4M", "-bufsize", "8M", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+                    "-level", "4.1", "-crf", "23", "-maxrate", "4M", "-bufsize", "8M", "-preset", "slow", *thr, "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                     "-r", str(a.fps), str(out)], check=True)
     print(f"reel {out}  {total:.1f}s  {out.stat().st_size / 1e6:.1f} MB")
 
