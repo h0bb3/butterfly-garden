@@ -16,7 +16,7 @@ A real-time WebGPU fantasy meadow seen through the senses of a butterfly. It has
 | B | 60 s benchmark (GPU ms average / p99 / max shown at the end) |
 | Touch | Left stick flies (push past the rim to speed up), drag looks, ▲ ▼ rise / descend, buttons for guided flight, senses and sound |
 
-Vertical reel (1080×1920): [download from the v1.0 release](https://github.com/h0bb3/butterfly-garden/releases/download/v1.0/reel.mp4), made with `tools/reel.py`. Videos are kept out of git: upload new cuts as release assets. The original prompt is in [PROMPT.md](PROMPT.md).
+Vertical reel with sound: [watch on YouTube](https://youtube.com/shorts/vNM59NTJwj4), rendered with `tools/reel.py` (videos are kept out of git; the first, silent cut is still on the [v1.0 release](https://github.com/h0bb3/butterfly-garden/releases/tag/v1.0)). The original prompt is in [PROMPT.md](PROMPT.md).
 
 URL options: `?hud` shows fps and GPU time, `?bench` starts the benchmark, `?fly` starts the automatic flight.
 
@@ -100,4 +100,4 @@ This was built on a GTX 1070 / 4-core i5 / Windows 10 / Chrome 158. Workflow age
 ## License
 
 - **Code** (everything except `assets/`): [MIT](LICENSE) © 2026 Tobias Olsson
-- **Media** (`assets/` screenshots and the reel on the releases page): [CC BY 4.0](assets/LICENSE.md) © 2026 Tobias Olsson
+- **Media** (`assets/` screenshots and the reel): [CC BY 4.0](assets/LICENSE.md) © 2026 Tobias Olsson
