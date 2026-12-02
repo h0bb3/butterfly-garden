@@ -6,8 +6,10 @@
 
 Each segment is rendered at --fps with motion slowed by --slow (simulation and camera time both scaled), segments are
 joined with cross-fades, and an opening title and closing URL card are drawn with ffmpeg.
+The soundtrack is the scene's own procedural audio (src/audio.js) rendered offline along the same camera path
+(at normal speed, the ambience is not slowed); --mute leaves it out.
 """
-import argparse, base64, io, pathlib, subprocess, sys, time
+import argparse, base64, io, json, pathlib, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from gpulock import gpu_lock, touch  # noqa: E402
@@ -30,6 +32,7 @@ def main():
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--slow", type=float, default=0.6, help="playback speed factor of the flight (0.6 = slow motion)")
     ap.add_argument("--fade", type=float, default=0.8)
+    ap.add_argument("--mute", action="store_true", help="no soundtrack")
     ap.add_argument("--reuse", action="store_true", help="reuse already rendered segment files")
     a = ap.parse_args()
     html = (ROOT / a.html).resolve()
@@ -74,6 +77,25 @@ def main():
             ff.stdin.close(); ff.wait()
             parts.append((f, n / a.fps))
             print(f"segment {k} {sg}: {n} frames in {time.time() - t_start:.0f}s")
+        wav = None
+        if parts and not a.mute:
+            # reel timeline -> (segment, flight second), sampled every 0.1 s; the later segment wins in a cross-fade
+            starts, off = [], 0.0
+            for k, (_, d) in enumerate(parts):
+                starts.append(off); off += d - a.fade
+            total = off + a.fade
+            segs = [tuple(float(v) for v in sg.split(":")) for sg in a.seg]
+            path = []
+            for i in range(int(total / 0.1) + 1):
+                tau = i * 0.1
+                k = max(j for j in range(len(starts)) if starts[j] <= tau)
+                t = segs[k][0] + (tau - starts[k]) * a.slow
+                x, y, z = page.evaluate("t => BG.flightPos(t)", t)
+                path.append([x, y, z, t])
+            t_start = time.time()
+            wav = tmp / "audio.wav"
+            wav.write_bytes(base64.b64decode(page.evaluate("p => BG.audioRender(p)", path)))
+            print(f"soundtrack {total:.1f}s in {time.time() - t_start:.0f}s")
         b.close()
     if not a.out or not parts:
         return
@@ -98,7 +120,12 @@ def main():
     graph = ";".join(chain + [f"[{last}]{title}[v]"])
     out = (ROOT / a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[v]", "-c:v", "libx264", "-profile:v", "high",
+    audio = []
+    if wav:
+        inputs += ["-i", str(wav)]
+        graph += f";[{len(parts)}:a]atrim=0:{total:.3f},afade=t=in:st=0:d=1.2,afade=t=out:st={total - 1.2:.2f}:d=1.2[a]"
+        audio = ["-map", "[a]", "-c:a", "aac", "-b:a", "192k"]
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", graph, "-map", "[v]", *audio, "-c:v", "libx264", "-profile:v", "high",
                     "-level", "4.1", "-crf", "23", "-maxrate", "4M", "-bufsize", "8M", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                     "-r", str(a.fps), str(out)], check=True)
     print(f"reel {out}  {total:.1f}s  {out.stat().st_size / 1e6:.1f} MB")

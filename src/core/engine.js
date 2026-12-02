@@ -523,6 +523,7 @@ export async function start(factories) {
   BG.bench = startBench;
   BG.frameCount = () => ctx.frame;
   BG.cam = cam;
+  BG.flightPos = t => { S[7] = t; flightCam(); return [cam[0], cam[1], cam[2]]; };   // camera position along the scripted path
   BG.ready = true;
 
   if (TI[MODE] !== 2) {

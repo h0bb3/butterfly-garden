@@ -7,7 +7,7 @@ const OAK = [0, 9, 0];          // canopy centre of the oak (m)
 
 export function createAudio(ctx) {
   const Q = new URLSearchParams(location.search);
-  if (Q.has('capture') || Q.has('bench') || !window.AudioContext) return null;
+  const LIVE = !Q.has('capture') && !Q.has('bench') && !!window.AudioContext;
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   let on = localStorage.getItem('bm-sound') !== '0';
   let ac = null, master, windLo, windLoF, grass, grassF, leaves, air, crick, crickets = [], bee, beeP, beeF, birds = [];
@@ -37,8 +37,8 @@ export function createAudio(ctx) {
   const gain = v => { const g = ac.createGain(); g.gain.value = v; return g; };
   const osc = (type, f) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = f; o.start(); return o; };
 
-  function build() {
-    ac = new AudioContext({ latencyHint: 'playback' });
+  function build(context) {
+    ac = context || new AudioContext({ latencyHint: 'playback' });
     master = gain(0);
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -18; comp.ratio.value = 3;
@@ -162,38 +162,17 @@ export function createAudio(ctx) {
     if (!ac) build();
     if (ac.state === 'suspended' && !document.hidden) ac.resume();
   };
-  for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
-  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) setOn(!on); });
-  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
-  if (TOUCH) {
-    btn = document.createElement('div');
-    btn.className = 'tb ts' + (on ? ' on' : '');
-    btn.textContent = 'Sound';
-    btn.style.cssText = 'position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:grid;place-items:center;height:36px;padding:0 14px;border-radius:18px;background:#0006;border:1.5px solid #fff5;color:#fff;font:600 13px system-ui,sans-serif;touch-action:none';
-    btn.addEventListener('click', () => { wake(); setOn(!on); btn.style.background = on ? '#f3cf7acc' : '#0006'; btn.style.color = on ? '#1d1405' : '#fff'; });
-    if (on) { btn.style.background = '#f3cf7acc'; btn.style.color = '#1d1405'; }
-    document.body.appendChild(btn);
-  }
-
-  window.BG && (BG.audio = () => ({ ac, master, on }));   // tooling: level checks
-  return {
-    name: 'audio',
-    update(c) {
-      if (ac === null || ac.state !== 'running') return;
-      const now = ac.currentTime;
-      if (now < nextUpd) return;
-      const dtu = now - nextUpd + 0.1; nextUpd = now + 0.1;
-      const P = c.camPos, x = P[0], y = P[1], z = P[2];
+  // the throttled update (every 0.1 s of audio time): moves the mix with the camera and schedules the next calls
+  function tick(now, dtu, x, y, z, t) {
       // camera speed (m/s), smoothed; ignore jumps (pose changes, the flight path looping)
       const dx = x - px, dy = y - py, dz = z - pz;
       let v = Math.sqrt(dx * dx + dy * dy + dz * dz) / (dtu > 0.05 ? dtu : 0.1);
       if (v > 40) v = 0;
       spd += (v - spd) * 0.35; px = x; py = y; pz = z;
-      const t = c.time;
       // gusts: slow overlapping swells (not tied to the GPU field, but at its pace)
       let gust = 0.55 + 0.25 * Math.sin(t * 0.23) + 0.15 * Math.sin(t * 0.61 + 1.3) + 0.08 * Math.sin(t * 1.37 + 0.4);
       if (gust < 0.15) gust = 0.15;
-      const ground = c.heightAt ? c.heightAt(x, z) : 0;
+      const ground = ctx.heightAt ? ctx.heightAt(x, z) : 0;
       let h = y - ground; if (h < 0) h = 0;
       const low = h < 1 ? 1 : h > 8 ? 0 : 1 - (h - 1) / 7;           // 1 down in the grass, 0 high above it
       const s = spd > 12 ? 1 : spd / 12;
@@ -219,6 +198,55 @@ export function createAudio(ctx) {
         if (now >= b.next - 0.3) b.next = now + 0.3 + sing(b, Math.max(now + 0.05, b.next)) + rnd(2, 9);
       }
       if (now >= nextBee) { if (nextBee > 0) flyBee(now + 0.05); nextBee = now + rnd(10, 25) * (1.6 - 0.6 * low); }
+  }
+
+  // tooling (tools/reel.py): render the soundtrack offline. path = [x, y, z, simTime] every 0.1 s; returns a 16-bit
+  // stereo WAV as base64. Same graph and same update as live, just faster than real time.
+  if (window.BG) BG.audioRender = async (path, rate = 48000) => {
+    const dur = path.length * 0.1 + 0.5;
+    crickets = []; birds = []; nextBee = 0; spd = 0; px = path[0][0]; py = path[0][1]; pz = path[0][2];
+    build(new OfflineAudioContext(2, Math.ceil(dur * rate), rate));
+    master.gain.cancelScheduledValues(0); master.gain.value = 1.5;
+    for (let i = 0; i < path.length; i++) { const q = path[i]; tick(i * 0.1, 0.1, q[0], q[1], q[2], q[3]); }
+    const buf = await ac.startRendering(), n = buf.length, L = buf.getChannelData(0), R = buf.getChannelData(1);
+    const wav = new DataView(new ArrayBuffer(44 + n * 4)), str = (o, s) => { for (let i = 0; i < s.length; i++) wav.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); wav.setUint32(4, 36 + n * 4, true); str(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true);
+    wav.setUint16(22, 2, true); wav.setUint32(24, rate, true); wav.setUint32(28, rate * 4, true); wav.setUint16(32, 4, true); wav.setUint16(34, 16, true);
+    str(36, 'data'); wav.setUint32(40, n * 4, true);
+    for (let i = 0; i < n; i++) {
+      wav.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true);
+      wav.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true);
+    }
+    const u8 = new Uint8Array(wav.buffer); let bin = '';
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    ac = null;
+    return btoa(bin);
+  };
+  if (!LIVE) return null;
+
+  for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
+  addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat) setOn(!on); });
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
+  if (TOUCH) {
+    btn = document.createElement('div');
+    btn.className = 'tb ts' + (on ? ' on' : '');
+    btn.textContent = 'Sound';
+    btn.style.cssText = 'position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:grid;place-items:center;height:36px;padding:0 14px;border-radius:18px;background:#0006;border:1.5px solid #fff5;color:#fff;font:600 13px system-ui,sans-serif;touch-action:none';
+    btn.addEventListener('click', () => { wake(); setOn(!on); btn.style.background = on ? '#f3cf7acc' : '#0006'; btn.style.color = on ? '#1d1405' : '#fff'; });
+    if (on) { btn.style.background = '#f3cf7acc'; btn.style.color = '#1d1405'; }
+    document.body.appendChild(btn);
+  }
+
+  window.BG && (BG.audio = () => ({ ac, master, on }));   // tooling: level checks
+  return {
+    name: 'audio',
+    update(c) {
+      if (ac === null || ac.state !== 'running') return;
+      const now = ac.currentTime;
+      if (now < nextUpd) return;
+      const dtu = now - nextUpd + 0.1; nextUpd = now + 0.1;
+      const P = c.camPos;
+      tick(now, dtu, P[0], P[1], P[2], c.time);
     },
   };
 }
