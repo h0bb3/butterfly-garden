@@ -95,3 +95,8 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 ### Dev machine notes
 
 This was built on a GTX 1070 / 4-core i5 / Windows 10 / Chrome 158. Workflow agents are capped at 2 concurrent per workflow there, so run several workflows side by side for wide fan-outs.
+
+## License
+
+- **Code** (everything except `assets/`): [MIT](LICENSE) © 2026 Tobias Olsson
+- **Media** (`assets/`: reel and screenshots): [CC BY 4.0](assets/LICENSE.md) © 2026 Tobias Olsson
