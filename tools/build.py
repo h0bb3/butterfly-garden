@@ -119,7 +119,7 @@ def gen_shaders(dev, out_file, rename=True):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--entry", default="src/entry.js")
-    ap.add_argument("--out", default="index.html")
+    ap.add_argument("--out", default="meadow.html")
     ap.add_argument("--dev", action="store_true", help="no minification, readable WGSL line numbers")
     ap.add_argument("--no-rename", action="store_true", help="minify WGSL without renaming identifiers")
     a = ap.parse_args()
