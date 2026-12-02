@@ -1,0 +1,7 @@
+.venv/
+build/
+shots/
+review/
+tools/bin/
+__pycache__/
+*.pyc

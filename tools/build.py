@@ -1,0 +1,156 @@
+#!/usr/bin/env python
+"""Build a single self-contained HTML file from src/.
+
+  python tools/build.py                        -> index.html (minified, entry src/entry.js)
+  python tools/build.py --dev --entry src/dev_base.js --out build/base.html
+
+WGSL lives in src/shaders/*.wgsl.  `#include "x.inc.wgsl"` is resolved here (once per program).
+Every non-.inc file becomes a named export of the virtual module '@shaders'
+(file grass.wgsl -> `import { grass } from '@shaders'`).  Unused exports are tree-shaken.
+"""
+import argparse, gzip, pathlib, re, subprocess, sys, time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import wgslmin  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SRC = ROOT / "src"
+SH = SRC / "shaders"
+ESBUILD = ROOT / "tools" / "bin" / "esbuild.exe"
+
+HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Butterfly Meadow</title>
+<style>html,body{margin:0;height:100%;background:#0b0f0a;overflow:hidden}canvas{width:100vw;height:100vh;display:block;outline:0}#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f6efdc;font:300 15px/1.7 Georgia,serif;letter-spacing:.08em;text-align:center;pointer-events:none;transition:opacity .9s;text-shadow:0 1px 14px #000c}#o b{font:italic 400 46px/1.2 Georgia,serif;letter-spacing:.02em;display:block;margin-bottom:.35em}#h{position:fixed;left:10px;top:8px;color:#fffd;font:12px/1.45 monospace;white-space:pre;pointer-events:none;text-shadow:0 0 4px #000}</style></head>
+<body><canvas id="c" tabindex="0"></canvas><div id="o"><b>Butterfly Meadow</b><span id="m">waking the meadow&hellip;</span></div><div id="h"></div>
+<script>__JS__</script></body></html>
+"""
+
+
+def load_wgsl(name, seen):
+    if name in seen:
+        return ""
+    seen.add(name)
+    path = SH / name
+    if not path.exists():
+        raise FileNotFoundError(f"shader include not found: {name}")
+    txt = path.read_text(encoding="utf-8")
+    return re.sub(r'^[ \t]*#include\s+"([^"]+)"[ \t]*$', lambda m: load_wgsl(m.group(1), seen), txt, flags=re.M)
+
+
+def minify_wgsl(src):
+    src = re.sub(r"/\*.*?\*/", " ", src, flags=re.S)
+    src = re.sub(r"//[^\n]*", "", src)
+    src = re.sub(r"\s+", " ", src).strip()
+    # drop spaces around punctuation, but never glue two identical operator chars together (a - -b, a + +b, ...)
+    out = []
+    punct = set("{}()[];,:=+-*/<>!&|^%?@.")
+    i, n = 0, len(src)
+    while i < n:
+        ch = src[i]
+        if ch == " ":
+            prev = out[-1] if out else ""
+            nxt = src[i + 1] if i + 1 < n else ""
+            if (prev in punct or nxt in punct) and not (prev == nxt and prev in "+-&|<>=") and not (prev == "." or nxt == "."):
+                i += 1
+                continue
+            # keep space between '-' and a following digit/ident when previous is an operator: harmless either way
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+INC = re.compile(r'^[ \t]*#include\s+"([^"]+)"[ \t]*$', re.M)
+
+
+def esc(code):
+    return code.replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
+
+
+def ident(name):
+    return re.sub(r"\W", "_", name.replace(".inc.wgsl", "").replace(".wgsl", ""))
+
+
+def gen_shaders(dev, out_file, rename=True):
+    """Dev: every program fully expanded and readable.
+    Release: each file is minified once with ONE global rename map; include files become shared string constants that
+    the programs concatenate (module-scope WGSL declarations are order independent, so includes are simply prepended)."""
+    files = sorted(SH.glob("*.wgsl"))
+    lines = []
+    if dev:
+        for f in files:
+            if f.name.endswith(".inc.wgsl"):
+                continue
+            try:
+                code = load_wgsl(f.name, set())
+            except Exception as e:  # another module's work-in-progress shader must not break this build
+                print(f"[build] WARNING {f.name}: {e}", file=sys.stderr)
+                code = f"// build error: {e}"
+            lines.append(f"export const {ident(f.name)} = `{esc(code)}`;")
+    else:
+        raw = {f.name: f.read_text(encoding="utf-8") for f in files}
+        deps = {k: INC.findall(v) for k, v in raw.items()}
+        body = {k: INC.sub("", v) for k, v in raw.items()}
+
+        def closure(name, seen):
+            for d in deps.get(name, []):
+                if d not in raw:
+                    raise FileNotFoundError(f"shader include not found: {d}")
+                if d not in seen:
+                    closure(d, seen)
+            if name not in seen:
+                seen.append(name)
+            return seen
+        progs = {}
+        for k in raw:
+            if not k.endswith(".inc.wgsl"):
+                try:
+                    progs[k] = closure(k, [])
+                except Exception as e:
+                    print(f"[build] WARNING {k}: {e}", file=sys.stderr)
+        mini = wgslmin.minify_set(body, progs, rename=rename)
+        for d in sorted({d for c in progs.values() for d in c[:-1]}):
+            lines.append(f"const _{ident(d)} = `{esc(mini[d])}`;")
+        for k, c in progs.items():
+            lines.append(f"export const {ident(k)} = " + " + ".join([f"_{ident(d)}" for d in c[:-1]] + [f"`{esc(mini[k])}`"]) + ";")
+    out_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--entry", default="src/entry.js")
+    ap.add_argument("--out", default="index.html")
+    ap.add_argument("--dev", action="store_true", help="no minification, readable WGSL line numbers")
+    ap.add_argument("--no-rename", action="store_true", help="minify WGSL without renaming identifiers")
+    a = ap.parse_args()
+
+    out = (ROOT / a.out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ROOT / "build" / ("_" + out.stem)
+    tmp.mkdir(parents=True, exist_ok=True)
+    gen = tmp / "shaders.gen.js"
+    js = tmp / "app.js"
+    t0 = time.time()
+    gen_shaders(a.dev, gen, not a.no_rename)
+    cmd = [str(ESBUILD), str((ROOT / a.entry).resolve()), "--bundle", "--format=iife", "--target=es2022",
+           f"--alias:@shaders={gen}", f"--outfile={js}", f"--define:DEV={'true' if a.dev else 'false'}",
+           "--log-level=warning", "--charset=utf8"]
+    if not a.dev:
+        cmd += ["--minify", "--legal-comments=none"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(r.stdout + r.stderr, file=sys.stderr)
+        sys.exit(1)
+    if r.stderr.strip():
+        print(r.stderr, file=sys.stderr)
+    code = js.read_text(encoding="utf-8").replace("</script", "<\\/script")
+    html = HTML.replace("__JS__", code)
+    if not a.dev:
+        html = re.sub(r">\s*\n\s*<", "><", html)
+    data = html.encode("utf-8")
+    out.write_bytes(data)
+    print(f"[build] {out.relative_to(ROOT)}  {len(data):,} bytes  (gzip {len(gzip.compress(data, 9)):,})  {'dev' if a.dev else 'min'}  {time.time() - t0:.2f}s")
+
+
+if __name__ == "__main__":
+    main()

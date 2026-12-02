@@ -1,0 +1,44 @@
+"""Cross-process lock so only one GPU job (capture or benchmark) runs at a time.
+Keeps screenshots fast and makes GPU timings trustworthy when several agents share the machine."""
+import contextlib, os, pathlib, time
+
+LOCK = pathlib.Path(__file__).resolve().parent.parent / "build" / ".gpu.lock"
+STALE = 240.0
+
+
+def touch():
+    try:
+        os.utime(LOCK, None)
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def gpu_lock(timeout=1800.0):
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    start = time.time()
+    while True:
+        try:
+            fd = os.open(str(LOCK), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, str(os.getpid()).encode())
+            os.close(fd)
+            break
+        except FileExistsError:
+            try:
+                if time.time() - LOCK.stat().st_mtime > STALE:
+                    LOCK.unlink()
+                    continue
+            except OSError:
+                pass
+            if time.time() - start > timeout:
+                raise TimeoutError("gpu lock busy")
+            time.sleep(0.2)
+        except PermissionError:
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        try:
+            LOCK.unlink()
+        except OSError:
+            pass
