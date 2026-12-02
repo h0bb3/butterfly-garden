@@ -5,3 +5,4 @@ review/
 tools/bin/
 __pycache__/
 *.pyc
+*.mp4

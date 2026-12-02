@@ -1,6 +1,6 @@
 # Media license
 
-The images and video in this folder (`reel.mp4`, `reel.jpg`, `hero.jpg`, `grass.jpg`, `canopy.jpg`, `roots.jpg`, `flowers.jpg`, `aerial.jpg`) are
+The images in this folder and the reel video published on the releases page (`reel.mp4`, `reel.jpg`, `hero.jpg`, `grass.jpg`, `canopy.jpg`, `roots.jpg`, `flowers.jpg`, `aerial.jpg`) are
 © 2026 Tobias Olsson and licensed under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)**:
 https://creativecommons.org/licenses/by/4.0/
 
