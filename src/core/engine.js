@@ -34,6 +34,7 @@ import { shader, createNoise } from './gpu.js';
 import { createSky } from './sky.js';
 import { createShadows, SHADOW_FORMAT } from './shadow.js';
 import { createPost } from './post.js';
+import { setupTouch } from './touch.js';
 
 export const HDR = 'rgba16float', DEPTH = 'depth32float', SAMPLES = 4;
 const FOVY = 62 * DEG, NEAR = 0.04, TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
@@ -163,7 +164,8 @@ export async function start(factories) {
   G[136] = 0.0016; G[137] = 0.045; G[138] = 0; G[139] = 0.94;          // fog
 
   // ---------------- render targets ----------------
-  const fixedW = +Q.get('w') || 0, fixedH = +Q.get('h') || 0, scale = +Q.get('scale') || 1;
+  const fixedW = +Q.get('w') || 0, fixedH = +Q.get('h') || 0, TOUCH = matchMedia('(pointer: coarse)').matches && !Q.has('capture'),
+    scale = +Q.get('scale') || (TOUCH ? Math.min(1, 1.25 / devicePixelRatio) : 1);
   let hdrMS = null, depthMS = null, post = null, resizeDirty = true;
   const mainDesc = {
     colorAttachments: [{ view: null, clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }],
@@ -192,6 +194,7 @@ export async function start(factories) {
   const cam = new Float64Array(8);            // x, y, z, yaw, pitch, vx, vy, vz
   const keys = new Uint8Array(8);             // W S A D Q(up) E(down) Shift
   const F6 = new Float64Array(6);
+  const JOY = new Float64Array(2);           // touch joystick: strafe, forward (-1..1)
   const RK = new Float64Array(ROCKS.length * 4);   // rock keep-out spheres: x, y, z, r
   for (let i = 0; i < ROCKS.length; i++) { const R = ROCKS[i]; RK[i * 4] = R[0]; RK[i * 4 + 1] = heightAt(R[0], R[1]) + R[2] * 0.25; RK[i * 4 + 2] = R[1]; RK[i * 4 + 3] = R[2] * 1.08 + 0.1; }
   const groundY0 = heightAt(0, 0);
@@ -247,7 +250,7 @@ export async function start(factories) {
   function fly() {                       // dt in S[6]
     const dt = S[6];
     const cp = Math.cos(cam[4]), sp = Math.sin(cam[4]), cy = Math.cos(cam[3]), sy = Math.sin(cam[3]);
-    const f = keys[0] - keys[1], s = keys[3] - keys[2], u = keys[4] - keys[5];
+    const f = keys[0] - keys[1] + JOY[1], s = keys[3] - keys[2] + JOY[0], u = keys[4] - keys[5];
     const dx = cp * sy * f + cy * s, dy = sp * f + u, dz = -cp * cy * f + sy * s;
     const l = Math.sqrt(dx * dx + dy * dy + dz * dz), v = l > 1e-6 ? (keys[6] ? 13 : 3.2) / (l > 1 ? l : 1) : 0;
     const k = 1 - Math.exp(-dt * 7);
@@ -313,7 +316,13 @@ export async function start(factories) {
   addEventListener('keydown', e => onKey(e, 1));
   addEventListener('keyup', e => onKey(e, 0));
   addEventListener('blur', () => keys.fill(0));
-  canvas.addEventListener('click', () => { if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
+  canvas.addEventListener('click', () => { if (TOUCH) return; if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
+  if (TOUCH) setupTouch({
+    cam, keys, JOY,
+    onActivity() { ov.style.opacity = 0; if (TI[MODE] === 3) TI[MODE] = 0; },
+    toggleFly() { if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; return TI[MODE] === 3; },
+    toggleSense() { ctx.sense = ctx.sense > 0.5 ? 0 : 1; return ctx.sense > 0.5; },
+  });
   document.addEventListener('pointerlockchange', () => { ov.style.opacity = document.pointerLockElement === canvas ? 0 : 1; });
   document.addEventListener('mousemove', e => {
     if (document.pointerLockElement !== canvas) return;
@@ -468,7 +477,7 @@ export async function start(factories) {
   setPose(0);
   if (Q.has('pose')) setPose(+Q.get('pose') || 0);
   TI[5] = hudOn && hasTS ? 1 : 0;
-  msg.textContent = 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  B benchmark';
+  msg.textContent = TOUCH ? 'left stick to fly  ·  drag to look  ·  ▲ ▼ rise / descend  ·  push the stick past its rim to speed up' : 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  B benchmark';
 
   // ---------------- capture / automation API (tooling; allocation rules do not apply) ----------------
   BG.info = { adapter: adapter.info ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, description: adapter.info.description } : null, timestampQuery: hasTS, modules: modules.map(m => m.name) };
