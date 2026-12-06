@@ -66,9 +66,9 @@ export async function createClouds(ctx) {
   tmp[0].destroy(); tmp[1].destroy();
 
   // ---------------- per-frame resources ----------------
-  const U = new Float32Array(12), UI = new Uint32Array(U.buffer), S = new Float32Array(8);
+  const U = new Float32Array(12), UI = new Uint32Array(U.buffer), S = new Float32Array(12);
   const uBuf = device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const sBuf = device.createBuffer({ size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const sBuf = device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   // sunlight at cloud height: less atmosphere in the way than at the ground, so a little brighter and whiter
   U[4] = ctx.sunColor[0] * 1.08; U[5] = ctx.sunColor[1] * 1.1; U[6] = ctx.sunColor[2] * 1.2;
   const bgM = domes.map(view => device.createBindGroup({ layout: bglM, entries: [
@@ -87,7 +87,7 @@ export async function createClouds(ctx) {
     st[1] = k >> 4; st[0] = k === 47 ? 0 : k + 1;
   };
   const update = c => {
-    const k = st[0], w = k >> 4, t = c.time;
+    const k = st[0], w = k >> 4, t = c.time, g = c.G, sun = c.sunColor;
     if ((k & 15) === 0) snap[w] = t;
     const ts = snap[w];
     U[0] = (ts * WIND) % L; U[1] = ts; U[2] = (t * WIND) % L;
@@ -98,6 +98,10 @@ export async function createClouds(ctx) {
       S[i * 2] = wx * WIND * dt; S[i * 2 + 1] = wz * WIND * dt;
     }
     S[4] = (k & 15) / 16; S[5] = (t * CIRRUS[0]) % 96; S[6] = (t * CIRRUS[1]) % 96;
+    // the domes are marched in the day's light (a dome takes 16 frames: its light must not change on the way), and
+    // the sky dims them by what is left of it: the moon's light, and by night a little more for what the sky gives
+    const nl = 1 + 0.3 * g[143];
+    S[8] = g[116] / sun[0] * nl; S[9] = g[117] / sun[1] * nl; S[10] = g[118] / sun[2] * nl;
   };
   // two complete domes before the first frame (so the sky never starts empty)
   st[0] = 16;

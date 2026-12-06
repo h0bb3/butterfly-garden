@@ -185,7 +185,8 @@ export function createAudio(ctx) {
       const ox = x - OAK[0], oy = y - OAK[1], oz = z - OAK[2], od = Math.sqrt(ox * ox + oy * oy + oz * oz);
       const near = od < 10 ? 1 : od > 55 ? 0 : 1 - (od - 10) / 45;
       leaves.gain.setTargetAtTime(near * near * (0.03 + 0.1 * gust), now, k);
-      crick.gain.setTargetAtTime(0.0015 + 0.006 * low, now, 0.8);
+      const night = ctx.G ? ctx.G[143] : 0;             // by night the crickets have the meadow; the birds and the bee sleep
+      crick.gain.setTargetAtTime((0.0015 + 0.006 * low) * (1 + 2.2 * night), now, 0.8);
       for (let i = 0; i < crickets.length; i++) {
         const k = crickets[i];
         if (now < k.next - 0.25) continue;
@@ -195,9 +196,9 @@ export function createAudio(ctx) {
       }
       for (let i = 0; i < birds.length; i++) {
         const b = birds[i];
-        if (now >= b.next - 0.3) b.next = now + 0.3 + sing(b, Math.max(now + 0.05, b.next)) + rnd(2, 9);
+        if (now >= b.next - 0.3) b.next = night > 0.5 ? now + rnd(2, 6) : now + 0.3 + sing(b, Math.max(now + 0.05, b.next)) + rnd(2, 9);
       }
-      if (now >= nextBee) { if (nextBee > 0) flyBee(now + 0.05); nextBee = now + rnd(10, 25) * (1.6 - 0.6 * low); }
+      if (now >= nextBee) { if (nextBee > 0 && night < 0.5) flyBee(now + 0.05); nextBee = now + rnd(10, 25) * (1.6 - 0.6 * low); }
   }
 
   // tooling (tools/reel.py): render the soundtrack offline. path = [x, y, z, simTime] every 0.1 s; returns a 16-bit

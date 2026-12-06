@@ -1,6 +1,6 @@
 # Butterfly Meadow
 
-A real-time WebGPU fantasy meadow seen through the senses of a butterfly. It has a giant oak, grass and wildflowers moving in the wind, volumetric clouds and light shafts. The butterfly's senses of smell, pheromones and ultraviolet vision appear as glowing particles and patterns. No engines, no asset files: everything is procedural and ships as one self-contained `meadow.html` (the site root `index.html` is a landing page that launches it).
+A real-time WebGPU fantasy meadow seen through the senses of a butterfly. It has a giant oak, grass and wildflowers moving in the wind, volumetric clouds and light shafts. The butterfly's senses of smell, pheromones and ultraviolet vision appear as glowing particles and patterns. Butterflies land on the flowers now and then, and the afternoon can be turned into a moonlit night in which whatever reflects ultraviolet glows. No engines, no asset files: everything is procedural and ships as one self-contained `meadow.html` (the site root `index.html` is a landing page that launches it).
 
 **Live:** https://h0bb3.github.io/butterfly-garden/ (landing page) · straight into the scene: https://h0bb3.github.io/butterfly-garden/meadow.html (Chrome or Edge, WebGPU required)
 
@@ -12,23 +12,30 @@ A real-time WebGPU fantasy meadow seen through the senses of a butterfly. It has
 | Shift | Fly faster |
 | F | Automatic flight along the scripted path |
 | V | Toggle the butterfly senses |
+| N | Night / day: moonlight and stars, and more of the ultraviolet a butterfly sees (petals and wings glow) |
 | M | Sound on / off (procedural Web Audio ambience; starts on the first click or tap) |
 | B | 60 s benchmark (GPU ms average / p99 / max shown at the end) |
-| Touch | Left stick flies (push past the rim to speed up), drag looks, ▲ ▼ rise / descend, buttons for guided flight, senses and sound |
+| Touch | Left stick flies (push past the rim to speed up), drag looks, ▲ ▼ rise / descend, buttons for guided flight, senses, night and sound |
 
 Vertical reel with sound: [watch on YouTube](https://youtube.com/shorts/vNM59NTJwj4), rendered with `tools/reel.py` (videos are kept out of git; the first, silent cut is still on the [v1.0 release](https://github.com/h0bb3/butterfly-garden/releases/tag/v1.0)). The original prompt is in [PROMPT.md](PROMPT.md).
 
-URL options: `?hud` shows fps and GPU time, `?bench` starts the benchmark, `?fly` starts the automatic flight.
+URL options: `?hud` shows fps and GPU time, `?bench` starts the benchmark, `?fly` starts the automatic flight, `?night` starts at night.
 
 ---
 
-## Status (parked 2026-12-02)
+## Status (parked 2026-12-02; butterflies that land and the night added 2026-12-06)
 
 All ten scene modules are built and integrated, and the page is deployed. Three goals of the original brief are **not met yet**:
 
 1. **Blind visual critic gate: not run on the integrated scene.** Each module was built by a specialist agent. The per-module critique and refine loop was stopped early to save tokens, so some modules got a critique pass and some did not.
 2. **Performance gate: unverified on the target hardware.** The target is an RTX 5070 Ti at 2560×1440 with at most 11 ms average and no frame over 16.7 ms. The dev machine has a GTX 1070, where the 60 s fly-through measured 17.45 ms average, 23.57 ms p99 and 23.91 ms max GPU time; the full result is in `tools/workflows/last_flight_bench.json`. The 5070 Ti is very roughly 3.5–4× faster (about 4.5–5 ms average), but that is an estimate. To measure: open the page on the target machine and press B.
 3. **Zero per-frame JS allocations: not met.** The engine core allocates nothing, but the full scene shows about 223 bytes per frame. Most comes from WebGPU objects the browser creates every frame, which cannot be avoided. Part comes from the volumetric module's own code (`src/volumetric.js`, its `volumetric()` hook and a helper it calls). Fix those first, then re-check with `tools/alloccheck.py`.
+
+Added on 2026-12-06 (checked on the dev machine only: GTX 1070, Chrome; not on the target hardware and not on a real phone):
+
+- **Butterflies land on flowers.** A butterfly's path is still a pure function of time (`butterflyPath` in `src/shaders/fauna.inc.wgsl`): every 22–38 s its wandering flight slows to a stop, it goes to the nearest poppy, cornflower, daisy or buttercup, sits there for 4–9 s with its wings shut (opening them now and then) and flies on. Which flower is nearest comes from a 176×176 perch map baked at start-up (`src/core/perch.js`), and where that flower's head is right now from the same placement code that draws it (`src/shaders/flora.inc.wgsl`). Where no such flower is near, the butterfly hovers instead; the five around the oak stay in the air. About 7 of the 40 sit at any moment.
+- **Night (N).** The sun becomes the moon where it stands, so every baked shadow holds. The sky's light sinks to a deep blue, stars and the moon's face appear, the exposure opens up, and petals, wings and pollen that reflect ultraviolet glow violet (`uvGlow` in `common.inc.wgsl`; nothing by day or with the senses off). By night the crickets take over from the birds. The levels are in `NV` in `src/core/engine.js`.
+- GPU time at the nine `tools/bench.py` views is unchanged within the noise (16.95 ms average before; 16.91 and 17.10 ms in two runs after; by night the same as by day), and so are the per-frame allocations (231 bytes per frame before; 232 and 227 in two runs after).
 
 ## Next steps, in order
 
@@ -38,7 +45,7 @@ All ten scene modules are built and integrated, and the page is deployed. Three 
    - Run `python tools/review.py meadow.html --out review/round1 --video 30`. It renders the six fixed poses, consecutive-frame bursts, storyboards, motion sheets and an mp4.
    - Give `review/round1` to a fresh agent that sees only the images. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
    - Fix everything above "minor", then repeat until the critic reports nothing above minor.
-4. **Rebuild, commit and push:** `python tools/build.py` → `meadow.html`, then commit and push. If the size changes (224 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
+4. **Rebuild, commit and push:** `python tools/build.py` → `meadow.html`, then commit and push. If the size changes (231 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
 
 ---
 
@@ -69,7 +76,7 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 
 | Tool | Purpose |
 |---|---|
-| `tools/capture.py <page> --out shots/x --pose all --crops --view 1280x720` | Deterministic screenshots: 6 fixed poses, `--cam "x,y,z,yaw,pitch"`, or `--flight t0:t1:fps` sequences |
+| `tools/capture.py <page> --out shots/x --pose all --crops --view 1280x720` | Deterministic screenshots: 6 fixed poses, `--cam "x,y,z,yaw,pitch"`, or `--flight t0:t1:fps` sequences; `--query night` for the night |
 | `tools/bench.py <page>` | Quick GPU ms at 9 views via timestamp queries |
 | `tools/bench.py <page> --flight [--gc]` | The real-time 60 s scripted fly-through: average / p99 / max GPU and frame time, CSV log, optional GC trace |
 | `tools/alloccheck.py <page>` | Per-frame JS allocation sites (V8 sampling heap profiler) |
@@ -90,7 +97,10 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
   - `math.js`: matrices
   - `terrain.js`: fallback ground
 - **Modules** (`src/<name>.js` + `src/shaders/<name>*.wgsl`): `tree`, `grass`, `flowers`, `ground`, `rocks`, `backdrop`, `clouds`, `volumetric`, `particles`, `fauna`. They are wired together in `src/entry.js`; each has a `src/dev_<name>.js` entry for working on it alone.
-- `src/shaders/common.inc.wgsl`: the shared shader library (globals, wind field, shadows, sky and fog, flower species). `#include` is resolved by the build.
+- `src/shaders/common.inc.wgsl`: the shared shader library (globals, wind field, shadows, sky and fog, night, flower species). `#include` is resolved by the build.
+- `src/shaders/flora.inc.wgsl`: where every flower stands and how its stem bends, shared by the flowers (which draw them) and the butterflies (which land on them). `src/shaders/fauna.inc.wgsl`: where every butterfly is at any time, shared by the butterflies and their pheromone trails.
+- `src/core/perch.js` + `src/shaders/perch_bake.wgsl`: the perch map (bind group 0, binding 12): per 2 m flower cell, the nearest flower a butterfly can land on.
+- `tools/js/chase.js`: the chase camera of `tools/reel.py`. It asks the shader where the butterflies are (`BG.butterflyTrack`), so it follows them through a landing too.
 - `tools/workflows/build-meadow-modules.js`: the multi-agent workflow that built the modules. It contains the full per-module design briefs and the blind-critic prompt. Run a subset with `args: {keys: ["tree", ...]}`.
 
 ### Dev machine notes

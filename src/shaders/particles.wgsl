@@ -144,10 +144,8 @@ fn scent(i: u32, pin: Particle) -> Particle {
   return p;
 }
 
-// A butterfly's path without its wing-beat bob (see butterflyPos in fauna.inc.wgsl), so its trail is a smooth helix.
-fn flight(b: u32, t: f32) -> vec3f {
-  return butterflyPos(b, t) - vec3f(0.0, 0.06 * sin(t * 21.0 + rnd3(b * 7919u + 13u).x * 40.0), 0.0);
-}
+// A butterfly's path without its wing-beat bob (see fauna.inc.wgsl), so its trail is a smooth helix.
+fn flight(b: u32, t: f32) -> vec3f { return butterflyPath(b, t).p; }
 fn phero(i: u32, pin: Particle) -> Particle {
   var p = pin;
   let loose = i >= I_PQ;
@@ -360,7 +358,7 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
         ra = 0.0012 + 0.0014 * h.y;
         tail = 0.005;
         near = 0.3;
-        ca = vec4f((sun + ambientIrr(vec3f(0.0, 1.0, 0.0)) * 0.03) * (f * tw), 0.0);
+        ca = vec4f((sun + ambientIrr(vec3f(0.0, 1.0, 0.0)) * 0.03 + uvGlow(0.1)) * (f * tw), 0.0);      // (pollen glows in ultraviolet)
       } else {
         kind = 2.0;
         ra = 0.024;

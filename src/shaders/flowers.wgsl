@@ -2,6 +2,7 @@
 // No per-instance data: every plant is derived from (cell, slot) packed into instance_index. The CPU culls cells
 // and chooses instance counts; density, species, shape, wind and LOD are all evaluated here.
 #include "common.inc.wgsl"
+#include "flora.inc.wgsl"
 
 @group(1) @binding(0) var cellTex: texture_2d<f32>;   // per 2 m cell: sqrt(peak density / DMAXT)
 
@@ -16,10 +17,7 @@ override DHI: f32 = 3.5;
 override MLO: f32 = 2.4;
 override FAR: f32 = 0.0;    // 1: this LOD flattens into the far sprite instead of snapping to a coarser grid
 
-const NC = 176u;            // 2 m cells per side, covering [-176, 176]^2
-const CELL = 2.0;
-const HALFW = 176.0;
-const DMAXT = 16.0;         // plants per m2 that the 64 slots of a cell can hold
+// (the cells, their slots and the stems are in flora.inc.wgsl)
 const THIN0 = 16.0;         // full density up to here (m); beyond, fewer plants with larger heads
 
 struct VO {
@@ -37,25 +35,10 @@ struct VO {
 };
 
 // ------------------------------------------------------------------------------------------------ placement
-// Plants per m2: drifts inside the flower mask, broken into clumps, plus sparse strays anywhere in the grass.
-fn density(xz: vec2f, td: vec4f) -> f32 {
-  let c = textureSampleLevel(noiseTex, sampRepeat, xz * 0.023, 0.0).b;
-  let drift = 13.0 * td.b * (0.3 + smoothstep(0.35, 0.8, c)) * smoothstep(0.1, 0.3, td.g);
-  return min(max(drift, 0.2 * step(0.3, td.g)), DMAXT);
-}
-
 @vertex fn vsBake(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0);
 }
-@fragment fn fsBake(@builtin(position) fc: vec4f) -> @location(0) vec4f {
-  let o = floor(fc.xy) * CELL - HALFW;
-  var m = 0.0;
-  for (var j = 0; j <= 8; j++) { for (var i = 0; i <= 8; i++) {
-    let p = o + vec2f(f32(i), f32(j)) * (CELL / 8.0);
-    m = max(m, density(p, terrainData(p)));
-  } }
-  return vec4f(ceil(sqrt(min(m * 1.1, DMAXT) / DMAXT) * 255.0) / 255.0);
-}
+@fragment fn fsBake(@builtin(position) fc: vec4f) -> @location(0) vec4f { return vec4f(cellPeak(vec2u(fc.xy))); }
 
 struct Inst {
   seed: u32, sp: u32,
@@ -73,17 +56,10 @@ struct Inst {
   s: vec3f,         // more of them
 };
 
-// per species: head unit radius (m), stem length / canopy height, bend per m/s of wind, static lean (rad), stem
-// radius (m), head tilt, leaf (length factor, width / length)
-const SP_R = array<f32, 6>(0.062, 0.036, 0.043, 0.03, 0.021, 0.026);
-const SP_H = array<f32, 6>(1.12, 1.12, 1.05, 1.0, 1.45, 1.55);
-const SP_FLEX = array<f32, 6>(0.11, 0.09, 0.09, 0.1, 0.035, 0.05);
-const SP_LEAN = array<f32, 6>(0.3, 0.25, 0.25, 0.3, 0.1, 1.5);
+// per species (more in flora.inc.wgsl): stem radius (m), leaf (length factor, width / length)
 const SP_STEM = array<f32, 6>(0.002, 0.0016, 0.0016, 0.0013, 0.005, 0.0018);
-const SP_TILT = array<f32, 6>(0.55, 0.3, 0.45, 0.4, 0.0, 0.0);
 const SP_LEAF = array<vec2f, 6>(vec2f(1.0, 0.3), vec2f(1.0, 0.11), vec2f(0.8, 0.28), vec2f(0.8, 0.5), vec2f(2.2, 0.38), vec2f(1.3, 0.15));
 const SP_SERR = array<f32, 6>(0.5, 0.0, 0.3, 0.55, 0.1, 0.0);      // how deeply the leaf margin is cut
-const NECK = 0.88;          // single heads: the last part of the stem curves into the head's axis
 
 // Plant `slot` (0..63) of the cell that instance index ii addresses: ii = base << (6 + 2 LV) | slot << 2 LV | sub.
 fn inst(ii: u32) -> Inst {
@@ -93,55 +69,43 @@ fn inst(ii: u32) -> Inst {
   let bc = ii >> (2u * LV + 6u);
   let nb = NC >> LV;
   let tc = vec2u(((bc % nb) << LV) | (sub & ((1u << LV) - 1u)), ((bc / nb) << LV) | (sub >> LV));
-  let cell = tc.y * NC + tc.x;
-  let e = textureLoad(cellTex, tc, 0).r;
-  let nFull = e * e * (DMAXT * CELL * CELL);
-  let hc = rnd2(cell + 77u);
-  let xz = (vec2f(tc) + fract(f32(slot) * vec2f(0.7548776662, 0.5698402910) + hc)) * CELL - HALFW;
+  let nFull = cellSlots(textureLoad(cellTex, tc, 0).r);
+  let hc = cellRnd(tc);
+  let xz = slotXZ(tc, slot, hc);
   // cheap rejections first (most slots of a far draw end here): beyond the cell's slot count, beyond the LOD band,
   // or thinned out even at the horizontal distance
   let dh = distance(xz, G.camPos.xz);
   let nr = max(nFull, 1.0) * 1.43 * THIN0;
   if (f32(slot) >= nFull || dh >= DHI || f32(slot) * dh >= nr) { return o; }
-  o.seed = pcg(cell * 64u + slot);
+  o.seed = plantSeed(tc, slot);
   let td = terrainData(xz);
-  if (rnd(o.seed + 1u) * nFull >= density(xz, td) * (CELL * CELL)) { return o; }
+  if (!plantGrows(o.seed, nFull, xz, td)) { return o; }
   // LOD band test on the rest-pose head, before the costlier parts
-  o.mh = max(meadowHeight(td), 0.3);
+  o.mh = canopyOf(td);
   o.base = vec3f(xz.x, td.r, xz.y);
   o.d = distance(o.base + vec3f(0.0, 1.15 * o.mh, 0.0), G.camPos.xyz);
   if (o.d < DLO || o.d >= DHI) { return o; }
-  o.r = vec4f(rnd3(o.seed + 2u), rnd(o.seed + 3u));
-  o.s = rnd3(o.seed + 5u);
-  o.sp = speciesAt(xz, rnd(o.seed + 4u));
-  if (o.sp == 5u && o.s.z > 0.55) { return o; }      // the moon-bell is the rare one
-  o.h = o.mh * SP_H[o.sp] * (0.84 + 0.36 * o.r.x);
+  o.r = plantR(o.seed);
+  o.s = plantS(o.seed);
+  o.sp = plantSpecies(o.seed, xz);
+  if (plantRare(o.sp, o.s)) { return o; }
+  o.h = stemLength(o.mh, o.sp, o.r);
   // distance thinning: plants whose rank exceeds c fade out (shrinking), the survivors grow to keep the colour coverage
   let c = 1.43 * THIN0 / o.d;
   o.fade = saturate((c - (f32(slot) + hc.x) * (1.43 * THIN0) / nr) / (0.3 * c));
   let fe = select(1.0 - pow(max(1.0 - 0.7 * c, 0.0), 2.0) / (0.6 * c), 0.85 * c, c < 1.0);
   o.sc = sqrt(o.fade / fe) * (1.0 + 0.7 * smoothstep(25.0, 110.0, o.d));     // ... and then some, so drifts read from afar
-  o.R = SP_R[o.sp] * (0.82 + 0.36 * o.r.y) * o.sc;
+  o.R = headUnit(o.sp, o.r) * o.sc;
   // stem: static lean + wind bend + a little flutter
-  let w = windAt(o.base).xz;
-  let la = o.r.z * TAU;
-  let t = G.camPos.w;
-  let b = vec2f(cos(la), sin(la)) * (SP_LEAN[o.sp] * (0.5 + 0.5 * o.r.w)) + w * SP_FLEX[o.sp]
-        + vec2f(sin(t * 2.3 + o.r.x * 40.0), cos(t * 1.9 + o.r.y * 40.0)) * (0.012 * G.wind.z);
-  o.w = length(w);
-  o.bend = clamp(length(b), 0.02, 1.9);
-  o.bd = normalize(b);
+  let b = stemBend(o.base, o.sp, o.r);
+  o.w = b.z;
+  o.bend = bendAngle(b);
+  o.bd = normalize(b.xy);
   return o;
 }
 
-// The stem is a circular arc of constant length: position and tangent at arc fraction s.
-struct St { p: vec3f, t: vec3f };
-fn stemAt(I: Inst, s: f32) -> St {
-  let a = I.bend * s;
-  let k = I.h / I.bend;
-  let hd = vec3f(I.bd.x, 0.0, I.bd.y);
-  return St(I.base + hd * (k * (1.0 - cos(a))) + vec3f(0.0, k * sin(a), 0.0), hd * sin(a) + vec3f(0.0, cos(a), 0.0));
-}
+// The stem (a circular arc of constant length): position and tangent at arc fraction s.
+fn stemAt(I: Inst, s: f32) -> St { return stemArc(I.base, I.bd, I.bend, I.h, s); }
 
 // Orthonormal frame (b1, n, b2) that varies smoothly with n (minimal rotation from +Y; needs n.y > -1).
 fn frameUp(n: vec3f) -> mat3x3f {
@@ -149,18 +113,11 @@ fn frameUp(n: vec3f) -> mat3x3f {
   return mat3x3f(vec3f(1.0 - n.x * n.x * k, -n.x, -n.x * n.z * k), n, vec3f(-n.x * n.z * k, -n.z, 1.0 - n.z * n.z * k));
 }
 
-// Head: faces partly toward the sun, partly its own way, and nods with the stem. Single heads sit on a neck that
-// bends from the stem (at NECK) into the head's axis: a quadratic Bezier with control point c.
+// Head (see headAt in flora.inc.wgsl): origin, frame around its axis, the control point of its neck.
 struct Head { o: vec3f, F: mat3x3f, c: vec3f };
 fn headOf(I: Inst) -> Head {
-  let nk = SP_TILT[I.sp] > 0.0;
-  let st = stemAt(I, select(1.0, NECK, nk));
-  let ta = I.s.z * TAU;
-  let tl = (normalize(G.sunDir.xz) * 0.55 + vec2f(cos(ta), sin(ta)) * 0.6) * SP_TILT[I.sp];
-  let A = normalize(st.t + vec3f(tl.x, 0.0, tl.y));
-  let hl = select(0.0, 0.5 * (1.0 - NECK) * I.h, nk);
-  let c = st.p + st.t * hl;
-  return Head(c + A * hl, frameUp(A), c);
+  let H = headAt(stemAt(I, select(1.0, NECK, SP_TILT[I.sp] > 0.0)), I.sp, I.h, I.s.z);
+  return Head(H.o, frameUp(H.A), H.c);
 }
 
 // Far representation: a sprite spanned by the screen-space ellipse of a spheroid around the head (or around the
@@ -515,6 +472,7 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   pc *= 1.0 - 0.3 * rho * rho;                                           // rounded
   let ndl = dot(A, L);
   var col = pc * (sun * (0.16 + 0.26 * max(ndl, 0.0) + 0.24 * max(-ndl, 0.0)) + amb * 0.75);
+  col += uvGlow(max(pc.r, max(pc.g, pc.b)) * (0.04 + 0.96 * smoothstep(0.2, 0.8, rho)) * 0.28);     // by night (see fs)
   if (sp == 5u) { col += vec3f(0.08, 0.8, 1.0) * (2.0 * exp(-rho * rho * 3.0)); }
   // the nectar beacon: a small core, never narrower than a pixel so that it cannot sparkle
   // The nectar beacon: a core that is never narrower than a pixel (so it cannot sparkle) and dims as it widens
@@ -740,6 +698,9 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   col += (sun * (saturate(ndl + 0.3) * vf) + amb) * mix(vec3f(1.0), alb / max(max(alb.r, alb.g), max(alb.b, 0.02)), 0.8) * (sheen * fres);    // velvet: a tinted sheen
   col += sun * (gloss.x * vf * pow(saturate(dot(N, normalize(L + V))), gloss.y));
   col += em + guide(gi) * (2.0 * G.misc.z * (0.8 + 0.2 * sin(time * 1.7 + in.rr.z * 50.0)));
+  // by night: petals reflect ultraviolet toward their tips and swallow it at the heart (the bull's eye a pollinator
+  // steers by); leaves and stems are dark in it
+  if (mt >= 2u) { col += uvGlow(max(alb.r, max(alb.g, alb.b)) * (0.04 + 0.96 * smoothstep(0.25, 0.85, v)) * (0.3 + 0.7 * ao) * 0.3); }
   if (m > 0.0) { col = mix(col, farShade(sp, in.id.z, in.rr, F, sun, ambientIrr(normalize(in.hx + vec3f(0.0, 0.6, 0.0))), in.hx, V), m); }
   return vec4f(applyFog(col, in.wp), a);
 }

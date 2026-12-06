@@ -15,7 +15,7 @@ fn viewDir(uv: vec2f) -> vec3f {
 
 @fragment fn fs(in: FSQ) -> @location(0) vec4f {
   let d = viewDir(in.uv);
-  var col = skyColor(d);
+  var col = skyColor(d) + stars(d);
   // sun disc with a soft limb
   let c = dot(d, G.sunDir.xyz);
   let disc = smoothstep(0.99990, 0.99996, c);

@@ -17,9 +17,11 @@ struct Globals {
   sunColor: vec4f,       // rgb = sun irradiance / PI at the ground (multiply by albedo * N.L), w = exposure
   wind: vec4f,           // xy = unit wind direction in XZ, z = strength m/s (0 in the shadow pass), w = gust travel speed m/s
   screen: vec4f,         // width, height, 1/width, 1/height (pixels)
-  misc: vec4f,           // x = radians per pixel, y = playable radius, z = butterfly-sense intensity 0..1, w = unused
+  misc: vec4f,           // x = radians per pixel, y = playable radius, z = butterfly-sense intensity (0 off, 1 by day, a little less by night, when the eye is wide open),
+                         // w = the night's extra ultraviolet 0..1 (0 by day and with the senses off)
   gshadow: vec4f,        // ground shadow map: xy = centre (world xz), z = 1/length (along shadow), w = 1/width
   fog: vec4f,            // x = density at base height, y = height falloff 1/m, z = base height, w = max opacity
+  night: vec4f,          // rgb = what is left of the sky's light (1 by day), w = night 0..1
 };
 
 @group(0) @binding(0) var<uniform> G: Globals;
@@ -34,6 +36,7 @@ struct Globals {
 @group(0) @binding(9) var cloudShadowTex: texture_2d<f32>;    // r = sun transmittance through clouds over [-512,512]^2 at ground level
 @group(0) @binding(10) var noise3Tex: texture_3d<f32>;        // tiling 64^3 rgba noise
 @group(0) @binding(11) var gshadowTex: texture_2d<f32>;       // baked soft ground shadow: r = sun visibility, g = blocker distance / 64 m
+@group(0) @binding(12) var perchTex: texture_2d<f32>;         // per 2 m flower cell: the nearest flower a butterfly can land on (perch_bake.wgsl)
 
 const PI = 3.141592653589793;
 const TAU = 6.283185307179586;
@@ -140,9 +143,15 @@ fn skyUV(d: vec3f) -> vec2f {
   return vec2f(atan2(d.z, d.x) / TAU + 0.5, clamp(0.5 + 0.5 * sign(e) * sqrt(abs(e)), 0.004, 0.996));
 }
 // Atmosphere radiance in direction d (no sun disc, no clouds).
-fn skyColor(d: vec3f) -> vec3f { return textureSampleLevel(skyTex, sampRepeat, skyUV(d), 0.0).rgb; }
+fn skyColor(d: vec3f) -> vec3f { return skyDay(d) * G.night.rgb; }
 // Diffuse ambient (sky + ground bounce) for a surface normal. Multiply by albedo (and your AO).
 fn ambientIrr(n: vec3f) -> vec3f {
+  return ambientDay(n) * (G.night.rgb * (1.0 + 1.3 * G.night.w));      // (by night a little more than the sky gives: the eye has adapted)
+}
+// The same two as they are by day, whatever the hour: for what is computed over many frames and must not change
+// while the night falls (the cloud domes; the sky then dims them by what is left of the light).
+fn skyDay(d: vec3f) -> vec3f { return textureSampleLevel(skyTex, sampRepeat, skyUV(d), 0.0).rgb; }
+fn ambientDay(n: vec3f) -> vec3f {
   return textureSampleLevel(irrTex, sampRepeat, vec2f(atan2(n.z, n.x) / TAU + 0.5, clamp(n.y * 0.5 + 0.5, 0.04, 0.96)), 0.0).rgb;
 }
 // Aerial perspective + low golden haze. Call last on every lit surface colour.
@@ -171,6 +180,29 @@ fn domeDir(uv: vec2f) -> vec3f {
   let e = (uv - 0.5) * (2.0 / DOME_SCALE);
   let t = vec2f(e.x + e.y, e.x - e.y) * 0.5;
   return normalize(vec3f(t.x, 1.0 - abs(t.x) - abs(t.y), t.y));
+}
+
+// ---- night ----
+// By night the sun is the moon (G.sunColor is its light then) and the sky's light is nearly gone (G.night.rgb), so
+// what a butterfly sees beyond our light comes forward: whatever reflects ultraviolet glows (G.misc.w).
+// The glow of a surface that reflects ultraviolet by a (0..1): violet, and nothing by day.
+fn uvGlow(a: f32) -> vec3f { return vec3f(0.36, 0.1, 1.0) * (a * G.misc.w); }
+// Stars and a pale band of them, for view direction d (radiance; nothing by day). Fragment stage only.
+fn stars(d: vec3f) -> vec3f {
+  let uv = domeUV(normalize(vec3f(d.x, max(d.y, 0.0), d.z))) * 170.0;
+  let fw = fwidth(uv);
+  if (G.night.w <= 0.0) { return vec3f(0.0); }
+  let aa = max(0.5 * (fw.x + fw.y), 1e-4);                           // a pixel, in cells
+  let c = floor(uv);
+  let h = hash22(c);
+  let k = hash22(c + vec2f(71.3, 13.7));
+  let band = exp(-30.0 * pow(dot(d, vec3f(0.49, 0.34, -0.8)), 2.0));  // the band lies across the sky
+  let r = max(0.03, 0.8 * aa);                                       // a star is never smaller than a pixel: dimmer instead
+  let cov = saturate((r - distance(uv, c + 0.2 + 0.6 * h)) / aa + 0.5) * (0.0009 / (r * r));
+  let b = (16.0 * pow(k.x, 10.0) + 0.55 * k.x * k.x * k.x * step(0.6 - 0.45 * band, k.y)) * (0.8 + 0.2 * sin(G.camPos.w * (2.0 + 5.0 * k.y) + k.x * 40.0));
+  let milk = band * (0.6 + 0.8 * textureSampleLevel(noiseTex, sampRepeat, uv * 0.011, 1.0).g) * 0.012;
+  return (mix(vec3f(1.0, 0.86, 0.7), vec3f(0.72, 0.84, 1.0), k.y) * (b * cov) + vec3f(0.55, 0.6, 0.9) * milk)
+         * (smoothstep(0.0, 0.14, d.y) * smoothstep(0.45, 1.0, G.night.w));
 }
 
 // ---- flower species (shared so petals, scent particles and UV guides agree) ----

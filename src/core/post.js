@@ -56,7 +56,8 @@ export async function createPost(ctx) {
       for (let i = LEVELS - 2; i >= 0; i--) upBG.push(bg(pUp, [S, { binding: 3, resource: i === LEVELS - 2 ? dv[LEVELS - 1] : uv[i + 1] }, { binding: 5, resource: dv[i] }, { binding: 7, resource: uv[i] }]));
       finalBG = bg(pFinal, [S, { binding: 3, resource: api.hdrView }, { binding: 4, resource: uv[0] }, { binding: 6, resource: { buffer: ubuf } }]);
     },
-    update() { U[0] = ctx.exposure; U[1] = ctx.bloom; U[2] = ctx.time; U[3] = ctx.sense; },   // numeric (JIT-warmed)
+    // numeric (JIT-warmed). G[119]: the exposure now; G[143]: night 0..1, when what glows blooms more
+    update() { const G = ctx.G; U[0] = G[119]; U[1] = ctx.bloom * (1 + 0.7 * G[143]); U[2] = ctx.time; U[3] = ctx.sense; },
     upload() { device.queue.writeBuffer(ubuf, 0, U); },
     // swapView: this frame's canvas texture view. querySet: timestamp query set or null.
     run(enc, swapView, querySet) {

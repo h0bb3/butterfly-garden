@@ -42,10 +42,10 @@ fn march(@builtin(global_invocation_id) id: vec3u) {
   let t0 = shellT(max(mu, 0.0), CH0 * 0.001);
   if (mu > 0.0 && t0 < TMAX) {
     let t1 = min(shellT(mu, CH1 * 0.001), TMAX);
-    let sky = skyColor(d);
+    let sky = skyDay(d);                                  // (the domes hold the day's light: see skyDay)
     let cs = dot(d, SUNW);
     let phase = PI * mix(hg(cs, 0.72), hg(cs, -0.25), 0.3);
-    let ambT = ambientIrr(vec3f(0.0, 1.0, 0.0));
+    let ambT = ambientDay(vec3f(0.0, 1.0, 0.0));
     let ambB = ambT * 0.4 + U.sun.rgb * 0.03;
     var t = t0;
     for (var i = 0; i < 1200; i++) {

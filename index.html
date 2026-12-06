@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Butterfly Meadow — a real-time WebGPU meadow seen through a butterfly's senses</title>
-<meta name="description" content="Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 224 KB file.">
+<meta name="description" content="Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 231 KB file.">
 <meta property="og:title" content="Butterfly Meadow">
 <meta property="og:description" content="A real-time fantasy meadow, seen through the senses of a butterfly. WebGPU, fully procedural.">
 <meta property="og:image" content="https://h0bb3.github.io/butterfly-garden/assets/hero.jpg">
@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "WebApplication", "name": "Butterfly Meadow", "url": "https://h0bb3.github.io/butterfly-garden/",
- "description": "Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 224 KB file.",
+ "description": "Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 231 KB file.",
  "image": "https://h0bb3.github.io/butterfly-garden/assets/hero.jpg", "applicationCategory": "GameApplication", "operatingSystem": "Any, in a web browser with WebGPU",
  "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}
 </script>
@@ -103,6 +103,7 @@ h2 em{color:var(--gold)}
 .gallery figure:nth-child(3){grid-column:span 2;grid-row:span 1}
 .gallery figure:nth-child(4){grid-column:span 3;grid-row:span 2}
 .gallery figure:nth-child(5){grid-column:span 3;grid-row:span 2}
+.gallery figure:nth-child(6){grid-column:span 6;grid-row:span 2}
 .gallery img{width:100%;height:100%;object-fit:cover;transition:transform 1.2s cubic-bezier(.2,.7,.2,1),filter .6s;filter:saturate(1.02)}
 .gallery figure:hover img{transform:scale(1.06);filter:saturate(1.12) brightness(1.05)}
 .gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 20px 16px;font:italic 400 19px/1.2 var(--serif);
@@ -194,12 +195,12 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
         <article class="sense r" style="--c:var(--rose)">
           <div class="orb"></div>
           <h3>Pheromones</h3>
-          <p>Other butterflies leave glowing rose-magenta trails that linger, spiral and slowly scatter on the gusts, a map of who passed by, and when.</p>
+          <p>Other butterflies leave glowing rose-magenta trails that linger, spiral and slowly scatter on the gusts, a map of who passed by, and when. Follow one long enough and it settles on a flower, wings folded, before it moves on.</p>
         </article>
         <article class="sense r" style="--c:var(--uv)">
           <div class="orb"></div>
           <h3>Ultraviolet</h3>
-          <p>Petals reveal their hidden nectar guides: bullseyes and radial streaks in electric violet, pulsing softly, so the whole meadow twinkles like a field of beacons.</p>
+          <p>Petals reveal their hidden nectar guides: bullseyes and radial streaks in electric violet, pulsing softly, so the whole meadow twinkles like a field of beacons. Press <b>N</b> and night falls: under the moon, every petal and wing that reflects ultraviolet glows violet.</p>
         </article>
       </div>
     </div>
@@ -227,6 +228,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
         <figure class="r"><img src="assets/roots.jpg" alt="Twisted roots and mossy boulders at the foot of the oak" loading="lazy"><figcaption>Roots &amp; stone</figcaption></figure>
         <figure class="r"><img src="assets/flowers.jpg" alt="Wildflower drifts under towering clouds" loading="lazy"><figcaption>Wildflower drifts</figcaption></figure>
         <figure class="r"><img src="assets/aerial.jpg" alt="The meadow from above, with the oak at its centre" loading="lazy"><figcaption>From above</figcaption></figure>
+        <figure class="r"><img src="assets/night.jpg" alt="The meadow by night: the moon over the oak, stars between the clouds, scent trails and petals glowing in ultraviolet" loading="lazy"><figcaption>And by moonlight</figcaption></figure>
       </div>
     </div>
   </section>
@@ -243,14 +245,15 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
           <dt><kbd class="w">Shift</kbd></dt><dd>Speed up</dd>
           <dt><kbd>F</kbd></dt><dd>Sit back and take the guided flight</dd>
           <dt><kbd>V</kbd></dt><dd>Switch the butterfly senses on and off</dd>
+          <dt><kbd>N</kbd></dt><dd>Night and day: moonlight, stars, and the ultraviolet glow of petals and wings</dd>
           <dt><kbd>M</kbd></dt><dd>Sound on and off (wind, leaves, crickets and birds)</dd>
           <dt><kbd>B</kbd></dt><dd>Run the 60-second benchmark</dd>
-          <dt><kbd class="w">Touch</kbd></dt><dd>On phones and tablets: left stick to fly (push past the rim to speed up), drag to look, ▲ ▼ to rise and descend</dd>
+          <dt><kbd class="w">Touch</kbd></dt><dd>On phones and tablets: left stick to fly (push past the rim to speed up), drag to look, ▲ ▼ to rise and descend, buttons for the guided flight, the senses, night and sound</dd>
         </dl>
       </div>
       <div class="stats">
         <div class="stat r"><b>1</b><span>self-contained HTML file</span></div>
-        <div class="stat r"><b>224&nbsp;KB</b><span>the entire world, minified</span></div>
+        <div class="stat r"><b>231&nbsp;KB</b><span>the entire world, minified</span></div>
         <div class="stat r"><b>0</b><span>textures, models or engines</span></div>
         <div class="stat r"><b>425k</b><span>leaves on a single procedural oak</span></div>
       </div>

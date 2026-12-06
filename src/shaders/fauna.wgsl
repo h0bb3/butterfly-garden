@@ -10,6 +10,18 @@ const N_FLOCK = 16u;                       // soaring birds; the remaining bird 
 const T_DRAG = BUTTERFLY_N + N_BEE;        // tube instances: butterflies, bees, dragonflies, then two antennae per butterfly
 const T_ANT = T_DRAG + N_DRAG;
 
+// ---- tooling: where the butterflies are over a stretch of time (BG.butterflyTrack in fauna.js) ----
+struct TrackU { t0: f32, dt: f32 };
+@group(1) @binding(0) var<uniform> TR: TrackU;
+@vertex fn vsTrack(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0);
+}
+// column = time index, row = butterfly: xyz = where it is, w = landed 0..1
+@fragment fn fsTrack(@builtin(position) fc: vec4f) -> @location(0) vec4f {
+  let b = butterflyPath(u32(fc.y), TR.t0 + floor(fc.x) * TR.dt);
+  return vec4f(b.p, b.sit);
+}
+
 // ===================================================== shared =====================================================
 struct Fr { p: vec3f, f: vec3f, r: vec3f, u: vec3f };      // origin, forward, right, up
 // Frame at p heading along fwd, rolled by bank (rad, positive = leaning to the right).
@@ -63,29 +75,36 @@ const WSIZE = array<f32, 5>(0.062, 0.085, 0.066, 0.042, 0.046);    // forewing l
 const FORE = array<vec3f, 5>(vec3f(0.58, 1.5, 0.03), vec3f(0.70, 1.15, 0.04), vec3f(0.60, 1.4, 0.03), vec3f(0.66, 1.3, 0.0), vec3f(0.62, 1.5, 0.07));   // tornus radius, outer-margin exponent, scallop
 const HIND = array<vec3f, 5>(vec3f(0.70, 0.05, 0.0), vec3f(0.80, 0.07, 0.0), vec3f(0.66, 0.11, 0.3), vec3f(0.70, 0.0, 0.0), vec3f(0.68, 0.09, 0.0));     // radius, scallop, tail length
 
-struct Bf { fr: Fr, L: f32, k: f32, ph: f32, g: f32, sp: u32 };   // frame, unit (x far magnification), coverage, wing phase, flap gate, species
+struct Bf { fr: Fr, L: f32, k: f32, ph: f32, g: f32, sp: u32, sit: f32, rest: f32 };   // frame, unit (x far magnification), coverage, wing phase, flap gate, species, settled on a flower 0..1, wing angle there
 fn stroke(ph: f32) -> f32 { let s = sin(ph); return s + 0.25 * (1.0 - s * s); }   // -1 bottom .. 1 top, lingering at the top
 fn bfly(i: u32) -> Bf {
   let t = G.camPos.w;
   let h = rnd3(i * 131u + 71u);
-  var p = butterflyPos(i, t);
+  let B = butterflyPath(i, t);
+  var p = B.p + vec3f(0.0, wingBob(i, t) * (1.0 - B.sit), 0.0);
   let pa = butterflyPos(i, t - 0.1); let pb = butterflyPos(i, t + 0.1);
+  let sit = smoothstep(0.8, 1.0, B.sit);                              // settled: wings still, body level
   let v = (pb - pa) * 5.0;
   let acc = (pa + pb - 2.0 * p) * 100.0;
   let sp = i % 5u;
   let L = WSIZE[sp] * (0.9 + 0.2 * h.z);
   let ph = t * (50.0 + 25.0 * h.x) + h.y * 40.0;                      // 8 - 12 Hz
-  let g = smoothstep(-1.05, -0.65, sin(t * (0.9 + h.y) + h.z * 40.0) + 0.7 * sin(t * (2.3 + h.x) + h.y * 20.0));   // 0 while gliding
-  let hd = normalize(v.xz + vec2f(cos(h.x * TAU), sin(h.x * TAU)) * 0.05);
-  let pitch = 0.3 + 0.5 * atan2(v.y, length(v.xz) + 0.5) + 0.15 * cos(ph) * g;
-  let bank = clamp(dot(acc.xz, vec2f(-hd.y, hd.x)) * 0.12, -0.7, 0.7);
+  var g = smoothstep(-1.05, -0.65, sin(t * (0.9 + h.y) + h.z * 40.0) + 0.7 * sin(t * (2.3 + h.x) + h.y * 20.0));   // 0 while gliding
+  g = mix(g, 1.0, smoothstep(0.0, 0.2, B.sit)) * (1.0 - sit);         // it beats its wings all the way down to a flower
+  let hf = v.xz + vec2f(cos(h.x * TAU), sin(h.x * TAU)) * 0.05;
+  let hd = normalize(mix(normalize(hf), B.hd, smoothstep(0.55, 1.0, B.sit)) + vec2f(1e-4, 0.0));
+  let pitch = mix(0.3 + 0.5 * atan2(v.y, length(v.xz) + 0.5) + 0.15 * cos(ph) * g, 0.2, sit);
+  let bank = clamp(dot(acc.xz, vec2f(-hd.y, hd.x)) * 0.12, -0.7, 0.7) * (1.0 - sit);
   p.y -= stroke(ph) * 0.16 * L * g;                                   // the body bobs against the wing stroke
   let k = max(1.0, 2.4 * G.misc.x * distance(p, G.camPos.xyz) / L);   // far away: never smaller than a few pixels, thinner coverage instead
-  return Bf(frame(p, vec3f(hd.x * cos(pitch), sin(pitch), hd.y * cos(pitch)), bank), L * k, pow(k, -0.7), ph, g, sp);
+  p.y += 0.085 * L * k * sit;                                         // it stands on the flower: the body just clear of it
+  // on a flower the wings are held shut over the back, opening now and then to the sun
+  let rest = 1.46 - 1.05 * smoothstep(0.5, 0.95, sin(t * 1.1 + h.y * 40.0)) + 0.025 * sin(t * 6.0 + h.x * 30.0);
+  return Bf(frame(p, vec3f(hd.x * cos(pitch), sin(pitch), hd.y * cos(pitch)), bank), L * k, pow(k, -0.7), ph, g, sp, sit, rest);
 }
 // Wing surface: q = wing-plane position (x = span, y = toward the head; unit = forewing length), side = -1 left, +1 right.
 fn wingP(b: Bf, q: vec2f, side: f32) -> vec3f {
-  let a = mix(0.5, 0.35 + 1.05 * stroke(b.ph - 0.35 * q.x * q.x - 0.45 * max(0.1 - q.y, 0.0)), b.g);   // tips and hindwings lag
+  let a = mix(mix(0.5, 0.35 + 1.05 * stroke(b.ph - 0.35 * q.x * q.x - 0.45 * max(0.1 - q.y, 0.0)), b.g), b.rest, b.sit);   // tips and hindwings lag
   return b.fr.p + toWorld(b.fr, vec3f(side * (0.04 + q.x * cos(a)), 0.035 + q.x * sin(a), q.y + 0.02)) * b.L;
 }
 
@@ -268,6 +287,7 @@ fn wingArt(sp: u32, vr: u32, fore: bool, top: bool, s: f32, rho: f32, R: f32, r:
   let ir = mix(mix(vec3f(0.05, 0.0, 0.45), vec3f(0.0, 0.2, 1.0), nv * nv), vec3f(0.0, 0.6, 1.0), 0.7 * pow(nh, 10.0));
   col += P.m * ir * (sun * (0.35 * max(nl, 0.0) + 1.3 * pow(nh, 8.0) * step(0.0, nl)) + amb);
   col += vec3f(0.45, 0.2, 1.0) * (P.uv * G.misc.z * 1.2);                                  // ultraviolet signals (butterfly vision)
+  col += uvGlow((luma(alb) * 0.5 + 0.012) * (0.5 + 0.5 * nz.a)) + P.m * ir * (0.25 * G.misc.w);   // by night the scales that reflect ultraviolet show
   return vec4f(applyFog(col, in.wp), alpha);
 }
 

@@ -1,7 +1,7 @@
 // Touch controls (phones / tablets): left virtual joystick = fly, drag anywhere else = look,
-// right-side buttons = rise / descend, small top buttons = guided flight and senses.
+// right-side buttons = rise / descend, small top buttons = guided flight, senses and night.
 // Writes the same state the keyboard does: keys[4]/keys[5] (up/down), keys[6] (boost), JOY = analog strafe/forward.
-export function setupTouch({ cam, keys, JOY, onActivity, toggleFly, toggleSense }) {
+export function setupTouch({ cam, keys, JOY, onActivity, toggleFly, toggleSense, toggleNight }) {
   const css = document.createElement('style');
   css.textContent = `#tc{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;font:600 13px system-ui,sans-serif;color:#fff}
 #tc *{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
@@ -18,7 +18,8 @@ canvas{touch-action:none}`;
     '<div class="tb" id="bu" style="right:max(24px,env(safe-area-inset-right));bottom:118px">▲</div>' +
     '<div class="tb" id="bd" style="right:max(24px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom))">▼</div>' +
     '<div class="tb ts" id="bf" style="right:max(12px,env(safe-area-inset-right))">Guided flight</div>' +
-    '<div class="tb ts on" id="bv" style="right:calc(max(12px,env(safe-area-inset-right)) + 128px)">Senses</div>';
+    '<div class="tb ts on" id="bv" style="right:calc(max(12px,env(safe-area-inset-right)) + 128px)">Senses</div>' +
+    '<div class="tb ts" id="bn" style="right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 46px)">Night</div>';
   document.body.appendChild(ui);
   const $ = id => document.getElementById(id);
   const js = $('js'), kn = $('kn'), R = 52;
@@ -52,6 +53,7 @@ canvas{touch-action:none}`;
   hold($('bu'), 4); hold($('bd'), 5);
   $('bf').addEventListener('click', () => $('bf').classList.toggle('on', toggleFly()));
   $('bv').addEventListener('click', () => $('bv').classList.toggle('on', toggleSense()));
+  $('bn').addEventListener('click', () => $('bn').classList.toggle('on', toggleNight()));
 
   // look: drag on the scene (any number of fingers; the first one on the canvas steers)
   let lid = -1, lx = 0, ly = 0;

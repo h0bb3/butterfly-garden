@@ -34,6 +34,7 @@ import { shader, createNoise } from './gpu.js';
 import { createSky } from './sky.js';
 import { createShadows, SHADOW_FORMAT } from './shadow.js';
 import { createPost } from './post.js';
+import { createPerchMap } from './perch.js';
 import { setupTouch } from './touch.js';
 
 export const HDR = 'rgba16float', DEPTH = 'depth32float', SAMPLES = 4;
@@ -62,15 +63,15 @@ export async function start(factories) {
   const queue = device.queue;
 
   // ---------------- shared state ----------------
-  const G = new Float32Array(140), GS = new Float32Array(140);
+  const G = new Float32Array(144), GS = new Float32Array(144);
   const VP = G.subarray(0, 16), IVP = G.subarray(16, 32), VIEW = G.subarray(32, 48), PROJ = G.subarray(48, 64);
   const ctx = {
     device, queue, canvas, context, format, HDR, DEPTH, SAMPLES, SHADOW_FORMAT,
     world: WORLD, sunDir: SUN_DIR, rocks: ROCKS,
-    tex: {},                       // noise2, noise3, height, sky, irr, dome, cloudShadow, shadow, gshadow
+    tex: {},                       // noise2, noise3, height, sky, irr, dome, cloudShadow, shadow, gshadow, perch
     width: 0, height: 0, fovY: FOVY, near: NEAR,
     time: 0, dt: 0, frame: 0,      // simulation clock (s), last step (s), frame counter
-    exposure: 1, bloom: 0.07, sense: 1,
+    exposure: 1, bloom: 0.07, sense: 1,   // by day; by night the engine opens the eye up (G[119]) and the senses (G[130], G[131])
     G,                             // the Globals uniform as floats (read-only for modules)
     camPos: G.subarray(96, 99), camRight: G.subarray(100, 103), camUp: G.subarray(104, 107), camFwd: G.subarray(108, 111),
     planes: new Float32Array(20),  // frustum planes of the current camera (5 x [nx, ny, nz, d], inside = positive)
@@ -111,19 +112,23 @@ export async function start(factories) {
     { binding: 9, visibility: vis, texture: {} },
     { binding: 10, visibility: vis, texture: { viewDimension: '3d' } },
     { binding: 11, visibility: vis, texture: {} },
+    { binding: 12, visibility: vis, texture: {} },
   ] });
   const gBuf = device.createBuffer({ size: G.byteLength, usage: BU.UNIFORM | BU.COPY_DST });
   const gsBuf = device.createBuffer({ size: G.byteLength, usage: BU.UNIFORM | BU.COPY_DST });
   const dummyDepth = device.createTexture({ size: [1, 1], format: SHADOW_FORMAT, usage: TU.TEXTURE_BINDING | TU.RENDER_ATTACHMENT });
   const white = device.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: TU.TEXTURE_BINDING | TU.COPY_DST });
   queue.writeTexture({ texture: white }, new Uint8Array([255, 0, 0, 255]), {}, [1, 1]);
-  const mkBG0 = (buf, shadowTex, gshadowTex) => device.createBindGroup({ layout: bgl0, entries: [
+  const mkBG0 = (buf, shadowTex, gshadowTex, perchTex) => device.createBindGroup({ layout: bgl0, entries: [
     { binding: 0, resource: { buffer: buf } }, { binding: 1, resource: shadowTex.createView() }, { binding: 2, resource: ctx.sampCompare },
     { binding: 3, resource: ctx.tex.height.createView() }, { binding: 4, resource: ctx.sampRepeat }, { binding: 5, resource: ctx.tex.noise2.createView() },
     { binding: 6, resource: ctx.tex.sky.createView() }, { binding: 7, resource: ctx.sampClamp }, { binding: 8, resource: ctx.tex.irr.createView() },
-    { binding: 9, resource: ctx.tex.cloudShadow.createView() }, { binding: 10, resource: ctx.tex.noise3.createView() }, { binding: 11, resource: gshadowTex.createView() }] });
-  ctx.bg0 = mkBG0(gBuf, ctx.tex.shadow, ctx.tex.gshadow);
-  ctx.bg0Shadow = mkBG0(gsBuf, dummyDepth, white);   // twin used while the shadow map itself is being rendered
+    { binding: 9, resource: ctx.tex.cloudShadow.createView() }, { binding: 10, resource: ctx.tex.noise3.createView() }, { binding: 11, resource: gshadowTex.createView() },
+    { binding: 12, resource: perchTex.createView() }] });
+  // the perch map is baked with a bind group 0 that does not have it yet
+  ctx.tex.perch = createPerchMap(ctx, mkBG0(gBuf, ctx.tex.shadow, ctx.tex.gshadow, white));
+  ctx.bg0 = mkBG0(gBuf, ctx.tex.shadow, ctx.tex.gshadow, ctx.tex.perch);
+  ctx.bg0Shadow = mkBG0(gsBuf, dummyDepth, white, ctx.tex.perch);   // twin used while the shadow map itself is being rendered
 
   // ---------------- pipeline helpers ----------------
   // Main pass pipeline. Pass `code` (WGSL source) or a prebuilt `module`. Entry points default to vs / fs.
@@ -162,6 +167,8 @@ export async function start(factories) {
   G[129] = WORLD.R; G[130] = 1;
   G.set(ctx.gshadowParams, 132);
   G[136] = 0.0016; G[137] = 0.045; G[138] = 0; G[139] = 0.94;          // fog
+  G[140] = G[141] = G[142] = 1;                                        // the sky's light: all of it, by day
+  queue.writeBuffer(gBuf, 560, G, 140, 4);                             // (what is baked at start-up reads the sky through it)
 
   // ---------------- render targets ----------------
   const fixedW = +Q.get('w') || 0, fixedH = +Q.get('h') || 0, TOUCH = matchMedia('(pointer: coarse)').matches && !Q.has('capture'),
@@ -195,6 +202,13 @@ export async function start(factories) {
   const keys = new Uint8Array(8);             // W S A D Q(up) E(down) Shift
   const F6 = new Float64Array(6);
   const JOY = new Float64Array(2);           // touch joystick: strafe, forward (-1..1)
+  // Night (N). The sun becomes the moon where it stands, so every shadow holds; the sky's light sinks to a deep
+  // blue; the eye opens up; and what a butterfly sees beyond our light comes forward (see "night" in common.inc.wgsl).
+  // NV: the moon's light and the sky's as fractions of the day's (rgb each), exposure x, senses x, seconds to turn.
+  // (The senses are turned down a little as the eye opens up: on the screen they are about twice as bright as by day.)
+  const NV = new Float64Array([0.025, 0.048, 0.12, 0.02, 0.04, 0.1, 2.6, 0.8, 3]);
+  const SUN0 = new Float64Array(ctx.sunColor);
+  const NS = new Float64Array(2);             // night now 0..1, and where it is going
   const RK = new Float64Array(ROCKS.length * 4);   // rock keep-out spheres: x, y, z, r
   for (let i = 0; i < ROCKS.length; i++) { const R = ROCKS[i]; RK[i * 4] = R[0]; RK[i * 4 + 1] = heightAt(R[0], R[1]) + R[2] * 0.25; RK[i * 4 + 2] = R[1]; RK[i * 4 + 3] = R[2] * 1.08 + 0.1; }
   const groundY0 = heightAt(0, 0);
@@ -220,7 +234,10 @@ export async function start(factories) {
     G[100] = cy; G[101] = 0; G[102] = sy; G[103] = ctx.dt;
     G[104] = ux; G[105] = uy; G[106] = uz; G[107] = ctx.frame;
     G[108] = fx; G[109] = fy; G[110] = fz;
-    G[130] = ctx.sense; G[119] = ctx.exposure;
+    const nn = NS[0], ns = nn * nn * (3 - 2 * nn);
+    G[116] = SUN0[0] * (1 + (NV[0] - 1) * ns); G[117] = SUN0[1] * (1 + (NV[1] - 1) * ns); G[118] = SUN0[2] * (1 + (NV[2] - 1) * ns);
+    G[140] = 1 + (NV[3] - 1) * ns; G[141] = 1 + (NV[4] - 1) * ns; G[142] = 1 + (NV[5] - 1) * ns; G[143] = ns;
+    G[130] = ctx.sense * (1 + (NV[7] - 1) * ns); G[131] = ctx.sense * ns; G[119] = ctx.exposure * (1 + (NV[6] - 1) * ns);
     frustumPlanes(ctx.planes, VP);
   }
   // Terrain height at (HQ[0], HQ[1]) -> HQ[2]. Float-argument-free twin of ctx.heightAt for per-frame code.
@@ -280,6 +297,8 @@ export async function start(factories) {
     if (dt > 0.1) dt = 0.1; else if (dt < 0) dt = 0;
     ctx.dt = dt;
     ctx.time += dt;
+    const nd = NS[1] - NS[0], nm = dt / NV[8];
+    NS[0] += nd > nm ? nm : nd < -nm ? -nm : nd;
     TI[9] = 0;
     if (TI[MODE] === 1) {
       const ft = (now - S[1]) * 0.001 - WARM;
@@ -296,8 +315,9 @@ export async function start(factories) {
     prepare();
   }
 
-  let flown = 0;
+  let flown = 0, nights = 0;
   const flew = how => { if (!flown && window.gcEvent) gcEvent('meadow-fly', how); flown = 1; };
+  const toggleNight = () => { NS[1] = NS[1] > 0.5 ? 0 : 1; if (NS[1] && !nights && window.gcEvent) gcEvent('meadow-night'); nights = 1; return NS[1] > 0.5; };
   const onKey = (e, v) => {
     switch (e.code) {
       case 'KeyW': case 'ArrowUp': keys[0] = v; break;
@@ -310,6 +330,7 @@ export async function start(factories) {
       case 'KeyB': if (v && (TI[MODE] === 0 || TI[MODE] === 3)) startBench(); return;
       case 'KeyF': if (v && TI[MODE] !== 1) { flew('guided flight (F)'); TI[MODE] = TI[MODE] === 3 ? 0 : 3; if (document.pointerLockElement) document.exitPointerLock(); cam[4] = Math.max(-1.5, Math.min(1.5, cam[4])); } return;
       case 'KeyV': if (v) ctx.sense = ctx.sense > 0.5 ? 0 : 1; return;
+      case 'KeyN': if (v && !e.repeat) toggleNight(); return;
       case 'KeyH': if (v) { hudOn = !hudOn; hud.textContent = ''; TI[5] = hudOn && hasTS ? 1 : 0; } return;
       default: return;
     }
@@ -324,6 +345,7 @@ export async function start(factories) {
     onActivity() { flew('touch'); ov.style.opacity = 0; if (TI[MODE] === 3) TI[MODE] = 0; },
     toggleFly() { flew('touch, guided flight'); if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; return TI[MODE] === 3; },
     toggleSense() { ctx.sense = ctx.sense > 0.5 ? 0 : 1; return ctx.sense > 0.5; },
+    toggleNight,
   });
   document.addEventListener('pointerlockchange', () => { ov.style.opacity = document.pointerLockElement === canvas ? 0 : 1; });
   document.addEventListener('mousemove', e => {
@@ -475,12 +497,15 @@ export async function start(factories) {
     await new Promise(r => setTimeout(r, 0));
   }
   keys.fill(0); cam.fill(0); S.fill(0); TI.fill(0); ctx.time = 0; ctx.dt = 0; frameMs.fill(0);
+  NS[0] = NS[1] = Q.has('night') ? 1 : 0;
+  if (NS[1] && TOUCH) document.getElementById('bn').classList.add('on');
   TI[MODE] = Q.has('capture') ? 2 : Q.has('fly') ? 3 : 0;
 
   setPose(0);
   if (Q.has('pose')) setPose(+Q.get('pose') || 0);
+  setCamera(); queue.writeBuffer(gBuf, 0, G);     // the globals are there before the first frame (tooling may ask a shader something)
   TI[5] = hudOn && hasTS ? 1 : 0;
-  msg.textContent = TOUCH ? 'left stick to fly  ·  drag to look  ·  ▲ ▼ rise / descend  ·  push the stick past its rim to speed up' : 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  M sound  ·  B benchmark';
+  msg.textContent = TOUCH ? 'left stick to fly  ·  drag to look  ·  ▲ ▼ rise / descend  ·  push the stick past its rim to speed up' : 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  N night  ·  M sound  ·  B benchmark';
 
   // ---------------- capture / automation API (tooling; allocation rules do not apply) ----------------
   BG.info = { adapter: adapter.info ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, description: adapter.info.description } : null, timestampQuery: hasTS, modules: modules.map(m => m.name) };
@@ -488,8 +513,10 @@ export async function start(factories) {
   //   o.pose: index into POSES | o.cam: [x, y, z, yawDeg, pitchDeg] | o.flight: seconds along the scripted path
   //   o.time: simulation time (default: pose time) | o.warm: sim-only steps of 1/60 s run before the frame (default 150)
   //   o.keep: continue from the current simulation state, advancing by o.dt (default 1/60) - for frame sequences
+  //   o.night: 0 = day, 1 = night (stays until it is given again)
   BG.shot = async (o = {}) => {
     TI[MODE] = 2;
+    if (o.night != null) NS[0] = NS[1] = +o.night;
     if (resizeDirty) resize();
     let t = o.time;
     if (o.pose != null) { setPose(o.pose); if (t == null) t = POSES[o.pose][6]; }

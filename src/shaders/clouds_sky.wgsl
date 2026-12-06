@@ -6,6 +6,7 @@
 struct SU {
   drift: vec4f,   // cumulus drift (world xz, m) since the snapshot of the older dome (xy) and of the newer dome (zw)
   misc: vec4f,    // x = cross-fade older -> newer, yz = cirrus drift (km, streak frame)
+  lit: vec4f,     // rgb = what is left of the day's light on the cumulus (1 by day; the domes hold the day's)
 };
 @group(1) @binding(0) var<uniform> S: SU;
 @group(1) @binding(1) var domeA: texture_2d<f32>;     // rgb = cloud radiance (premultiplied), a = transmittance of the sky behind
@@ -43,7 +44,7 @@ fn domeCubic(t: texture_2d<f32>, uv: vec2f) -> vec4f {
   let d = viewDir(in.uv);
   let mu = max(d.y, 0.0);
   let cs = dot(d, G.sunDir.xyz);
-  var col = skyColor(d);
+  var col = skyColor(d) + stars(d);
 
   // ---- high cirrus (9 km), evaluated per pixel so it stays crisp and slides behind the cumulus ----
   let tc = shellT(mu, 9.0);
@@ -62,16 +63,23 @@ fn domeCubic(t: texture_2d<f32>, uv: vec2f) -> vec4f {
   col = mix(col, cl0, ca * Tc);
 
   // ---- sun: limb-darkened disc + tight aureole (both dimmed by cirrus, hidden by cumulus below) ----
+  // By night it is the moon, where the sun stood: larger, paler than its light, and with seas.
+  let nt = G.night.w;
   let th = sqrt(max(2.0 - 2.0 * cs, 0.0));                 // angle from the sun centre (rad)
-  let rd = th / 0.0085;
+  let rd = th / (0.0085 * (1.0 + 0.9 * nt));
   let disc = smoothstep(1.0, 0.86, rd) * (0.45 + 0.55 * sqrt(max(1.0 - rd * rd, 0.0)));
-  col += G.sunColor.rgb * ((disc * 60.0 + 1.6 * exp(-th * 42.0)) * (1.0 - 0.5 * ca));
+  var face = G.sunColor.rgb;
+  if (nt > 0.0) {
+    let seas = textureSampleLevel(noiseTex, sampRepeat, (d.xz - G.sunDir.xz) * 7.0 + vec2f(0.31, 0.62), 0.0).r;
+    face = mix(face, vec3f(luma(face)) * vec3f(1.06, 1.0, 0.9) * (0.5 + 0.75 * seas), nt);
+  }
+  col += (face * (disc * 60.0) + G.sunColor.rgb * (1.6 * exp(-th * 42.0))) * (1.0 - 0.5 * ca);
 
   // ---- cumulus: cross-fade of the two complete dome snapshots, each shifted by the wind drift since it was
   //      taken (as if all cloud sat on a shell 2 km up); the fade hides what that approximation gets wrong ----
   let pr = d * (shellT(mu, 2.0) * 1000.0);
   let cu = max(mix(domeCubic(domeA, domeUV(normalize(pr - vec3f(S.drift.x, 0.0, S.drift.y)))),
                    domeCubic(domeB, domeUV(normalize(pr - vec3f(S.drift.z, 0.0, S.drift.w)))), S.misc.x), vec4f(0.0));
-  col = col * min(cu.a, 1.0) + cu.rgb;
+  col = col * min(cu.a, 1.0) + cu.rgb * S.lit.rgb;
   return vec4f(col, 1.0);
 }
