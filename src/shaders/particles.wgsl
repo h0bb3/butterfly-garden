@@ -58,16 +58,98 @@ fn breeze(p: vec3f, back: f32) -> vec3f {
   let hv = (d * (0.4 + 1.2 * gust) + vec2f(-d.y, d.x) * ((n.r - 0.5) * 1.6 * (0.25 + 0.6 * gust))) * G.wind.z;
   return vec3f(hv.x, (n.b - 0.55) * 0.3 * G.wind.z, hv.y);
 }
-// Air velocity at p, `back` seconds ago: the wind scaled by wf, plus eddies of two sizes as strong as the gusts.
-// The eddies drift far slower than the air, so a thread released into them traces a smooth, slowly waving streamline.
-fn air(p: vec3f, back: f32, wf: f32, big: f32, small: f32) -> vec3f {
-  let w = breeze(p, back);
+// What stands in the wind: the oak's trunk (its foot at height OAK_Y) and the boulders around it (ROCKS: centre and
+// radius; both prepended by JS).
+// The air that meets one is turned along it, as in the potential flow about a cylinder or a sphere, which has no flow
+// into the surface. Behind it nothing draws the air back together: there lies the wake. The trunk's is made here:
+// slower air, eddies shed from alternate sides that travel down it (a thread drawn into it swings from side to side),
+// and a finer turbulence.
+// vin = the air without them, wind = the wind there without its eddies, adv = how far the shed eddies have travelled.
+const WAKE_L = 11.0;      // the distance between two eddies shed from the same side of the trunk (m)
+fn trunkR(hh: f32) -> f32 { return 1.45 + 0.7 * exp(-max(hh, 0.0) / 0.6); }     // with its root flare, hh above its foot
+fn trunkK(hh: f32) -> f32 { return 1.0 - smoothstep(4.2, 6.0, hh); }            // it ends where the limbs leave it
+// v turned along a round thing: n = the way out of it, s = (R / r)^e (1 at the surface), e = 2 for a cylinder (v and n
+// level), 3 for a sphere.
+fn around(v: vec3f, n: vec3f, s: f32, e: f32) -> vec3f {
+  let vn = dot(v, n);
+  let front = 1.0 - smoothstep(0.0, 0.6, vn / max(length(v), 1e-4));      // not in its lee
+  return v + (v - e * vn * n) * (s * front / (e - 1.0));
+}
+fn obstacles(p: vec3f, vin: vec3f, wind: vec2f, adv: f32) -> vec3f {
+  var v = vin;
+  let r2 = dot(p.xz, p.xz);
+  if (r2 > 3600.0) { return v; }
+  let hh = p.y - OAK_Y;
+  let kt = trunkK(hh);
+  if (kt > 0.0) {
+    let R = trunkR(hh); let r = sqrt(r2);
+    let n = p.xz / max(r, 1e-3);
+    var hv = v.xz;
+    let U = length(wind);
+    if (U > 1e-3) {
+      let D = wind / U;
+      let x = dot(p.xz, D); let y = dot(p.xz, vec2f(-D.y, D.x));          // down the wake, across it
+      let b = 0.9 * R + 0.14 * x;                                         // its half width
+      let E = kt * smoothstep(0.3 * R, 2.0 * R, x) * exp(-x / 24.0 - y * y / (b * b));
+      if (E > 0.003) {
+        let ph = TAU * (x - adv) / WAKE_L;
+        hv = hv * (1.0 - 0.5 * E) + (vec2f(-D.y, D.x) * cos(ph) + D * (WAKE_L * y / (PI * b * b) * sin(ph))) * (0.7 * U * E);
+        let tb = curl(p / 11.0 + vec3f(0.0, adv * 0.012, 0.0)) * (4.5 * U * E);
+        hv += tb.xz; v.y += 0.6 * tb.y;
+      }
+    }
+    hv = around(vec3f(hv.x, 0.0, hv.y), vec3f(n.x, 0.0, n.y), kt * R * R / max(r2, R * R), 2.0).xz + n * (max(R - r, 0.0) * 3.0 * kt);
+    v = vec3f(hv.x, v.y, hv.y);
+  }
+  if (r2 < 400.0) {
+    for (var k = 0; k < ROCKN; k++) {
+      let c = ROCKS[k];
+      let d = p - c.xyz; let dd = dot(d, d);
+      if (dd < 9.0 * c.w * c.w) {
+        let r = sqrt(dd); let n = d / max(r, 1e-3);
+        v = around(v, n, pow(c.w / max(r, c.w), 3.0), 3.0) + n * (max(c.w - r, 0.0) * 3.0);
+      }
+    }
+  }
+  return v;
+}
+// No step ends inside the trunk or a boulder (a thread catching up on its history takes long steps).
+fn clearOf(pin: vec3f) -> vec3f {
+  var p = pin;
+  let r2 = dot(p.xz, p.xz);
+  if (r2 > 400.0) { return p; }
+  let hh = p.y - OAK_Y;
+  let R = (trunkR(hh) - 0.25) * trunkK(hh);
+  if (r2 < R * R) { let k = R / max(sqrt(r2), 1e-3); p = vec3f(p.x * k, p.y, p.z * k); }
+  for (var k = 0; k < ROCKN; k++) {
+    let c = ROCKS[k];
+    let d = p - c.xyz; let dd = dot(d, d); let R = 0.92 * c.w;
+    if (dd < R * R) { p = c.xyz + d * (R / max(sqrt(dd), 1e-3)); }
+  }
+  return p;
+}
+// Air velocity at p, `back` seconds ago (xyz), and how hard it blows there as a fraction of the mean wind (w: about
+// 0.4 in a lull, 1.6 and more in a gust). It is the wind scaled by wf, which does not come from quite the same side
+// everywhere (over a hundred metres or so it veers, slowly), plus eddies of two sizes as strong as the gusts, and all
+// of it turned aside by what stands in it. The eddies drift far slower than the air, so a thread released into them
+// traces a smooth, slowly waving streamline.
+fn air(p: vec3f, back: f32, wf: f32, big: f32, small: f32) -> vec4f {
+  var w = breeze(p, back);
   let t = G.camPos.w - back;
   let q = p - vec3f(G.wind.x, 0.0, G.wind.y) * (G.wind.z * 0.1 * t);
+  let va = (textureSampleLevel(noiseTex, sampRepeat, q.xz / 380.0 + vec2f(0.21, 0.63 + t * 0.0015), 2.0).r - 0.5) * 2.2;
+  let cv = cos(va); let sv = sin(va);
+  w = vec3f(w.x * cv - w.z * sv, w.y, w.x * sv + w.z * cv);
   let g = length(w.xz) / max(G.wind.z, 0.01);
-  var v = w * wf + curl(q / 28.0 + vec3f(0.0, t * 0.006, 0.0)) * (big * g);
+  // what the air carries barely drifts in a lull (there the eddies have it, and it curls) and is swept along in a gust
+  w *= wf * (0.45 + 0.4 * g);
+  var v = w + curl(q / 28.0 + vec3f(0.0, t * 0.006, 0.0)) * (big * g);
   if (small > 0.0) { v += curl(q / 6.5 + vec3f(0.3, t * 0.02, 0.7)) * (small * g); }
-  return v;
+  return vec4f(obstacles(p, v, w.xz, 0.26 * G.wind.z * t), g);
+}
+// Slow cells of rising (1) and sinking (0) air, some tens of metres across, drifting with the eddies.
+fn cells(p: vec2f, t: f32) -> f32 {
+  return textureSampleLevel(noiseTex, sampRepeat, (p - G.wind.xy * (G.wind.z * 0.1 * t)) / 320.0 + vec2f(0.77 + t * 0.003, 0.13), 2.0).g;
 }
 // Length of the next integration step when `back` seconds remain: a plain frame step, or, while catching up, a step
 // to the next line of a fixed time grid (so neighbours on a thread integrate the same history and stay in line).
@@ -134,9 +216,14 @@ fn scent(i: u32, pin: Particle) -> Particle {
     let h = stepLen(back, grid);
     let td = terrainData(q.xz);
     let top = td.r + meadowHeight(td);
-    v = air(q, back - 0.5 * h, mix(0.3, 0.45, saturate((q.y - top) / 1.6)), 3.0, select(select(0.8, 1.6, th.mote), 0.0, th.far)) + own;
-    v.y = v.y * select(0.5, 0.15, th.far) + select(0.3, 0.0, th.far) * exp(-0.5 * (u * th.T - back)) + (top + lift - q.y) * select(0.3, 0.8, th.far);
-    q += v * h;
+    // the air is slow in the grass and faster above it
+    let A = air(q, back - 0.5 * h, mix(0.22, 0.6, saturate((q.y - top) / 4.0)), select(4.5, 4.0, th.far), select(select(0.8, 1.6, th.mote), 0.0, th.far));
+    v = A.xyz + own;
+    // How high the thread is drawn. Where the air rises it stands metres above the grass, elsewhere it stays low; a
+    // gust presses it down and in the lull after it lifts again, so the threads heave as the gust fronts pass.
+    let rise = lift * (0.2 + select(3.4, 3.8, th.far) * smoothstep(0.42, 0.7, cells(q.xz, G.camPos.w - back))) / (0.45 + A.w * A.w);
+    v.y = v.y * select(1.0, 0.5, th.far) + select(0.3, 0.0, th.far) * exp(-0.5 * (u * th.T - back)) + (top + rise - q.y) * select(0.25, 0.3, th.far);
+    q = clearOf(q + v * h);
     q.y = max(q.y, td.r + 0.05);
     back -= h;
   }
@@ -172,9 +259,9 @@ fn phero(i: u32, pin: Particle) -> Particle {
   for (var s = 0; s < 160 && back > 1e-6; s++) {
     let h = stepLen(back, grid);
     let td = terrainData(q.xz);
-    let a = air(q, back - 0.5 * h, mix(0.26, 0.5, saturate((q.y - td.r - meadowHeight(td)) / 2.0)), 1.6, 0.5);
+    let a = air(q, back - 0.5 * h, mix(0.26, 0.5, saturate((q.y - td.r - meadowHeight(td)) / 2.0)), 1.6, 0.5).xyz;
     v = mix(a, v, exp(-2.5 * h));       // shed with the butterfly's momentum, then taken by the air
-    q += v * h;
+    q = clearOf(q + v * h);
     q.y = max(q.y, td.r + 0.05);
     back -= h;
   }
@@ -201,9 +288,9 @@ fn oak(i: u32, pin: Particle) -> Particle {
   var v = vec3f(0.0);
   for (var s = 0; s < 200 && back > 1e-6; s++) {
     let h = stepLen(back, grid);
-    v = air(q, back - 0.5 * h, 0.3, 2.0, 0.8);
+    v = air(q, back - 0.5 * h, 0.3, 2.0, 0.8).xyz;
     v.y -= 0.32;
-    q += v * h;
+    q = clearOf(q + v * h);
     back -= h;
   }
   let hg = q.y - terrainH(q.xz);
@@ -223,9 +310,9 @@ fn drift(i: u32, pin: Particle) -> Particle {
   let half = boxHalf(i); let c = boxMid(i);
   if (p.key == 0u) { p.pos = c + (rnd3(i) * 2.0 - 1.0) * half; }
   let h = p.pos.y - terrainH(p.pos.xz);
-  var v = air(p.pos, 0.0, select(mix(0.12, 0.5, saturate(h / 4.0)), mix(0.2, 1.0, saturate(h / 6.0)), i >= I_S), 1.6, 1.0);
+  var v = air(p.pos, 0.0, select(mix(0.12, 0.5, saturate(h / 4.0)), mix(0.2, 1.0, saturate(h / 6.0)), i >= I_S), 1.6, 1.0).xyz;
   v.y -= select(0.03, 0.14, i >= I_S);
-  p.pos += v * G.camRight.w;
+  p.pos = clearOf(p.pos + v * G.camRight.w);
   let r = (p.pos - c) / (2.0 * half);
   p.pos = c + (r - floor(r + 0.5)) * 2.0 * half;
   p.vel = v;
@@ -285,6 +372,7 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
   var ca = vec4f(0.0); var cb = vec4f(0.0);
   var ra = 0.01; var rb = 0.01; var ma = 0.0; var mb = 0.0;
   var kind = 1.0; var tail = 0.0; var near = 0.1; var glow = 2.0;
+  var reach = 1.0;                             // ribbons: the length of a segment (m) past which it thins out to nothing
   if (i < I_P) {                               // ---- scent
     let th = thread(i);
     let r = (th.base - G.camPos.xz - G.camFwd.xz * th.D) * (2.0 / th.L);
@@ -305,6 +393,7 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
       let se = rnd(th.e + 23u);
       let ea = scentEnd(i, th.k, A, th, se); let eb = scentEnd(j, k, B, th, se);
       let c4 = vec4f(col * select(2.0, 1.5, th.far), 0.35 * f);
+      reach = select(0.5, 1.3, th.far);
       glow = select(2.0, 0.0, th.far);
       ca = c4 * ea.x; cb = c4 * eb.x;
       ra = ea.y; rb = eb.y; ma = ea.z; mb = eb.z;
@@ -323,6 +412,7 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
       pb = B.pos;
       kind = 0.0;
       let hb = rnd3(j * 7u + 3u);
+      reach = 0.7;
       ca = vec4f(col * (1.6 * smoothstep(0.0, 0.02, A.u) * pow(1.0 - A.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k) * 0.4 + f32(i / KP)), 2.0))), 0.0);
       cb = vec4f(col * (1.6 * smoothstep(0.0, 0.02, B.u) * pow(1.0 - B.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k + 1u) * 0.4 + f32(i / KP)), 2.0))), 0.0);
       ra = mix(0.004, 0.016, A.u); rb = mix(0.004, 0.016, B.u);
@@ -381,6 +471,8 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
   var gb = hb0 / hb * fogTransmittance(pb) * smoothstep(near, 3.5 * near + 0.1, b4.w);
   if (kind > 0.5) { ga *= (ha0 + 0.5 * l0) / (ha + 0.5 * l0); gb = ga; }
   else { ga *= 1.0 - 0.75 * smoothstep(2.5, 14.0, ha0); gb *= 1.0 - 0.75 * smoothstep(2.5, 14.0, hb0); }   // ribbons right at the eye thin to a veil
+  // (a thread caught on the trunk or torn apart by an eddy is drawn out thin: it fades instead of spanning the gap)
+  if (kind < 0.5) { ga *= 1.0 - smoothstep(reach, 2.0 * reach, distance(pa, pb)); gb *= 1.0 - smoothstep(reach, 2.0 * reach, distance(pa, pb)); }
   ca *= ga; cb *= gb;
   if (max(max(ca.r, max(ca.g, ca.b)), max(cb.r, max(cb.g, cb.b))) < 2e-4) { return o; }
   let wa = 1.0 + glow * smoothstep(0.2, 1.4, ha0); let wb = 1.0 + glow * smoothstep(0.2, 1.4, hb0);

@@ -6,7 +6,8 @@ const PERCH_IN = 2.4;      // seconds from leaving the wandering flight to stand
 const PERCH_OUT = 1.6;     // ... and from the flower back into it
 
 // The wandering flight of butterfly i (h = its randoms) on its own clock tw: xz = position, y = height above the
-// ground. Erratic, fluttering wander around a home patch; a few circle the oak.
+// ground. Erratic, fluttering wander around a home patch; a few circle the oak, on a wavering ring about its trunk
+// (never through it), now one way round and now the other.
 fn wanderAt(i: u32, h: vec3f, tw: f32) -> vec3f {
   var home = vec2f(cos(h.x * TAU), sin(h.x * TAU)) * (9.0 + 58.0 * sqrt(h.y));
   var reach = 4.5 + 6.5 * h.z;
@@ -14,6 +15,10 @@ fn wanderAt(i: u32, h: vec3f, tw: f32) -> vec3f {
   let tt = tw * (0.22 + 0.2 * h.z) + h.x * 100.0;
   var p = home + vec2f(sin(tt * 0.63 + h.x * 9.0) + 0.6 * sin(tt * 1.37 + h.y * 7.0),
                        cos(tt * 0.51 + h.y * 5.0) + 0.6 * sin(tt * 1.13 + h.x * 3.0)) * reach;
+  if (i < 5u) {
+    let a = h.x * TAU + (0.45 * tt + 1.3 * sin(tt * 0.37 + h.y * 7.0) + 0.5 * sin(tt * 0.83 + h.x * 9.0)) * select(-1.0, 1.0, h.y > 0.5);
+    p = vec2f(cos(a), sin(a)) * (2.6 + reach * (0.5 + 0.34 * sin(tt * 0.51 + h.y * 5.0) + 0.16 * sin(tt * 1.13 + h.x * 3.0)));
+  }
   p += vec2f(sin(tt * 5.3 + h.z * 11.0), cos(tt * 4.7 + h.x * 13.0)) * 0.4;
   let lift = 0.9 + 0.55 * sin(tt * 0.9 + h.y * 17.0) + 0.3 * sin(tt * 2.3 + h.x * 5.0) + select(0.0, 2.5 + 2.0 * sin(tt * 0.4), i < 5u);
   return vec3f(p.x, max(lift, 0.35), p.y);

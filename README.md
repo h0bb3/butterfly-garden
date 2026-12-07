@@ -37,6 +37,11 @@ Added on 2026-12-06 (checked on the dev machine only: GTX 1070, Chrome; not on t
 - **Night (N).** The sun becomes the moon where it stands, so every baked shadow holds. The sky's light sinks to a deep blue, stars and the moon's face appear, the exposure opens up, and petals, wings and pollen that reflect ultraviolet glow violet (`uvGlow` in `common.inc.wgsl`; nothing by day or with the senses off). By night the crickets take over from the birds. The levels are in `NV` in `src/core/engine.js`.
 - GPU time at the nine `tools/bench.py` views is unchanged within the noise (16.95 ms average before; 16.91 and 17.10 ms in two runs after; by night the same as by day), and so are the per-frame allocations (231 bytes per frame before; 232 and 227 in two runs after).
 
+Added on 2026-12-07 (same caveat: dev machine only):
+
+- **The air the trails ride on** (`air()` in `src/shaders/particles.wgsl`, shared by scent, pheromones, the oak's streamers, pollen and seeds). It goes around the oak's trunk and the boulders instead of through them, and the trunk sheds a wake: slower air, eddies from alternate sides that travel down it, a finer turbulence. The wind veers slowly from place to place, what it carries barely drifts in a lull and is swept along in a gust, and the scent threads no longer lie in one flat layer over the grass: where the air rises they stand metres up, a gust presses them down, and they lift again in the lull after it. A ribbon segment that gets stretched (a thread caught on the trunk) fades out instead of spanning the gap. The oak's five butterflies now circle its trunk on a wavering ring instead of flying through it.
+- Checked with a read-back of the simulated particles (`BG.particles()`): at six moments around the oak, no particle inside the trunk or a boulder and no drawn ribbon segment through the trunk (before: 37 particles in the trunk and 36 segments through it at one moment). The scent threads' height above the ground went from 1.1–2.1 m (10th–90th percentile) to about 0.8–2.6 m with tops at 3–4.5 m, and they stray two to three times as far from a straight line. Cost: about +0.2 ms GPU at the nine `tools/bench.py` views (16.95 → 17.16 ms average).
+
 ## Next steps, in order
 
 1. **Fix the allocations** in `src/volumetric.js` and any other module hook that `tools/alloccheck.py meadow.html` attributes bytes to. The rules are in the header comment of `src/core/engine.js`.
@@ -45,7 +50,7 @@ Added on 2026-12-06 (checked on the dev machine only: GTX 1070, Chrome; not on t
    - Run `python tools/review.py meadow.html --out review/round1 --video 30`. It renders the six fixed poses, consecutive-frame bursts, storyboards, motion sheets and an mp4.
    - Give `review/round1` to a fresh agent that sees only the images. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
    - Fix everything above "minor", then repeat until the critic reports nothing above minor.
-4. **Rebuild, commit and push:** `python tools/build.py` → `meadow.html`, then commit and push. If the size changes (231 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
+4. **Rebuild, commit and push:** `python tools/build.py` → `meadow.html`, then commit and push. If the size changes (234 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
 
 ---
 
