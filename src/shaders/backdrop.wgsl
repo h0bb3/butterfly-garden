@@ -32,7 +32,7 @@ fn farY(p: vec2f, sp: f32) -> f32 { let h = landH(p, sp); return h + canopyH(p, 
   let ng = normalize(in.n);
   let r1 = cross(dpy, ng); let r2 = cross(ng, dpx);
   let det = dot(dpx, r1);
-  let face = smoothstep(0.04, 0.3, abs(det) / (length(dpx) * length(dpy) + 1e-9));     // no bump where the surface is seen edge-on (unstable)
+  let face = smoothstep(0.06, 0.32, abs(dot(ng, normalize(G.camPos.xyz - wp))));     // no bump where the surface is seen edge-on: there the derivatives jump from quad to quad
   let n = normalize(abs(det) * ng - sign(det) * face * (dpdx(h) * r1 + dpdy(h) * r2));
   let leaf = mix(vec3f(0.028, 0.068, 0.014), vec3f(0.055, 0.10, 0.02), c.g) * mix(vec3f(1.0), vec3f(1.5, 1.1, 0.5), smoothstep(0.6, 0.8, t.a) * 0.5)
            * (0.7 + 0.8 * c.r) * (0.7 + 0.5 * smoothstep(0.35, 0.7, c2.b));

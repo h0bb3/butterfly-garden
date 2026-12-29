@@ -135,7 +135,7 @@ fn stepsFor(L: f32, len: f32) -> i32 { return clamp(i32(L * len * 1.25) + 1, 12,
     // envelope: fades to nothing toward every face of the shadow-map box and right in front of the eye (no film over
     // near leaves), thins out away from the oak
     let env = (1.0 - smoothstep(0.4, 0.94, dot(lp.xy, lp.xy))) * saturate((lp.z - Z0) * 25.0) * saturate((Z1 - lp.z) * 8.0)
-            * smoothstep(0.5, 9.0, tm) * (0.6 * e1 + e2) / (1.0 + dot(p.xz, p.xz) * (1.0 / 900.0));
+            * smoothstep(0.5, 9.0, tm) * (0.6 * e1 + e2) / (1.0 + dot(p.xz, p.xz) * (1.0 / 1800.0));
     if (env > 0.002) {
       let uv = lp.xy * vec2f(0.5, -0.5) + 0.5;
       let oc = textureSampleLevel(occTex, sampClamp, uv, 1.5);
@@ -160,6 +160,8 @@ fn stepsFor(L: f32, len: f32) -> i32 { return clamp(i32(L * len * 1.25) + 1, 12,
     p += dp; lp += dlp; h += dh; e1 *= q1; e2 *= q2; wp += dwp; tm += dtm;
   }
   // phase: Henyey-Greenstein forward lobe (g = 0.7, peak clamped 14 degrees off the sun) plus an isotropic part
+  // (seen from above the haze would lie like a pool of sand around the oak: from up there it is thin)
+  S *= mix(1.0, 0.3, smoothstep(3.0, 11.0, G.camPos.y - terrainH(G.camPos.xz)) * smoothstep(0.08, -0.1, r.d.y / len));
   let c = min(dot(r.d, G.sunDir.xyz) / len, 0.97);
   let ph = 0.51 / pow(1.49 - 1.4 * c, 1.5) + 1.6;
   let A = 1.0 - exp(-tau * dtm * 0.012);

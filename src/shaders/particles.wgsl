@@ -413,8 +413,8 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
       kind = 0.0;
       let hb = rnd3(j * 7u + 3u);
       reach = 0.7;
-      ca = vec4f(col * (1.6 * smoothstep(0.0, 0.02, A.u) * pow(1.0 - A.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k) * 0.4 + f32(i / KP)), 2.0))), 0.0);
-      cb = vec4f(col * (1.6 * smoothstep(0.0, 0.02, B.u) * pow(1.0 - B.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k + 1u) * 0.4 + f32(i / KP)), 2.0))), 0.0);
+      ca = vec4f(col * (1.6 * smoothstep(0.015, 0.09, A.u) * pow(1.0 - A.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k) * 0.4 + f32(i / KP)), 2.0))), 0.0);
+      cb = vec4f(col * (1.6 * smoothstep(0.015, 0.09, B.u) * pow(1.0 - B.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k + 1u) * 0.4 + f32(i / KP)), 2.0))), 0.0);
       ra = mix(0.004, 0.016, A.u); rb = mix(0.004, 0.016, B.u);
       ma = (2.0 + 14.0 * pow(h.y, 4.0)) * tw;
       mb = (2.0 + 14.0 * pow(hb.y, 4.0)) * (0.6 + 0.4 * sin(t * (2.0 + 4.0 * hb.z) + hb.x * 40.0));

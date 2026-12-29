@@ -101,7 +101,7 @@ export const POSES = [
   [14, 0.55, 21, 0, 4.0, 0, 20],       // 1 butterfly's-eye: down in the grass and flowers, looking to the tree
   [3.2, 1.5, 6.5, -2.5, 16, -5, 28],   // 2 under the canopy looking up through the branches into the sun
   [5.6, 0.7, 6.4, 0.5, 1.6, 0.5, 36],  // 3 roots and rocks at the base of the trunk
-  [-22, 1.3, -30, -40, 3, -75, 44],    // 4 sun at our back: front-lit flowers, butterflies, sky
+  [-22, 1.3, -30, -40, 3, -75, 44],    // 4 toward the sun, away from the oak: flowers, butterflies, sky
   [-52, 30, 62, 0, 4, 0, 52],          // 5 high over the meadow: clouds, horizon, the whole world
 ];
 
@@ -112,9 +112,9 @@ const FLIGHT = [
   [26, 1.2, 36, 2, 6, 0],
   [15, 0.6, 22, 0, 4, -2],
   [8.5, 0.8, 10, -1, 2.5, 0],
-  [5.5, 1.6, 2.5, -4, 9, -8],
-  [-1.5, 6.5, 5.5, -8, 16, -14],
-  [-9, 11, -3, -30, 6, -40],
+  [5.2, 1.2, 10, -1, 5, 0],                // (these three keep 1.4 m clear of the oak's wood and leaves)
+  [-8.2, 5.2, 11.4, -1.5, 8.5, -3],
+  [-15.7, 12.7, 0, -32, 6, -40],
   [-20, 4.0, -24, -45, 2, -70],
   [-36, 1.0, -34, -60, 3, -40],
   [-48, 2.2, -8, -20, 6, 20],

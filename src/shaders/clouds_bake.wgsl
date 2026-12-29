@@ -63,13 +63,16 @@ const GATE = 0.945;          // position of the small clouds in the sun lane
 
 // Cumulus bodies without their flat base: an implicit field (> 0 inside, roughly metres).
 // q = field position / CL (tiles), hn = height fraction in the layer.
-fn shape(q: vec2f, hn: f32) -> f32 {
+fn shape(q0: vec2f, hn: f32) -> f32 {
+  // the heaps lean, bulge and overhang: without this every footprint would be drawn straight up into a column
+  let wv = textureSampleLevel(noise3, smpR, vec3f(q0 * CL, hn * CTH * 1.3) / 3000.0, 0.0).rgb - 0.5;
+  let q = q0 + wv.xy * (900.0 / CL);
   let n1 = textureSampleLevel(noise2, smpR, q, 0.0);                           // r: 6 km weather, g: 3 km
   let n2 = textureSampleLevel(noise2, smpR, q * 2.0 + vec2f(0.37, 0.71), 0.0); // b: 1.5 km convection cells
   let n4 = textureSampleLevel(noise2, smpR, q * 4.0 + vec2f(0.13, 0.29), 0.0); // b: 750 m turrets
   // clear lane along the wind through the meadow's sun ray (keeps the sun on the oak), gently meandering ...
   let bd = (fract(q.y + 0.5) - 0.5) * CL + 330.0 * sin(q.x * TAU * 3.0 + 1.0);
-  let lane = smoothstep(150.0, 1000.0, abs(bd));
+  let lane = smoothstep(150.0, 1000.0, abs(bd) + (n1.a + n4.g - 1.0) * 900.0 * smoothstep(250.0, 800.0, abs(bd)));   // (its edge is ragged)
   let w = smoothstep(0.3, 0.7, n1.r);                                          // 0 = fair, 1 = towering cluster
   let cell = n2.b * 0.8 + n4.b * 0.2 + (n1.g - 0.5) * 0.25;
   // ~ metres inside the cloud footprint

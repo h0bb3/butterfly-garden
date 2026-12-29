@@ -65,7 +65,7 @@ export async function createTree(ctx) {
       }
     }
     const m = N.length / 7 - 1, la = m * st;
-    if (lvl) { const k = min(1, la / (22 * N[3])); for (let i = 3; i < N.length; i += 7) N[i] *= k; }   // cut short by the crown's edge: a twig, not a horn
+    if (lvl) { const k = min(1, la / (32 * N[3])); for (let i = 3; i < N.length; i += 7) N[i] *= k; }   // cut short by the crown's edge: a twig, not a horn
     BR.push({ N, lvl, st, p0, p1, ci, jr });
     if (lvl > 1 || m < 1) return;
     if (!lvl) BL[ci] = bl = pr[4].map(s => { const k = round(m * s[0]) * 7, a = R() * 7; return [N[k] + cos(a) * s[4], N[k + 1] + s[1], N[k + 2] + sin(a) * s[4], s[2], s[3], R() * 6]; });
@@ -256,7 +256,7 @@ export async function createTree(ctx) {
         VB[o + 6] = per;
         const bd = max(body(x, y, z), 0);
         VB[o + 7] = (5 - h + bd) / 1.44;                             // along: down the trunk, then out along the buttress
-        VB[o + 8] = 1; VB[o + 9] = 1; VB[o + 10] = 0.5 * sm(0.05, 0.5, bd);
+        VB[o + 8] = 1; VB[o + 9] = 1; VB[o + 10] = 0.3 * sm(0.05, 0.5, bd);
       }
       for (let j = 0; j <= NA; j++) VB[(nv - W + j) * 16 + 6] *= TK / per;
       if (i) for (let j = 0; j < NA; j++) quad(nv - W + j, nv - 2 * W + j);
@@ -308,7 +308,7 @@ export async function createTree(ctx) {
   for (let i = nTrunkV; i < nv; i++) { const o = i * 16; if (VB[o + 1] < Y0 + 6.5) VB[o + 10] = max(VB[o + 10], 1 - sm(0.02, 0.5, body(VB[o], VB[o + 1], VB[o + 2]))); }
 
   // ================= leaves =================
-  const TW = BR.filter(b => b.lvl > 2 && !b.root && b.N.length > 7);
+  const TW = BR.filter(b => b.lvl > 1 && !b.root && b.N.length > 7);
   const MAXL = 450000, per = 425000 / TW.reduce((s, b) => s + (b.lvl > 3 ? 1 : 0.35), 0);
   const LS = new Float32Array(MAXL * 16), NCH = 8, CN = new Int32Array(NCH), CF = new Int32Array(NCH), LD = new Float32Array(GX * GX * GY);
   const CB = new Float32Array(NCH * 6);
@@ -414,6 +414,7 @@ export async function createTree(ctx) {
     device.queue.submit([enc.finish()]);
     genMips(device, barkTex);
   }
+  if (DEV) globalThis.BRANCHES = BR;
   if (DEV) console.warn(`tree: Y0 ${Y0.toFixed(2)}, ${BR.length} branches [${[0, 1, 2, 3, 4].map(l => BR.filter(b => b.lvl === l).length)}], ${ni / 3 | 0} wood tris, ${nl} leaves [${Array.from(CN)}]`);
 
   const DC = new Int32Array(NCH);

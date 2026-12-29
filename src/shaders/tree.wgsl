@@ -89,7 +89,7 @@ struct WOut {
   // lichen: pale crusts on the ridges
   let lich = smoothstep(0.7, 0.78, ws.a * 0.7 + wf.g * 0.4 + b0.b * 0.14) * (1.0 - moss) * rough;
 
-  let fine = saturate(1.0 - jn * 0.8);
+  let fine = 1.0 - jn * 0.5;
   let h = mix(b0.b, b0.b * (0.6 + 0.4 * b1.b) + 0.1 * b1.b, 0.7);
   var nt = (b0.rg - 0.5) * 2.6 * fine + (b1.rg - 0.5) * 1.2;
   nt *= rough * (1.0 - 0.8 * moss);
@@ -232,8 +232,8 @@ fn oak(p: vec2f, sd: f32) -> vec2f {
   let ambF = select(in.ambB, in.ambT, vs > 0.0); let ambK = select(in.ambT, in.ambB, vs > 0.0);
   var col = alb * sun * max(ndl, 0.0)
           + tr * sun * (max(-ndl, 0.0) * 1.5)
-          + tr * G.sunColor.rgb * (cl * in.k.y * 0.065)
-          + alb * ambF * in.k.x + tr * ambK * (0.05 + 0.13 * in.k.x);
+          + tr * G.sunColor.rgb * (cl * (in.k.y * 0.085 + 0.006))
+          + alb * ambF * (0.12 + 0.88 * in.k.x) + tr * ambK * (0.11 + 0.17 * in.k.x);
   // waxy cuticle on the upper face: broad sun glint + sky sheen at grazing angles
   if (vs > 0.0) {
     let hv = normalize(L + V);
@@ -249,20 +249,20 @@ fn oak(p: vec2f, sd: f32) -> vec2f {
 
 // ---------------------------------------------------------------- bark bake (init): tile = 0.72 m around x 1.44 m along
 fn nz(p: vec2f) -> vec4f { return textureSampleLevel(noiseTex, sampRepeat, p, 0.0); }
-// tiling Voronoi: x = F2 - F1 (0 on cell borders), y = cell id. `k` = what a step along the limb counts for: with long
+// tiling Voronoi: x = F2 - F1 (0 on cell borders), y = cell id, z = 1 where the border runs across the limb. `k` = what a step along the limb counts for: with long
 // cells, 1 would make the furrows across the limb as many times wider than the ones along it
-fn vor(p: vec2f, per: vec2f, k: f32) -> vec2f {
+fn vor(p: vec2f, per: vec2f, k: f32) -> vec3f {
   let i = floor(p); let f = p - i;
-  var d = vec2f(9.0); var id = 0.0;
+  var d = vec2f(9.0); var id = 0.0; var r1 = vec2f(0.0); var r2 = vec2f(0.0);
   for (var y = -1; y <= 1; y++) { for (var x = -2; x <= 2; x++) {
     let o = vec2f(f32(x), f32(y));
     let c = i + o - per * floor((i + o) / per);
     let hh = hash22(c + 17.0);
     let r = (o + hh - f) * vec2f(1.0, k);
     let dd = dot(r, r);
-    if (dd < d.x) { d.y = d.x; d.x = dd; id = hh.x; } else if (dd < d.y) { d.y = dd; }
+    if (dd < d.x) { d.y = d.x; r2 = r1; d.x = dd; r1 = r; id = hh.x; } else if (dd < d.y) { d.y = dd; r2 = r; }
   } }
-  return vec2f(sqrt(d.y) - sqrt(d.x), id);
+  return vec3f(sqrt(d.y) - sqrt(d.x), id, abs(normalize(r2 - r1).y));
 }
 fn barkH(p: vec2f) -> vec2f {
   let w = nz(p + vec2f(0.21, 0.67)).rg - 0.5;
@@ -271,7 +271,7 @@ fn barkH(p: vec2f) -> vec2f {
   let v1 = vor(q * vec2f(13.0, 3.0), vec2f(13.0, 3.0), 1.5);             // long plates between deep, interlacing furrows
   let wid = 0.12 + 0.22 * nz(p * vec2f(2.0, 1.0) + 0.4).r;
   var h = smoothstep(0.0, wid, v1.x);
-  h = h * (2.0 - h);                                                 // rounded shoulders, flat tops
+  h = mix(h * (2.0 - h), 1.0, 0.75 * smoothstep(0.45, 0.95, v1.z));  // rounded shoulders, flat tops; the furrows run along the limb
   let v2 = vor(q * vec2f(22.0, 13.0) + 5.3, vec2f(22.0, 13.0), 1.0);     // shallow cross checks break the ridges into blocks
   h *= 0.76 + 0.24 * smoothstep(0.0, 0.16, v2.x);
   h *= 0.7 + 0.3 * v1.y;                                             // plates of different thickness

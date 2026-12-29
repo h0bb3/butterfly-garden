@@ -19,11 +19,12 @@ fn tri(p: vec3f, w: vec3f, s: f32) -> vec4f {
   var w = pow(abs(ng), vec3f(4.0)); w /= w.x + w.y + w.z;
   let m1 = tri(wp, w, 0.43);                 // r 58 cm, g 29 cm, b cells 29 cm, a 7 cm
   let m2 = tri(wp, w, 2.7);                  // r 9 cm, g 4.6 cm, b cells 4.6 cm, a 1.2 cm
+  let m3 = tri(wp, w, 11.0);                 // grain: r 2.3 cm, g 1.1 cm, a 3 mm
   let cav = in.e.x; let hA = in.e.y;
   // strata: thin beds across a tilted axis, warped by the broad noise
   let sa = dot(wp, vec3f(0.17, 0.95, 0.26)) + (m1.r - 0.5) * 0.35;
   let st = textureSample(noiseTex, sampRepeat, vec2f(sa * 1.3, sa * 0.21 + 0.4));
-  let pit = smoothstep(0.55, 0.25, m2.b);                                        // weathering pits
+  let pit = smoothstep(0.42, 0.2, m2.b + (m3.r - 0.5) * 0.35);                                        // weathering pits
   let crack = (1.0 - smoothstep(0.0, 0.02, abs(m2.g - 0.5))) * smoothstep(0.6, 0.75, m1.a);   // a few hairline cracks
   // lichen crusts and moss cushions
   let up = ng.y * 0.5 + 0.5;
@@ -31,7 +32,7 @@ fn tri(p: vec3f, w: vec3f, s: f32) -> vec4f {
   let north = max(dot(ng.xz, -normalize(G.sunDir.xz)), 0.0);
   let mo = smoothstep(0.50, 0.60, ng.y * 0.5 + north * 0.16 + (m1.r - 0.5) * 0.55 + (0.5 - cav) * 0.5 + (m2.b - 0.6) * 0.3 + (m2.a - 0.5) * 0.12 + 0.12) * (1.0 - li * 0.7);
   // bump from the height field (surface-gradient form of screen-space bump mapping: no extra fetches)
-  let h = m1.a * 0.022 + m2.r * 0.009 + m2.a * 0.005 + st.g * 0.008 - crack * 0.006 - pit * 0.006 + li * 0.002 + mo * (0.012 + m2.a * 0.008);
+  let h = m1.a * 0.022 + m2.r * 0.009 + m2.a * 0.005 + st.g * 0.008 - crack * 0.006 - pit * 0.006 + li * (0.002 + 0.002 * m3.g) + mo * (0.012 + m2.a * 0.008 + m3.g * 0.004) + (m3.r * 0.6 + m3.a * 0.4) * 0.0035 * (1.0 - mo);
   let dpx = dpdx(wp); let dpy = dpdy(wp);
   let r1 = cross(dpy, ng); let r2 = cross(ng, dpx);
   let det = dot(dpx, r1);
@@ -40,9 +41,9 @@ fn tri(p: vec3f, w: vec3f, s: f32) -> vec4f {
   // --- albedo ---
   var alb = mix(vec3f(0.085, 0.083, 0.082), vec3f(0.25, 0.235, 0.21), m1.r * 0.6 + st.g * 0.4);
   alb = mix(alb, alb * vec3f(1.22, 0.96, 0.74), smoothstep(0.45, 0.75, m1.g) * 0.6);         // iron staining
-  alb *= (0.78 + 0.44 * m2.a) * (1.0 - 0.3 * smoothstep(0.66, 0.74, m2.r)) * (1.0 - 0.5 * crack) * (1.0 - 0.4 * pit) * (0.5 + 0.5 * smoothstep(0.1, 0.6, cav));
-  alb = mix(alb, mix(vec3f(0.27, 0.30, 0.23), vec3f(0.38, 0.28, 0.06), smoothstep(0.62, 0.7, m1.a)) * (0.65 + 0.6 * m2.a), li * 0.85);
-  let mossC = mix(vec3f(0.016, 0.042, 0.007), vec3f(0.065, 0.12, 0.016), m2.a * 0.6 + m2.r * 0.4) * (0.6 + 0.6 * m1.a);
+  alb *= (0.55 + 0.45 * m2.a + 0.45 * m3.g) * (0.8 + 0.4 * m3.a) * (1.0 - 0.3 * smoothstep(0.66, 0.74, m2.r)) * (1.0 - 0.5 * crack) * (1.0 - 0.4 * pit) * (0.5 + 0.5 * smoothstep(0.1, 0.6, cav));
+  alb = mix(alb, mix(vec3f(0.27, 0.30, 0.23), vec3f(0.38, 0.28, 0.06), smoothstep(0.62, 0.7, m1.a)) * (0.45 + 0.6 * m2.a + 0.4 * m3.r), li * 0.85);
+  let mossC = mix(vec3f(0.016, 0.042, 0.007), vec3f(0.065, 0.12, 0.016), m2.a * 0.3 + m3.g * 0.4 + m2.r * 0.3) * (0.6 + 0.6 * m1.a);
   alb = mix(alb, mossC, mo);
   // damp, soil-stained band at the base
   let base = 1.0 - smoothstep(0.0, 0.32, hA + (m1.g - 0.5) * 0.25);

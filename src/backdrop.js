@@ -28,7 +28,8 @@ function forest() {
   });
   const tree = (x, z, r, u, v, w, h, hi) => {
     const p = Math.sin(x * 0.023 + 1.3) * Math.sin(z * 0.019 + 0.4) + (u - 0.5) * 0.7;
-    const kind = p > 0.5 ? 3 : p < -0.55 ? 2 : u * 9 % 1 > 0.5 ? 1 : 0;
+    const kind = p > 0.5 && v < 0.75 ? 3 : p < -0.55 && w < 0.5 ? 2 : u * 9 % 1 > 0.5 ? 1 : 0;   // (spires stand in loose groups of all heights, not in a row)
+    if (kind > 1) h *= 0.68 + 0.5 * (u * 23 % 1);
     add(x, z, r, kind, hi ? kind : [5, 5, 6, 7][kind], h, h * [0.72, 0.9, 0.62, 0.6][kind] * (0.85 + 0.3 * w) * (kind === 1 && !hi ? 1.2 : 1), u * 7 % 1);
   };
   scan(5.3, 185, (x, z, r, e, u, v, w) => { if (e > -5 && e < 15 && u < 0.8) add(x, z, r, 4, 4, 2.6 + 3 * v + 0.1 * e, 4 + 3.6 * w, u * 7 % 1); });

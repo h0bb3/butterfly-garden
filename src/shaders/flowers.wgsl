@@ -57,7 +57,7 @@ struct Inst {
 };
 
 // per species (more in flora.inc.wgsl): stem radius (m), leaf (length factor, width / length)
-const SP_STEM = array<f32, 6>(0.002, 0.0016, 0.0016, 0.0013, 0.005, 0.0018);
+const SP_STEM = array<f32, 6>(0.002, 0.0016, 0.0016, 0.0013, 0.0036, 0.0018);
 const SP_LEAF = array<vec2f, 6>(vec2f(1.0, 0.3), vec2f(1.0, 0.11), vec2f(0.8, 0.28), vec2f(0.8, 0.5), vec2f(2.2, 0.38), vec2f(1.3, 0.15));
 const SP_SERR = array<f32, 6>(0.5, 0.0, 0.3, 0.55, 0.1, 0.0);      // how deeply the leaf margin is cut
 
@@ -94,7 +94,7 @@ fn inst(ii: u32) -> Inst {
   let c = 1.43 * THIN0 / o.d;
   o.fade = saturate((c - (f32(slot) + hc.x) * (1.43 * THIN0) / nr) / (0.3 * c));
   let fe = select(1.0 - pow(max(1.0 - 0.7 * c, 0.0), 2.0) / (0.6 * c), 0.85 * c, c < 1.0);
-  o.sc = sqrt(o.fade / fe) * (1.0 + 0.7 * smoothstep(25.0, 110.0, o.d));     // ... and then some, so drifts read from afar
+  o.sc = sqrt(o.fade / fe) * (1.0 + 0.45 * smoothstep(25.0, 110.0, o.d));     // ... and then some, so drifts read from afar
   o.R = headUnit(o.sp, o.r) * o.sc;
   // stem: static lean + wind bend + a little flutter
   let b = stemBend(o.base, o.sp, o.r);
@@ -120,15 +120,17 @@ fn headOf(I: Inst) -> Head {
   return Head(H.o, frameUp(H.A), H.c);
 }
 
+const SPIKE = 19.0;        // foxglove: length of the spike in head units (it is never more than 0.62 of the stem)
+
 // Far representation: a sprite spanned by the screen-space ellipse of a spheroid around the head (or around the
 // whole foxglove spike / moon-bell cluster), painted with one or more discs (see blob()).
 struct Ell { c: vec3f, e1: vec3f, e2: vec3f, a: f32 };
 fn ellOf(I: Inst, H: Head) -> Ell {
   var c = H.o + H.F[1] * (0.2 * I.R); var ax = H.F[1]; var ha = 0.5 * I.R; var re = 0.95 * I.R;
   if (I.sp == 4u) {
-    let span = min(26.0 * I.R / (I.sc * I.h), 0.62);
+    let span = min(SPIKE * I.R / (I.sc * I.h), 0.62);
     let st = stemAt(I, 1.0 - 0.5 * span);
-    c = st.p; ax = st.t; ha = 0.5 * span * I.h; re = 2.4 * I.R;
+    c = st.p; ax = st.t; ha = 0.5 * span * I.h; re = 2.0 * I.R;
   }
   if (I.sp == 5u) { c = H.o - vec3f(0.0, 1.8 * I.R, 0.0); ax = vec3f(0.0, 1.0, 0.0); ha = 2.0 * I.R; re = 2.0 * I.R; }
   let V = normalize(c - G.camPos.xyz);
@@ -145,7 +147,7 @@ fn ellOf(I: Inst, H: Head) -> Ell {
 fn blob(sp: u32, seed: u32, b: u32) -> vec4f {
   let hx = rnd(seed + b * 7919u + 11u) - 0.5;      // (the patch random that also turns the bell around its stem)
   if (sp == 4u) {
-    let k = f32(b) / 11.0;
+    let k = 1.0 - pow(1.0 - f32(b) / 11.0, 1.25);
     let s = 1.0 - 0.68 * smoothstep(0.35, 1.0, k);
     return vec4f(hx * 0.9, 2.0 * k - 1.0, 0.55 * s, 0.14 * s);
   }
@@ -184,6 +186,9 @@ fn prof(p: Pa, v: f32) -> vec2f {
   let th = p.a.x + d * v;
   return vec2f(p.a.w + p.a.z * (cos(p.a.x) - cos(th)) / d, p.y0 + p.a.z * (sin(th) - sin(p.a.x)) / d);
 }
+
+// What hangs right in front of the eye shrinks away, stem and bells together.
+fn nearK(p: vec3f) -> f32 { return smoothstep(0.03, 0.5, distance(p, G.camPos.xyz)); }
 
 fn patchOf(I: Inst, H: Head, j: u32) -> Pa {
   var p: Pa;
@@ -238,16 +243,16 @@ fn patchOf(I: Inst, H: Head, j: u32) -> Pa {
     }
     case 4u {   // ---- foxglove: a one-sided spike of hanging, spotted bells grading into buds
       p.sn = vec2f(0.0, 1.0); p.fb = j;
-      let k = fj / 11.0;
-      let st = stemAt(I, 1.0 - (1.0 - k) * min(26.0 * I.R / (I.sc * I.h), 0.62));     // a spike of fixed bell spacing
-      let az = tw + (p.h.x - 0.5) * 2.4;
+      let k = 1.0 - pow(1.0 - fj / 11.0, 1.25);     // closer together toward the tip
+      let st = stemAt(I, 1.0 - (1.0 - k) * min(SPIKE * I.R / (I.sc * I.h), 0.62));     // a spike of fixed bell spacing
+      let az = tw + (p.h.x - 0.5) * 4.0;
       let hz = vec3f(cos(az), 0.0, sin(az));
       let od = normalize(hz - st.t * dot(hz, st.t));
       let A = normalize(od - st.t * (mix(0.95, -0.7, smoothstep(0.3, 1.0, k)) + (p.h.y - 0.5) * 0.3));
       let b2 = normalize(cross(od, st.t));
       p.F = mat3x3f(cross(A, b2), A, b2);
-      p.o = st.p + od * (0.3 * I.R);
-      p.R = I.R * (1.0 - 0.68 * smoothstep(0.35, 1.0, k));
+      p.R = I.R * (1.1 - 0.8 * smoothstep(0.35, 1.0, k));
+      p.o = st.p + od * (0.1 * p.R);
       p.k = smoothstep(0.6, 0.8, k);      // 0 = open bell .. 1 = bud
       p.mt = 14u; p.bell = 0.36; p.phi = 0.0; p.nf = 0.5;
       p.a = vec4f(0.26, 0.62, mix(0.26, -0.8, p.k), 3.4 - 0.9 * p.k); p.y0 = 0.02; p.vb = 0.14 * (1.0 - p.k);
@@ -268,6 +273,7 @@ fn patchOf(I: Inst, H: Head, j: u32) -> Pa {
       }
     }
   }
+  p.R *= nearK(p.o);
   return p;
 }
 
@@ -302,7 +308,7 @@ fn snap(i: u32, n: u32, m: f32) -> f32 { return (f32(i) - f32(i & 1u) * m) / f32
       let t = (s - NECK) / (1.0 - NECK);
       st = St(mix(mix(st.p, H.c, t), mix(H.c, H.o, t), t), normalize(mix(H.c - st.p, H.o - H.c, t)));
     } else { st = stemAt(I, s); }
-    let w0 = SP_STEM[I.sp] * (1.0 - 0.45 * s) * (0.6 + 0.7 * I.h);
+    let w0 = SP_STEM[I.sp] * (1.0 - select(0.45 * s, 0.35 * s + 0.6 * smoothstep(0.6, 1.0, s), I.sp == 4u)) * (0.6 + 0.7 * I.h) * nearK(st.p);
     let wr = max(w0, 0.6 * px);
     n = normalize(cross(st.t, st.p - G.camPos.xyz));
     wp = st.p + n * (side * wr);
@@ -393,6 +399,7 @@ fn snap(i: u32, n: u32, m: f32) -> f32 { return (f32(i) - f32(i & 1u) * m) / f32
 
 // ------------------------------------------------------------------------------------------------ shading
 fn edge(d: f32, w: f32) -> f32 { return saturate(d / max(w, 1e-5) + 0.5); }      // d: signed distance, w: its pixel footprint
+fn moonK() -> f32 { return mix(0.3, 1.0, G.night.w); }                           // the moon-bell's own light: faint by day
 fn tri(x: f32) -> f32 { return abs(fract(x) - 0.5) * 2.0; }                      // 1 at integers, 0 half-way
 fn sq(x: f32) -> f32 { return x * x; }
 // a line of half-width w at x = 0 that widens (and dims) instead of aliasing when w is below the pixel footprint f
@@ -449,13 +456,13 @@ fn farShape(sp: u32, seed: u32, r: vec4f, q: vec2f, fq: vec2f) -> Far {
   } else {
     // discs too small to resolve melt into one soft ellipse of the same mean coverage
     let melt = saturate(o.w * 1.5 - 0.5);
-    o.a = mix(edge(1.0 - o.rho, o.w), edge(1.0 - length(q), max(fq.x, fq.y)) * 0.5, melt);
+    o.a = mix(edge(1.0 - o.rho, o.w), edge(1.0 - length(vec2f(q.x / select(1.0, 0.8 - 0.45 * q.y, sp == 4u), q.y)), max(fq.x, fq.y)) * 0.5, melt);
     o.rho = mix(o.rho, length(q), melt);
   }
   return o;
 }
 // (not fogged; amb = ambient light on the head)
-fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec3f, V: vec3f) -> vec3f {
+fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec3f, V: vec3f, d: f32) -> vec3f {
   let rho = F.rho; let bi = F.bi; let w = F.w;
   let L = G.sunDir.xyz;
   var pc = petalCol(sp, r);
@@ -473,15 +480,17 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   let ndl = dot(A, L);
   var col = pc * (sun * (0.16 + 0.26 * max(ndl, 0.0) + 0.24 * max(-ndl, 0.0)) + amb * 0.75);
   col += uvGlow(max(pc.r, max(pc.g, pc.b)) * (0.04 + 0.96 * smoothstep(0.2, 0.8, rho)) * 0.28);     // by night (see fs)
-  if (sp == 5u) { col += vec3f(0.08, 0.8, 1.0) * (2.0 * exp(-rho * rho * 3.0)); }
+  if (sp == 5u) { col += vec3f(0.08, 0.8, 1.0) * (2.0 * exp(-rho * rho * 3.0) * moonK()); }
   // the nectar beacon: a small core, never narrower than a pixel so that it cannot sparkle
   // The nectar beacon: a core that is never narrower than a pixel (so it cannot sparkle) and dims as it widens
   // (so the petal colour still reads). A few plants are far stronger beacons than the rest - those carry across
   // the meadow - and each breathes slowly at its own pace.
   let k = min(select(14.0, 4.0, sp >= 4u), 0.8 / (w * w));
   let e = k / 14.0;
-  let bc = (0.5 * e + 8.0 * pow(rnd(seed + 9u), 6.0) * sqrt(e)) * (0.8 + 0.2 * sin(G.camPos.w * (1.2 + r.x) + r.z * 50.0)) * saturate(0.6 + dot(A, V));
-  return col + guide(bc * exp(-rho * rho * k)) * G.misc.z;
+  let bc = (0.5 * e + 8.0 * pow(rnd(seed + 9u), 6.0) * sqrt(e)) * (0.8 + 0.2 * sin(G.camPos.w * (1.2 + r.x) + r.z * 50.0)) * saturate(0.6 + dot(A, V)) * select(1.0, 0.4, sp == 4u);
+  // seen from above and afar a flower stands down among the blades, not on top of them
+  col *= 1.0 - 0.4 * smoothstep(0.15, 0.6, V.y) * smoothstep(20.0, 60.0, d);
+  return col + guide(bc * exp(-rho * rho * k)) * (G.misc.z * (1.0 - 0.6 * smoothstep(0.15, 0.6, V.y) * smoothstep(20.0, 60.0, d)));
 }
 
 @fragment fn fsFar(in: VO) -> Cov {
@@ -491,7 +500,7 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   // (lighting per fragment: in the vertex stage it would also be paid by every culled slot)
   let sun = G.sunColor.rgb * (shadowGroundH(in.wp, in.q.z) * cloudShadow(in.wp));
   let amb = ambientIrr(normalize(in.hx + vec3f(0.0, 0.6, 0.0)));
-  return cover(applyFog(farShade(in.id.y, in.id.z, in.rr, F, sun, amb, in.hx, normalize(G.camPos.xyz - in.wp)), in.wp), a, in.rr.x);
+  return cover(applyFog(farShade(in.id.y, in.id.z, in.rr, F, sun, amb, in.hx, normalize(G.camPos.xyz - in.wp), in.f.z), in.wp), a, in.rr.x);
 }
 
 @fragment fn fs(in: VO, @builtin(front_facing) ff: bool) -> Cov {
@@ -645,9 +654,9 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
       let halo = (1.0 - smoothstep(0.4, 0.62, dd)) * zone;
       // outside: deeper at the neck, mottled, with faint ribs running to the lip
       let rib = pow(tri(u * 5.0 + nz.r * 0.6), 5.0) * lf(31.0, fw.x);
-      let outer = mix(pc * mix(vec3f(0.45, 0.3, 0.55), vec3f(0.95), smoothstep(0.05, 0.9, v)) * (0.7 + 0.6 * nz.g) * (1.0 - 0.22 * rib), vec3f(0.16, 0.22, 0.06), bud * 0.75);
+      let outer = mix(pc * mix(vec3f(0.45, 0.3, 0.55), vec3f(0.95), smoothstep(0.05, 0.9, v)) * (0.7 + 0.6 * nz.g) * (1.0 - 0.22 * rib), vec3f(0.085, 0.17, 0.03), bud * 0.96);
       let throat = mix(mix(pc * 1.2 + 0.05, vec3f(0.7, 0.6, 0.66), saturate(zone * 0.5 + halo)), vec3f(0.07, 0.005, 0.06), spot);
-      alb = mix(select(outer, throat, inner), green, (1.0 - smoothstep(0.06, 0.1, v)));
+      alb = mix(select(outer, mix(throat, outer, bud), inner), green, (1.0 - smoothstep(0.06, 0.1 + 0.25 * bud, v)));
       // bells on the far side of the spike stand in its shade
       ao = select(1.0, 0.45 + 0.55 * smoothstep(0.3, 1.0, v), inner) * (0.45 + 0.55 * smoothstep(-0.7, 0.2, dot(in.ax, G.sunDir.xyz)));
       tr = outer * vec3f(1.1, 0.5, 1.0) * (1.0 - 0.7 * spot) * 0.8;
@@ -656,20 +665,20 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
       gi = (spot * 1.3 + 0.2 * zone + 0.5 * band(v - ringv, 0.05, fw.y) * ring * (1.0 - bud)) * (0.25 + 0.75 * fi);
     }
     case 16u {  // moon-bell: thin glassy bell lit from within, on a hair-fine pedicel
-      let ped = (1.0 - smoothstep(0.22, 0.26, v));
+      let ped = 1.0 - smoothstep(0.22, 0.26, v - 0.12 * pow(tri(u * 2.5), 2.0));      // (and a five-toothed calyx)
       a = edge(1.0 - 0.13 * sq(1.0 - tri(u * 3.0)) - v, fw.y + fw.x * 0.5);
       let vein = pow(tri(u * 6.0), 4.0) * lf(38.0, fw.x);
-      alb = mix(pc * 0.5, green * vec3f(0.5, 1.0, 1.3), ped);
+      alb = mix(pc * mix(vec3f(0.42, 0.3, 0.55), vec3f(0.5), smoothstep(0.2, 0.9, v)) * (0.75 + 0.5 * nz.g) * (1.0 - 0.25 * vein), green * vec3f(0.6, 1.0, 0.9), ped);
       tr = pc * 0.8 * (1.0 - ped);
       let breath = 0.85 + 0.15 * sin(time * 1.3 + in.rr.z * 40.0);
       let glow = (0.5 + 1.5 * exp(-sq((v - 0.7) / 0.2)) + 1.0 * smoothstep(0.8, 1.0, v)) * select(1.0, 1.5, inner) * (0.7 + 0.3 * vein);
-      em = vec3f(0.06, 0.75, 1.0) * (glow * breath * (1.0 - ped));
+      em = vec3f(0.06, 0.75, 1.0) * (glow * breath * (1.0 - ped) * moonK());
       sheen = 0.6; gloss = vec2f(0.8, 60.0); cup = 0.6;
-      gi = (1.0 - ped) * (vein * smoothstep(0.3, 1.0, v) * 0.7 + 0.7 * band(v - ringv, 0.05, fw.y) * ring);
+      gi = (1.0 - ped) * (vein * smoothstep(0.3, 1.0, v) * moonK() * 0.7 + 0.7 * band(v - ringv, 0.05, fw.y) * ring);
     }
     default {   // moon-bell heart
       alb = vec3f(0.5);
-      em = vec3f(0.5, 1.0, 1.0) * 7.0;
+      em = vec3f(0.5, 1.0, 1.0) * (7.0 * moonK());
     }
   }
   if (mt == 2u || mt == 5u || mt == 8u || mt == 11u) { gi *= 0.2 + 0.8 * fi; }      // guides are painted on the inside
@@ -700,7 +709,7 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   col += em + guide(gi) * (2.0 * G.misc.z * (0.8 + 0.2 * sin(time * 1.7 + in.rr.z * 50.0)));
   // by night: petals reflect ultraviolet toward their tips and swallow it at the heart (the bull's eye a pollinator
   // steers by); leaves and stems are dark in it
-  if (mt >= 2u) { col += uvGlow(max(alb.r, max(alb.g, alb.b)) * (0.04 + 0.96 * smoothstep(0.25, 0.85, v)) * (0.3 + 0.7 * ao) * 0.3); }
-  if (m > 0.0) { col = mix(col, farShade(sp, in.id.z, in.rr, F, sun, ambientIrr(normalize(in.hx + vec3f(0.0, 0.6, 0.0))), in.hx, V), m); }
+  if (mt >= 2u) { col += uvGlow(max(alb.r, max(alb.g, alb.b)) * (0.04 + 0.96 * smoothstep(0.25, 0.85, v)) * (0.3 + 0.7 * ao) * select(0.3, 0.55, mt == 14u)); }
+  if (m > 0.0) { col = mix(col, farShade(sp, in.id.z, in.rr, F, sun, ambientIrr(normalize(in.hx + vec3f(0.0, 0.6, 0.0))), in.hx, V, in.f.z), m); }
   return cover(applyFog(col, in.wp), a, in.rr.x);
 }

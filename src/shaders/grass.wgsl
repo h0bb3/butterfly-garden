@@ -185,6 +185,7 @@ fn fogOf(wp: vec3f) -> vec4f {
   let tv = G.camPos.xyz - wc;
   let dv = length(tv);
   let px = dv * G.misc.x;                                        // size of a pixel here (m)
+  wid *= smoothstep(0.02, 0.5, dv);                              // (nothing hangs like a tape right in front of the eye)
   let wtrue = select(max(wid, select(1.3, 2.4, head) * px), wid, stem) * prof * mix(0.35, 1.0, sc);
   let hw = 0.5 * max(wtrue, 1.2 * px);
   // side vector: random facing, twisted along the blade, then turned partly toward the camera so no blade is edge-on
@@ -196,7 +197,7 @@ fn fogOf(wp: vec3f) -> vec4f {
   S = normalize(S - T * dot(S, T));
   var Pf = cross(T, tv / dv);
   let pl = length(Pf);
-  Pf *= select(-1.0, 1.0, dot(Pf, S) >= 0.0) / max(pl, 1e-4);
+  Pf *= select(-1.0, 1.0, stalk || dot(Pf, S) >= 0.0) / max(pl, 1e-4);     // (a stalk faces the eye all along: a change of side would fold it)
   let face = mix(select(0.3, 1.0, stalk), 1.0, smoothstep(4.0, 30.0, dist)) * saturate(pl * 4.0);
   let Sg = normalize(mix(S, Pf, face));
   if (stem) { S = Sg; }
@@ -319,6 +320,11 @@ const NMEAN = vec2f(0.48, 0.5);   // mean of noise channels b, a
   let t2 = textureSample(noiseTex, sampRepeat, vec2f(dot(xz, vec2f(0.8, 0.6)), dot(xz, vec2f(-0.6, 0.8))) * 0.37 + 0.31).b;
   let f1 = textureSample(noiseTex, sampRepeat, vec2f(dot(xz, G.wind.xy) * 0.22, dot(xz, vec2f(-G.wind.y, G.wind.x)) * 3.1)).a;
   let f2 = textureSample(noiseTex, sampRepeat, vec2f(dot(xz, vec2f(0.17, 0.98)) * 0.27, dot(xz, vec2f(-0.98, 0.17)) * 3.7) + 0.37).a;
+  // tussocks a metre or two across with their shaded sides: the grain of the meadow seen from the air
+  let q3 = vec2f(dot(xz, vec2f(0.34, 0.94)), dot(xz, vec2f(-0.94, 0.34))) + (f2 - 0.5) * 0.6;
+  let s3 = vec2f(dot(G.sunDir.xz, vec2f(0.34, 0.94)), dot(G.sunDir.xz, vec2f(-0.94, 0.34)));
+  let t3 = textureSample(noiseTex, sampRepeat, q3 * 0.093).b;
+  let t4 = textureSample(noiseTex, sampRepeat, (q3 + s3 * 0.5) * 0.093).b;
   let a = smoothstep(0.2, 0.5, td.g + (f1 - 0.5) * 0.3) * select(saturate(hd - 24.0), saturate(30.0 - hd), in.fine > 0.5);
   if (a <= 0.0) { discard; }
   let sh = shadowGroundH(in.wp, 0.0) * cloudShadow(in.wp);
@@ -328,7 +334,8 @@ const NMEAN = vec2f(0.48, 0.5);   // mean of noise channels b, a
   let V = normalize(G.camPos.xyz - in.wp);
   let mn = meadowNoise(xz);
   var c = canopyColor(V, meadowTint(mn, td), mh * canopyRel(xz, mn, lod) * 0.92, sunOcc(xz, mn, mh, lod), sh, length(grassWind(in.wp)) / max(G.wind.z, 0.01))
-        * max(1.0 + (0.5 * (t0 + t2 - 2.0 * NMEAN.x) + t0 - t1 + 1.3 * (f1 - NMEAN.y) + 0.8 * (f2 - NMEAN.y)) * smoothstep(90.0, 40.0, d), 0.15);
+        * max(1.0 + (0.5 * (t0 + t2 - 2.0 * NMEAN.x) + t0 - t1 + 1.3 * (f1 - NMEAN.y) + 0.8 * (f2 - NMEAN.y)) * smoothstep(120.0, 50.0, d)
+                  + (1.2 * (t3 - t4) + 0.6 * (t3 - NMEAN.x)) * smoothstep(12.0, 45.0, d) * smoothstep(0.04, 0.3, V.y), 0.15);
   // near the camera: the floor of the meadow, straw litter on dark soil in deep shade. The canopy colour fades in as
   // the blades in front thin out (sooner at grazing angles, where only their lit tips show).
   let litter = max(smoothstep(0.6, 0.66, f1), smoothstep(0.62, 0.68, f2));
