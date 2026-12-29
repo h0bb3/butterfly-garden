@@ -257,7 +257,7 @@ def modules(b, gpu, out, only, w, h, frames, rounds):
     f = lambda x: f"{x:.2f}"  # noqa: E731
     md = [f"GPU ms per frame, {gpu}, {w}×{h}, mean of nine views ({rounds} × {frames} frames each). The whole scene: {f(avg['all'])} "
           f"(max {f(top('all'))}); the foundation alone (sky, plain terrain, post): {f(avg['base'])} (max {f(top('base'))}). "
-          f"Three runs of the whole scene lie {f(noise)} apart: smaller differences mean nothing.", "",
+          f"Three runs of the whole scene lie {f(noise)} apart; a page measured once can be further off.", "",
           "| module | the scene saves without it | at most, in view | alone on the foundation: avg | max | over the foundation |", "|---|---|---|---|---|---|"]
     md += [f"| `{r['module']}` | {f(r['saves'])} | {f(r['savesMost'][0])} ({r['savesMost'][1]}) | {f(r['alone'])} | {f(r['aloneMax'])} | {f(r['overBase'])} |" for r in rows]
     text = "\n".join(md) + "\n"

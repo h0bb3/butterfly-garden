@@ -53,14 +53,42 @@ Added on 2026-12-07 (same caveat: dev machine only):
 - **The air the trails ride on** (`air()` in `src/shaders/particles.wgsl`, shared by scent, pheromones, the oak's streamers, pollen and seeds). It goes around the oak's trunk and the boulders instead of through them, and the trunk sheds a wake: slower air, eddies from alternate sides that travel down it, a finer turbulence. The wind veers slowly from place to place, what it carries barely drifts in a lull and is swept along in a gust, and the scent threads no longer lie in one flat layer over the grass: where the air rises they stand metres up, a gust presses them down, and they lift again in the lull after it. A ribbon segment that gets stretched (a thread caught on the trunk) fades out instead of spanning the gap. The oak's five butterflies now circle its trunk on a wavering ring instead of flying through it.
 - Checked with a read-back of the simulated particles (`BG.particles()`): at six moments around the oak, no particle inside the trunk or a boulder and no drawn ribbon segment through the trunk (before: 37 particles in the trunk and 36 segments through it at one moment). The scent threads' height above the ground went from 1.1–2.1 m (10th–90th percentile) to about 0.8–2.6 m with tops at 3–4.5 m, and they stray two to three times as far from a straight line. Cost: about +0.2 ms GPU at the nine `tools/bench.py` views (16.95 → 17.16 ms average).
 
+## What each module costs
+
+Measured on 2026-12-29 with `tools/bench.py --modules`: GPU ms per frame on an NVIDIA RTX 4050 Laptop (Linux, Chrome 159), 2560×1440, mean of the nine views, before and after the two changes below.
+
+| module | the scene saves without it: before | after | at most, in view (after) | alone, over the foundation (after) |
+|---|---|---|---|---|
+| `grass` | 7.1 | 7.1 | 12.2 (pose 0) | 7.5 |
+| `tree` | 3.4 | 3.7 | 7.6 (pose 2) | 3.5 |
+| `volumetric` | 3.1 | 2.9 | 5.2 (flight 14 s) | 2.2 |
+| `clouds` | 4.5 | 2.7 | 3.7 (pose 1) | 2.4 |
+| `backdrop` | 1.9 | 1.6 | 2.8 (pose 5) | 2.1 |
+| `particles` | 1.0 | 1.1 | 2.4 (pose 1) | 0.9 |
+| `flowers` | 0.5 | 0.7 | 1.5 (flight 47 s) | 0.6 |
+| `fauna` | 0.2 | 0.2 | 0.8 (flight 14 s) | 0.2 |
+| `ground` | 0.4 | 0.0 | 0.3 (pose 2) | 0.8 |
+| `rocks` | 1.9 | −0.1 | 0.2 (pose 1) | 0.3 |
+| **the whole scene** | **22.3** | **21.8** | | the foundation (sky, plain terrain, post): 1.4 |
+
+**Read it with care:** the three runs of the whole scene lay 0.3 ms apart, but one page measured once can be 2 ms off: nothing was changed in `clouds` or `rocks`, and their figures differ by that much. The order of the first few holds; a difference between two columns does not, except in the last row.
+
+By pass (`--passes`): the main pass 14.8, the cloud march 2.8, the light shafts 2.4 (march 1.8, upsampling 0.5, blur 0.2), the MSAA resolve with the bloom 1.1, the tone map 0.2, the particle simulation 0.2.
+
+- With the same pixels, two changes came out of it: the far land is drawn in 16 wedges, and only those in view (−1.5 %), and the march through the haze skips two texture lookups per step in front of the leaves (that pass −10 %).
+- The 60 s flight on the same GPU, three times before and three after, in alternating order: mean 23.9 → 23.6 ms, 40.3 → 41.6 frames per second. The laptop runs at its power limit of 30 W there, so less work shows partly as a lower clock and more frames, not as fewer ms.
+- An AMD integrated GPU (RDNA 3, shared with another program at the time) also puts the grass, the tree and the clouds first. The gain was within the noise there (−0.6 %).
+- 4.2 of the grass's 7.1 ms go when its blades are computed but not drawn: it is held back by rasterization, and its fragment shader is cheap.
+- Tried, the same pixels but no measurable gain, and left out: rejecting thinned-out blades, hidden leaves and faint particles earlier in the vertex shader, not drawing the oak's wood when it is out of view, and skipping the gloss of far grass.
+
 ## Next steps, in order
 
-1. **Measure per-module cost** with `tools/bench.py` on each `build/<module>.html`, and trim the most expensive modules if the target-hardware numbers fail.
+1. **Make the meadow cheaper to rasterize** if the target-hardware numbers fail: the grass, then the oak and the clouds (see *What each module costs*). What was left to gain without changing a pixel is small, so this is visual work.
 2. **After a larger visual change, run the visual critic loop again:**
    - `python tools/review.py meadow.html --out review/roundN/day`, and `--query night --out review/roundN/night`. It renders the six fixed poses, consecutive-frame bursts, storyboards and motion sheets; `--video 30` adds an mp4.
    - Give the folder to a fresh agent that sees only the images, together with the round before. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
    - The list of what is left is under Status, 1.
-3. **Rebuild, check, commit and push:** `python tools/build.py` → `meadow.html`, `python tools/check.py`, then commit and push. If the size changes (240 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
+3. **Rebuild, check, commit and push:** `python tools/build.py` → `meadow.html`, `python tools/check.py`, then commit and push. If the size changes (241 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
 
 ---
 
@@ -84,7 +112,7 @@ mkdir -p tools/bin && curl -sSL https://registry.npmjs.org/@esbuild/linux-x64/-/
 python3 tools/build.py
 ```
 
-`tools/check.py`, `alloccheck.py`, `capture.py`, `review.py` and `flightcheck.py` also run on Linux, with an installed Chrome or Chromium (or `CHROME=/path/to/it`); `bench.py` takes only an installed Chrome:
+`tools/check.py`, `alloccheck.py`, `capture.py`, `review.py`, `bench.py` and `flightcheck.py` also run on Linux, with an installed Chrome or Chromium (or `CHROME=/path/to/it`):
 
 ```bash
 python3 -m venv .venv && .venv/bin/python -m pip install playwright numpy pillow
@@ -108,7 +136,8 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 | Tool | Purpose |
 |---|---|
 | `tools/capture.py <page> --out shots/x --pose all --crops --view 1280x720` | Deterministic screenshots: 6 fixed poses, `--cam "x,y,z,yaw,pitch"`, or `--flight t0:t1:fps` sequences; `--query night` for the night |
-| `tools/bench.py <page>` | Quick GPU ms at 9 views via timestamp queries |
+| `tools/bench.py <page> [--passes]` | Quick GPU ms at 9 views via timestamp queries; `--passes` adds the time of every pass |
+| `tools/bench.py --modules [--only grass,tree]` | What each module costs, alone and in the whole scene (6–10 minutes); writes `build/bench/modules.md` and `.json` |
 | `tools/bench.py <page> --flight [--gc]` | The real-time 60 s scripted fly-through: average / p99 / max GPU and frame time, CSV log, optional GC trace |
 | `tools/check.py` | Every automatic check in one command, headless, about 50 s: build, landing page, both pages without WebGPU, the meadow with it, the same pixels and sound as `origin/main`, allocations. `--live` checks the published site |
 | `tools/alloccheck.py <page> [--sound]` | Per-frame JS allocation sites (V8 sampling heap profiler), the page's own apart from the browser's |
