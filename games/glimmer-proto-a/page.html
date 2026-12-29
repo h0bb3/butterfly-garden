@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glimmer (prototype A) · Butterfly Meadow</title><meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#05070c;overflow:hidden;font:15px/1.5 Georgia,serif;color:#f1ecdc}
+canvas{width:100vw;height:100vh;display:block;outline:0;cursor:crosshair}
+#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;text-shadow:0 1px 14px #000c;letter-spacing:.06em}
+#o b{font:italic 400 46px/1.2 Georgia,serif;display:block;margin-bottom:.35em}
+#h{position:fixed;left:10px;bottom:8px;color:#fffa;font:11px/1.4 monospace;white-space:pre;pointer-events:none}
+.nx{display:flex;gap:28px;padding-top:14px;pointer-events:auto}.nx a{color:#f3cf7a}
+.hud{position:fixed;pointer-events:none;text-shadow:0 1px 8px #000,0 0 2px #000}
+#top{left:0;right:0;top:14px;text-align:center;font-size:16px;letter-spacing:.04em}
+#stat{left:18px;top:14px;white-space:pre;font:13px/1.6 system-ui,sans-serif;color:#dfe6f5}
+#talk{left:0;right:0;bottom:34px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.row{display:flex;align-items:center;gap:14px;min-height:22px;padding:6px 16px;border-radius:20px;background:#0008}
+.row i{font:italic 13px Georgia,serif;color:#cfd6e6;min-width:64px;text-align:right}
+.g{display:inline-flex;gap:7px;align-items:center}
+.g u{display:inline-block;height:12px;border-radius:6px;background:currentColor;box-shadow:0 0 10px currentColor;text-decoration:none}
+.g u.s{width:12px}.g u.l{width:38px}
+#book{right:16px;top:14px;width:268px;padding:10px 14px;border-radius:10px;background:#060a14b0;font:12px/1.5 system-ui,sans-serif}
+#book h4{margin:0 0 4px;font:italic 14px Georgia,serif;color:#f3cf7a}
+#book .ln{display:flex;align-items:center;gap:8px;margin:5px 0}
+#book .g u{height:8px}.g.m u.s{width:8px}.g.m u.l{width:24px}
+#book .sp{margin-top:8px;font-weight:600}
+#keys{left:16px;bottom:12px;font:12px/1.7 system-ui,sans-serif;color:#c9d0e0;background:#0007;padding:6px 12px;border-radius:8px}#keys b{color:#f3cf7a;font-weight:600}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#03050ac0;z-index:5}
+#menu>div{max-width:620px;padding:30px 40px;text-align:center}
+#menu h1{font:italic 400 52px/1.1 Georgia,serif;margin:0 0 6px}
+#menu p{margin:10px 0;color:#dfe2ea}
+#menu table{margin:14px auto;border-spacing:14px 3px;text-align:left;font:13px/1.5 system-ui,sans-serif;color:#cdd3e2}
+#menu td:first-child{color:#f3cf7a;text-align:right;white-space:nowrap}
+#menu .go{margin-top:16px;font-size:18px;color:#f3cf7a}
+kbd{font:12px system-ui;padding:1px 6px;border:1px solid #fff5;border-radius:4px}
+</style></head>
+<body><canvas id="c" tabindex="0"></canvas><div id="o"><b>Glimmer</b><span id="m">waking the meadow&hellip;</span></div><div id="h"></div>
+<div id="top" class="hud"></div><div id="stat" class="hud"></div>
+<div id="talk" class="hud"><div class="row" id="rcall" style="display:none"><i id="lcall">it calls</i><span class="g" id="gcall"></span></div><div class="row" id="rans" style="display:none"><i>you answer</i><span class="g" id="gans" style="color:#fff3c4"></span></div></div>
+<div id="keys" class="hud" style="display:none"></div>
+<div id="book" class="hud" style="display:none"></div>
+<div id="menu" style="display:none"><div id="menuin"></div></div>
+<script>__JS__</script></body></html>
