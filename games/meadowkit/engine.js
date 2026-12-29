@@ -568,6 +568,6 @@ export async function start(factories, game = {}) {
   if (TI[MODE] !== 2) {
     S[0] = performance.now();
     requestAnimationFrame(tick);
-    if (Q.has('bench')) startBench();
+    if (Q.has('bench') && !BG.error) startBench();
   }
 }

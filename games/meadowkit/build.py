@@ -21,7 +21,7 @@ import build as B  # noqa: E402
 PATCHES = [
     # the game's uniforms ride at the end of the globals: 4 free vec4f, and a home for each of the 40 butterflies
     ("common.inc.wgsl", r"(  night: vec4f,[^\n]*\n)\};",
-     r"\1  game: array<vec4f, 4>,   // [0]: x = strength of the far flower tint, y = bees out, z = dragonflies out, w = free\n"
+     r"\1  game: array<vec4f, 4>,   // [0]: x = strength of the far flower tint, y = bees out, z = dragonflies out, w = overlay fade; [1]: x = the overlay's corner radius\n"
      r"  homes: array<vec4f, 40>, // per butterfly: xy = home (world xz), z = reach (m), w = 1 if it is out\n};"),
     # the species of a plant is the game's where it has sown: a code in the low bits of the material map's alpha
     # (alpha = (variation in 32 steps + code / 8) / 32; code 0 = wild, as the meadow has it)

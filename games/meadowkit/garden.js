@@ -40,7 +40,8 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
   const dens = new Float32Array(n + 1), goal = new Float32Array(n + 1);
 
   // the hexagons as overlay.wgsl draws them, for the mouse: per plot the height of the centre and of the six corners
-  // (a fan of six triangles; the corners' heights are those at `OV_SCALE` of the radius, carried on to the full radius)
+  // (a fan of six triangles: along each spoke the height goes linearly from the centre's through the one sampled at
+  // `OV_SCALE` of the radius, here carried on to the full radius; the shader does the same for every vertex it draws)
   const OV_SCALE = 0.96, HXH = new Float32Array(n * 7), CS = new Float64Array(6), SN = new Float64Array(6);
   for (let k = 0; k < 6; k++) { const a = (k * 60 + 30) * Math.PI / 180; CS[k] = Math.cos(a); SN[k] = Math.sin(a); }
 
@@ -171,40 +172,23 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
     // uploads: the dirty rectangle straight out of the engine's array
     const dst = { texture: ctx.tex.height, origin: [0, 0, 0] }, lay = { offset: 0, bytesPerRow: N * 8, rowsPerImage: N }, ext = [1, 1, 1];
     const UP = new Int32Array(7);              // x0, y0, w, h, byte offset, pending, perch bake now
-    const hf = ctx.heightField;
+    ctx.GX[4] = size * OV_SCALE;                // G.game[1].x: where along a spoke the overlay samples the corner's height
     const tanHalf = Math.tan(ctx.fovY / 2);
 
-    // the plot under the mouse: march the mouse ray down to the ground
+    // The plot under the mouse: the mouse ray against the hexagons as overlay.wgsl draws them (a fan of six triangles
+    // per plot, see HXH), the nearest hit wins. So a click takes the plot it is seen on, also low over sloping ground.
     function pick() {
       const M = api.mouse, cp = ctx.camPos, R = ctx.camRight, U = ctx.camUp, F = ctx.camFwd;
       const ax = M[0] * tanHalf * ctx.width / ctx.height, ay = M[1] * tanHalf;
       let dx = F[0] + R[0] * ax + U[0] * ay, dy = F[1] + R[1] * ax + U[1] * ay, dz = F[2] + R[2] * ax + U[2] * ay;
       const dl = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
       dx *= dl; dy *= dl; dz *= dl;
-      let t = 0, found = 0, lastT = 0;
-      for (let i = 0; i < 400 && t < 400; i++) {
-        const x = cp[0] + dx * t, y = cp[1] + dy * t, z = cp[2] + dz * t;
-        let fx = (x + HALF) / TEX - 0.5, fz = (z + HALF) / TEX - 0.5;
-        fx = fx < 0 ? 0 : fx > N - 1.001 ? N - 1.001 : fx; fz = fz < 0 ? 0 : fz > N - 1.001 ? N - 1.001 : fz;
-        const ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, k = iz * N + ix;
-        const a = hf[k], b = hf[k + 1], c = hf[k + N], d = hf[k + N + 1];
-        const h = a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
-        if (y <= h + LIFT) { found = 1; break; }       // (the plane the hexagons are drawn in: what is clicked is what is seen)
-        lastT = t; t += 0.25 + (y - h - LIFT) * 0.5;
-      }
-      api.hover[0] = -1; api.hover[1] = M[2] > 0.5 ? 1 : 0;
-      if (!found) return;
-      const tm = (t + lastT) * 0.5;
-      Q[0] = cp[0] + dx * tm; Q[1] = cp[2] + dz * tm; cellOf();
-      const c0 = Q[2] | 0;
-      if (c0 < 0) return;
-      // The march says roughly where; the hexagons as they are drawn say which: the ray against the six triangles of
-      // that plot and of its neighbours, the nearest hit wins. (So a click takes the plot it is seen on, also on a slope.)
+      const reach = size * size * 2;              // (a plot the ray passes further from than 1.4 radii cannot be hit)
       let best = -1, bt = 1e9;
-      for (let m = 0; m < 7; m++) {
-        const c = m === 0 ? c0 : NB[c0 * 6 + m - 1];
-        if (c < 0) continue;
+      for (let c = 0; c < n; c++) {
         const o = c * 7, hc = HXH[o], ox = cp[0] - CX[c], oy = cp[1] - hc - LIFT, oz = cp[2] - CZ[c];
+        const along = ox * dx + oy * dy + oz * dz;
+        if (along > 0 || ox * ox + oy * oy + oz * oz - along * along > reach) continue;        // behind the eye, or not near the ray
         for (let k = 0; k < 6; k++) {
           const k2 = k === 5 ? 0 : k + 1;
           const e1x = CS[k] * size, e1y = HXH[o + 1 + k] - hc, e1z = SN[k] * size, e2x = CS[k2] * size, e2y = HXH[o + 1 + k2] - hc, e2z = SN[k2] * size;
@@ -218,6 +202,7 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
           if (tt > 0 && tt < bt) { bt = tt; best = c; }
         }
       }
+      api.hover[0] = -1; api.hover[1] = M[2] > 0.5 ? 1 : 0;
       if (best >= 0 && M[2] > 0.5) { api.hover[0] = best; api.hit[0] = cp[0] + dx * bt; api.hit[2] = cp[2] + dz * bt; }
     }
     api.pickNow = () => { pick(); return api.hover[0]; };      // for a key press: the plot under the mouse as it is now
@@ -239,7 +224,7 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
         }
         if (!ctx.hold) SS[0] += ctx.dt;
         UP[6] = 0;
-        if (DR4[4] === 1 && SS[0] > 0.4 && !ctx.warm && !ctx.hold) { DR4[4] = 0; SS[0] = 0; UP[6] = 1; }
+        if (DR4[4] === 1 && !ctx.warm && (ctx.hold || SS[0] > 0.4)) { DR4[4] = 0; UP[6] = 1; if (!ctx.hold) SS[0] = 0; }      // (a capture bakes what is due, at once)
         UP[5] = 0;
         if (DR4[2] >= DR4[0]) {
           UP[0] = DR4[0]; UP[1] = DR4[1]; UP[2] = DR4[2] - DR4[0] + 1; UP[3] = DR4[3] - DR4[1] + 1; UP[4] = (DR4[1] * N + DR4[0]) * 8; UP[5] = 1;
