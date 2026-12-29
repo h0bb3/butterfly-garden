@@ -1,0 +1,164 @@
+// Kaleidoscope: the kites that hunt (the meadow's bird, flown by the game) and their shadows on the grass, the columns
+// of light over sleeping butterflies, the signs at the screen's edge, and the glow of a butterfly hidden in the grass.
+#include "fauna.wgsl"
+
+const HAWK_N = 4u;
+const SPARK_N = 32u;
+struct Hawk {
+  pos: vec4f,     // xyz, w = wing phase
+  fwd: vec4f,     // xyz = heading (unit), w = bank
+  par: vec4f,     // x = half wingspan (m), y = wing beat 0..1, z = how dark its shadow is 0..1
+  shd: vec4f,     // xyz = where its shadow falls on the grass, w = the shadow's half size (m)
+};
+@group(1) @binding(2) var<uniform> HK: array<Hawk, HAWK_N>;
+@group(1) @binding(3) var<uniform> SK: array<vec4f, SPARK_N>;     // xyz = foot of the spark, w = brightness
+
+// vsBird of fauna.wgsl with the game's kite in place of bird(ii)
+@vertex fn vsGBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BOut {
+  let h = HK[ii];
+  let b = Bd(frame(h.pos.xyz, h.fwd.xyz, h.fwd.w), h.par.x, h.pos.w, h.par.y, 0.0);
+  let sw = 0.0;
+  let px = G.misc.x * distance(b.fr.p, G.camPos.xyz) / b.S;
+  let Lb = 0.46; let Rb = 0.062;
+  var l: vec3f; var nl = vec3f(0.0, 1.0, 0.0); var uv: vec2f; var cov = 1.0; var part = 0u;
+  if (vi < 288u) {
+    let g = grid(vi, 6u, 8u);
+    let u = g.y;
+    let r0 = max(ell(u, 0.42, 0.42, Rb), ell(u, 0.85, 0.15, Rb * 0.66));
+    let r1 = max(ell(u + 0.02, 0.42, 0.42, Rb), ell(u + 0.02, 0.85, 0.15, Rb * 0.66));
+    let fat = max(1.0, 0.65 * px / Rb);
+    let ring = vec3f(sin(g.x * TAU), cos(g.x * TAU), 0.0);
+    l = vec3f(0.0, 0.0, (u - 0.62) * Lb) + ring * (r0 * fat);
+    nl = normalize(ring - vec3f(0.0, 0.0, (r1 - r0) / (0.02 * Lb)));
+    uv = vec2f(u, g.x); cov = 1.0 / fat;
+  } else if (vi < 384u) {
+    part = 1u;
+    let w = vi - 288u; let side = f32(w / 48u) * 2.0 - 1.0;
+    let g = grid(w % 48u, 8u, 1u);
+    let x = g.x; let xw = x - 0.42;
+    let up = max(cos(b.ph), 0.0) * b.g;
+    let a1 = mix(0.08, 0.1 + 0.55 * sin(b.ph), b.g);
+    let a2 = a1 + mix(0.14, 0.45 * sin(b.ph - 1.0) - 0.5 * up, b.g);
+    let xi = min(x, 0.42); let xo = max(xw, 0.0) * (1.0 - 0.3 * up);
+    let ang = mix(a1, a2, smoothstep(0.32, 0.52, x));
+    let le = 0.2 - 0.43 * sqrt(xw * xw + 0.004) - 0.6 * xo * up - 0.5 * xo * (1.0 - b.g);      // in a stoop the hands sweep back
+    let ch = 0.3 * (1.0 - 0.4 * x) * sqrt(1.0 - pow(x, 8.0));
+    let che = max(ch, 1.3 * px);
+    l = vec3f(side * (0.04 + cos(a1) * xi + cos(a2) * xo), 0.02 + sin(a1) * xi + sin(a2) * xo, le - 0.5 * ch + (0.5 - g.y) * che);
+    nl = vec3f(-side * sin(ang), cos(ang), 0.0);
+    uv = vec2f(x, g.y); cov = ch / che;
+  } else {
+    part = 2u;
+    let g = grid(vi - 384u, 1u, 1u);
+    let x = g.x * 2.0 - 1.0;
+    let hw = mix(Rb * 0.8, 0.11, g.y);
+    let hwe = max(hw, 0.65 * px);
+    l = vec3f(x * hwe, 0.0, -0.5 * Lb - g.y * 0.46);
+    uv = vec2f(x, g.y); cov = hw / hwe;
+  }
+  var o: BOut;
+  o.wp = b.fr.p + toWorld(b.fr, l) * b.S;
+  o.n = toWorld(b.fr, nl);
+  o.uv = uv; o.lit = vec3f(sunVis(b.fr.p), cov, nl.y); o.id = vec2u(part, u32(sw));
+  o.pos = select(G.viewProj * vec4f(o.wp, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), h.par.x <= 0.0);
+  return o;
+}
+
+// A thin column of light over every sleeping butterfly, to find it by
+struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) col: vec3f };
+@vertex fn vsSpark(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SOut {
+  let s = SK[ii];
+  let k = vi % 6u;
+  let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u));
+  let d = distance(s.xyz, G.camPos.xyz);
+  let hs = max(0.14, 3.5 * G.misc.x * d);
+  let right = normalize(cross(s.xyz - G.camPos.xyz, vec3f(0.0, 1.0, 0.0)));
+  let H = 2.6 + 0.1 * d;
+  let p = s.xyz + right * ((c.x * 2.0 - 1.0) * hs) + vec3f(0.0, 0.05 + c.y * H, 0.0);
+  var o: SOut;
+  o.uv = vec2f(c.x * 2.0 - 1.0, c.y);
+  o.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * (0.8 + 0.3 * sin(G.camPos.w * 4.0 + f32(ii) * 2.4)) * (0.4 + 0.6 * 0.14 / hs) * mix(1.0, fogTransmittance(p), 0.5));
+  o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
+  return o;
+}
+@fragment fn fsSpark(in: SOut) -> @location(0) vec4f {
+  let f = saturate(1.0 - in.uv.y);          // (not pow(): at the top edge an MSAA sample lies outside, and pow of a negative number is NaN)
+  let a = exp(-in.uv.x * in.uv.x * 5.0) * f * f * smoothstep(0.0, 0.04, in.uv.y);
+  return vec4f(in.col * (a * 5.0), 0.0);
+}
+
+// A kite's shadow: the first you see of it. It darkens what lies under a patch on top of the grass.
+struct ShOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) dark: f32 };
+@vertex fn vsShade(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> ShOut {
+  let h = HK[ii];
+  let k = vi % 6u;
+  let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u)) * 2.0 - 1.0;
+  let f = normalize(h.fwd.xz + vec2f(1e-5, 0.0)); let r = vec2f(-f.y, f.x);
+  let p = h.shd.xyz + vec3f(r.x * c.x + f.x * c.y, 0.0, r.y * c.x + f.y * c.y) * h.shd.w;
+  var o: ShOut;
+  o.uv = c; o.dark = h.par.z * sunVis(h.shd.xyz) * (1.0 - G.night.w);
+  o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), h.shd.w <= 0.0 || h.par.x <= 0.0);
+  return o;
+}
+@fragment fn fsShade(in: ShOut) -> @location(0) vec4f {
+  let wings = length(in.uv * vec2f(1.0, 3.0) + vec2f(0.0, 0.5 * abs(in.uv.x)));       // across, a little swept
+  let body = length(in.uv * vec2f(4.0, 1.5));
+  let a = (1.0 - smoothstep(0.5, 1.0, min(wings, body))) * in.dark;
+  return vec4f(vec3f(1.0 - a), 1.0);
+}
+
+// The signs: drawn on the screen itself, at its edge when what they stand for is out of view.
+struct Mark {
+  a: vec4f,       // xy = where (-1..1), z = half size (of the screen's height), w = kind: 0 none, 1 home, 2 a kite, 3 a sleeper
+  b: vec4f,       // x = turned (rad), y = opacity, z = 1 at the edge (it gets a tip that points on), 0 on the thing itself
+};
+@group(1) @binding(4) var<uniform> MK: array<Mark, 4>;
+@group(1) @binding(5) var<uniform> HL: array<vec4f, 4>;          // hidden butterflies: xyz, w = brightness
+struct MOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) k: vec3f };
+@vertex fn vsMark(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> MOut {
+  let m = MK[ii];
+  let k = vi % 6u;
+  let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u)) * 2.0 - 1.0;
+  let cs = cos(m.b.x); let sn = sin(m.b.x);
+  let r = vec2f(c.x * cs - c.y * sn, c.x * sn + c.y * cs);
+  var o: MOut;
+  o.uv = c; o.k = vec3f(m.a.w, m.b.y, m.b.z);
+  o.pos = select(vec4f(m.a.xy + r * vec2f(m.a.z * G.screen.y * G.screen.z, m.a.z), 0.5, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), m.a.w <= 0.0 || m.b.y <= 0.0);
+  return o;
+}
+@fragment fn fsMark(in: MOut) -> @location(0) vec4f {
+  let p = in.uv; let kind = in.k.x; let edge = in.k.z;
+  var a = 0.0; var col = vec3f(1.0);
+  if (kind < 1.5) {                                   // home: the ring of light
+    a = saturate((0.1 - abs(length(p) - 0.44)) * 16.0); col = vec3f(1.0, 0.72, 0.22) * 2.2;
+  } else if (kind < 2.5) {                            // a kite: at the edge its wings, on the bird itself a frame around it
+    let bird = saturate((0.13 - abs(p.y - 0.2 + 0.55 * abs(p.x))) * 14.0) * step(abs(p.x), 0.66);
+    let frame = saturate((0.06 - abs(abs(p.x) + abs(p.y) - 0.85)) * 22.0) * step(0.3, abs(abs(p.x) - abs(p.y)));      // its four corners
+    a = mix(frame, bird, edge); col = vec3f(1.0, 0.06, 0.02) * 3.2;
+  } else {                                            // a sleeper: a four-pointed star
+    a = saturate((0.7 - sqrt(abs(p.x)) - sqrt(abs(p.y))) * 7.0); col = vec3f(1.0, 0.93, 0.7) * 1.8;
+  }
+  let tip = saturate((0.17 - abs(p.x) - (p.y - 0.7) * 0.62) * 14.0) * step(0.7, p.y) * edge;
+  a = max(a, tip);
+  let back = saturate((0.95 - length(p)) * 3.0) * 0.5 * edge;        // a little dark behind it: the sky is bright
+  return vec4f(col * (a * in.k.y), max(a, back) * in.k.y);
+}
+
+// A butterfly down in the grass: a faint glow on the grass that hides it (drawn only where something is in front)
+struct HOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) col: vec3f };
+@vertex fn vsHalo(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> HOut {
+  let h = HL[ii];
+  let k = vi % 6u;
+  let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u)) * 2.0 - 1.0;
+  let d = distance(h.xyz, G.camPos.xyz);
+  let r = max(0.13, 9.0 * G.misc.x * d);
+  let p = h.xyz + (G.camRight.xyz * c.x + G.camUp.xyz * c.y) * r;
+  var o: HOut;
+  o.uv = c; o.col = select(vec3f(1.0, 0.8, 0.4), vec3f(0.45, 0.7, 1.0), ii == 0u) * h.w;
+  o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), h.w <= 0.0);
+  return o;
+}
+@fragment fn fsHalo(in: HOut) -> @location(0) vec4f {
+  let r = saturate(1.0 - length(in.uv));
+  return vec4f(in.col * (r * r * 1.2), 0.0);
+}
