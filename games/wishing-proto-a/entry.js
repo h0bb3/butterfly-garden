@@ -54,21 +54,31 @@ const W = {
   } }),
   all: k => ({ text: `${k} different flowers growing in the meadow`, sp: [], test: () => { let m = 0, at = -1; for (let c = 0; c < n; c++) if (species[c]) { m |= 1 << species[c]; at = c; } let v = 0; for (; m; m >>= 1) v += m & 1; return [v, k, at]; } }),
 };
+// icons, drawn here (an emoji font is not everywhere)
+const svg = s => `<svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:-4px;margin-right:6px">${s}</svg>`;
+const BF_CSS = ['#f08a2c', '#4aa8ff', '#f4dc55', '#e6f08c', '#c9553a'];
+const ICON = {
+  bf: k => svg(`<path d="M12 12C8 1 0 4 3 11c1 3 5 3 9 1-4 2-8 4-6 8 2 3 5-2 6-8zm0 0c4-11 12-8 9-1-1 3-5 3-9 1 4 2 8 4 6 8-2 3-5-2-6-8z" fill="${BF_CSS[k]}"/><path d="M12 6v13" stroke="#201a10" stroke-width="1.4"/>`),
+  bee: svg('<ellipse cx="8.5" cy="7.5" rx="4.5" ry="2.6" fill="#fff9"/><ellipse cx="15.5" cy="7.5" rx="4.5" ry="2.6" fill="#fff9"/><ellipse cx="12" cy="14" rx="7.5" ry="5.2" fill="#f2c230"/><path d="M8.5 9.6v8.8M12 8.8v10.4M15.5 9.6v8.8" stroke="#2a2110" stroke-width="1.7"/>'),
+  dragon: svg('<path d="M12 3v18" stroke="#57d6c8" stroke-width="2.2" stroke-linecap="round"/><path d="M12 8C7 4 2 5 2 7s6 3 10 1c4 2 10 1 10-1s-5-3-10 1zm0 3c-4-2-8-1-8 1s5 2 8-1c3 3 8 3 8 1s-4-3-8-1z" fill="#bfeee8c0"/>'),
+};
+const icon = v => v.bf != null ? ICON.bf(v.bf) : v.dragons ? ICON.dragon : ICON.bee;
+const dot = s => `<b style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${SP_CSS[s]};margin:0 3px 0 1px"></b>`;
 // visitors: bf = butterfly species of the meadow (0 monarch, 1 morpho, 2 swallowtail, 3 brimstone, 4 peacock)
 const pick = (...a) => a[rnd(a.length)];
 const VISITORS = [
-  { name: 'Bumblebees', icon: '🐝', wish: () => W.drift(4, 3), bees: 35, pts: 20 },
-  { name: 'Honeybees', icon: '🐝', wish: () => W.drift(pick(2, 3), 4), bees: 35, pts: 25 },
-  { name: 'Hoverflies', icon: '🪰', wish: () => W.beside(2, 3, 2), bees: 30, pts: 15 },
-  { name: 'Peacock butterflies', icon: '🦋', wish: () => W.beside(0, 1, 3), bf: 4, pts: 25 },
-  { name: 'Brimstones', icon: '🦋', wish: () => W.drift(3, 3), bf: 3, pts: 20 },
-  { name: 'Swallowtails', icon: '🦋', wish: () => W.rainbow(3), bf: 2, pts: 25 },
-  { name: 'Monarchs', icon: '🦋', wish: () => W.drift(0, 4), bf: 0, pts: 25 },
-  { name: 'Moon morphos', icon: '🦋', wish: () => W.zone(5, 'oak', 2), bf: 1, pts: 30 },
-  { name: 'Dragonflies', icon: '🪲', wish: () => W.zone(1, 'edge', 3), dragons: 8, pts: 20 },
-  { name: 'Orange tips', icon: '🦋', wish: () => W.beside(4, 2, 2), bf: 3, pts: 20 },
-  { name: 'Painted ladies', icon: '🦋', wish: () => W.all(5), bf: 0, pts: 25 },
-  { name: 'Blue morphos', icon: '🦋', wish: () => W.drift(1, 4), bf: 1, pts: 25 },
+  { name: 'Bumblebees', wish: () => W.drift(4, 3), bees: 35, pts: 20 },
+  { name: 'Honeybees', wish: () => W.drift(pick(2, 3), 4), bees: 35, pts: 25 },
+  { name: 'Hoverflies', wish: () => W.beside(2, 3, 2), bees: 30, pts: 15 },
+  { name: 'Peacock butterflies', wish: () => W.beside(0, 1, 3), bf: 4, pts: 25 },
+  { name: 'Brimstones', wish: () => W.drift(3, 3), bf: 3, pts: 20 },
+  { name: 'Swallowtails', wish: () => W.rainbow(3), bf: 2, pts: 25 },
+  { name: 'Monarchs', wish: () => W.drift(0, 4), bf: 0, pts: 25 },
+  { name: 'Moon morphos', wish: () => W.zone(5, 'oak', 2), bf: 1, pts: 30 },
+  { name: 'Dragonflies', wish: () => W.zone(1, 'edge', 3), dragons: 8, pts: 20 },
+  { name: 'Orange tips', wish: () => W.beside(4, 2, 2), bf: 3, pts: 20 },
+  { name: 'Painted ladies', wish: () => W.all(5), bf: 0, pts: 25 },
+  { name: 'Blue morphos', wish: () => W.drift(1, 4), bf: 1, pts: 25 },
 ];
 const BAG = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5];
 
@@ -112,7 +122,7 @@ function arrive(o, at) {
   }
   S.residents++; S.score += v.pts;
   if (S.residents === 6) for (let i = 0; i < 5; i++) c.homes[i * 4 + 3] = 1;     // the oak's own circle of butterflies
-  toast(`${v.icon} ${v.name} have moved in <small>+${v.pts}</small>`);
+  toast(`${icon(v)}${v.name} have moved in <small>+${v.pts}</small>`);
 }
 function check() {
   let again = true;
@@ -128,6 +138,7 @@ function check() {
   }
 }
 function sowAt(c) {
+  if (S.phase === 'play' && c >= 0 && species[c]) toast(`${SPECIES[species[c] - 1]} already grows there: pick an empty plot`);
   if (S.phase !== 'play' || c < 0 || species[c] || S.seeds <= 0) return;
   const s = S.hand[S.sel];
   garden.sow(c, s);
@@ -140,8 +151,8 @@ function sowAt(c) {
   hud(); overlay();
 }
 function hud() {
-  $('top').innerHTML = `<span>Day <i>${Math.min(S.day, DAYS)}</i> of ${DAYS}</span><span>Seeds today <i>${S.seeds}</i></span><span>Visitors <i>${S.residents}</i></span><span>Score <i>${S.score}</i></span>`;
-  $('wishes').innerHTML = S.open.filter(Boolean).map(o => `<div class="wish"><em>${o.have} / ${o.need}</em><u>${o.v.icon} ${o.v.name}</u><small>wish for ${o.w.text}</small></div>`).join('') || '<div class="wish done">Every wish has come true.</div>';
+  $('top').innerHTML = `<span>Day <i>${Math.min(S.day, DAYS)}</i> of ${DAYS}</span><span>${S.phase === 'night' ? 'Night <small>(click to hurry the dawn)</small>' : 'Seeds today <i>' + S.seeds + '</i>'}</span><span>Visitors <i>${S.residents}</i></span><span>Score <i>${S.score}</i></span>`;
+  $('wishes').innerHTML = S.open.filter(Boolean).map(o => `<div class="wish"><em>${o.have} / ${o.need}</em><u>${icon(o.v)}${o.v.name}</u><small>${o.w.sp.map(dot).join('')} wish for ${o.w.text}</small></div>`).join('') || '<div class="wish done">Every wish has come true.</div>';
   $('hand').innerHTML = S.hand.map((s, i) => `<div class="pk${i === S.sel ? ' sel' : ''}" data-i="${i}"><div style="background:${SP_CSS[s]}"></div>${SPECIES[s]}<br><small>${i + 1}</small></div>`).join('');
 }
 // overlay: 0 = the plot under the mouse, then the board
@@ -160,7 +171,7 @@ function overlay() {
 function endGame() {
   S.phase = 'end';
   const best = Math.max(S.best, S.score); localStorage.setItem('wm-a-best', best);
-  const rank = S.score >= 330 ? 'Meadow whisperer' : S.score >= 240 ? 'Master gardener' : S.score >= 150 ? 'Gardener' : 'Seedling';
+  const rank = S.score >= 400 ? 'Meadow whisperer' : S.score >= 260 ? 'Master gardener' : S.score >= 150 ? 'Gardener' : 'Seedling';
   $('m').innerHTML = `<p>Five days on, <i>${S.residents}</i> of 12 visitors live in your meadow, among ${S.planted} plots of flowers.</p><p style="font-size:30px">${S.score} points · ${rank}</p><p>${S.score > S.best ? 'A new best!' : 'Your best: ' + best}</p>`;
   S.best = best;
   $('menu').innerHTML = '<button id="again">Sow another meadow</button><button id="tour">Fly through this one</button>';
@@ -183,7 +194,7 @@ const rules = async ctx => ({
       const t0 = T[0]; T[0] += ctx.dt;
       if (t0 < 3.2 && T[0] >= 3.2) {
         let m = 0; for (let c = 0; c < n; c++) if (sp(c) === 5) m++;
-        if (m) { S.score += 3 * m; toast(`🌙 ${m} moon-bell plot${m > 1 ? 's' : ''} glow${m > 1 ? '' : 's'} <small>+${3 * m}</small>`); } else toast('🌙 night falls');
+        if (m) { S.score += 3 * m; toast(`Night: ${m} moon-bell plot${m > 1 ? 's' : ''} glow${m > 1 ? '' : 's'} <small>+${3 * m}</small>`); } else toast('Night falls over the meadow');
         hud();
       }
       if (t0 < 7 && T[0] >= 7) { ctx.NS[1] = 0; ctx.sense = 0; }
@@ -201,7 +212,7 @@ function ready(ctx) {
   ctx.GX[0] = 2.5;
   garden.paintAll(0);
   garden.listen(ctx.canvas); orbit.listen(ctx.canvas);
-  ctx.canvas.addEventListener('click', e => { if (S.phase === 'end' && ctx.TI[ctx.MODE] === 3) { ctx.TI[ctx.MODE] = 0; $('o').className = ''; document.body.classList.remove('tour'); return; } sowAt(garden.pickAt(e)); });
+  ctx.canvas.addEventListener('click', e => { if (S.phase === 'end' && ctx.TI[ctx.MODE] === 3) { ctx.TI[ctx.MODE] = 0; $('o').className = ''; document.body.classList.remove('tour'); return; } if (S.phase === 'night' && T[0] > 0.5 && T[0] < 3.2) T[0] = 3.19; else if (S.phase === 'night' && T[0] > 3.5 && T[0] < 8.9) { T[0] = 8.9; ctx.NS[1] = 0; ctx.sense = 0; } else sowAt(garden.pickAt(e)); });
   $('hand').addEventListener('click', e => { const p = e.target.closest('.pk'); if (p) { S.sel = +p.dataset.i; hud(); } });
   addEventListener('keydown', e => {
     if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { S.sel = +e.code.slice(5) - 1; hud(); }
