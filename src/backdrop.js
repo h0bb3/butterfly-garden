@@ -208,7 +208,7 @@ export async function createBackdrop(ctx) {
   const WP = new Float32Array(NW * 12), HP = new Float32Array([-100, 200, -200, 2600, -250, 2600]), WV = new Int32Array(NW);
   for (let q = 0; q < NW; q++) [236, 1500, 16400].forEach((r, i) => {
     for (let e = 0; e < 2; e++) {
-      const t = (q + e) / NW * 6.2831853, l = i ? r / Math.cos(Math.PI / NW) : r;
+      const t = (q + e) % NW / NW * 6.2831853, l = i ? r / Math.cos(Math.PI / NW) : r;
       WP[q * 12 + i * 4 + e * 2] = l * Math.cos(t); WP[q * 12 + i * 4 + e * 2 + 1] = l * Math.sin(t);
     }
   });
@@ -238,7 +238,7 @@ export async function createBackdrop(ctx) {
       for (let q = 0; q < NW; q++) {
         let v = 1;
         for (let k = 0; k < 20; k += 4) {
-          const a = P[k], b = P[k + 1], c = P[k + 2], d = P[k + 3];
+          const a = P[k], b = P[k + 1], c = P[k + 2], d = P[k + 3] + 0.1;      // (0.1: room for rounding)
           let out = 1;
           for (let i = 0; i < 3; i++) {
             const o = q * 12 + i * 4, h = d + b * HP[b > 0 ? i * 2 + 1 : i * 2];

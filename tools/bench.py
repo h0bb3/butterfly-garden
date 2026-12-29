@@ -5,19 +5,19 @@
   python tools/bench.py meadow.html --passes            the same views: GPU ms of every pass of the frame
   python tools/bench.py --modules                       what each module costs: alone on the foundation, and what the whole
                                                         scene saves without it (a few minutes); writes modules.json and modules.md
-  python tools/bench.py index.html --flight             the full scripted 60 s fly-through in real time (headed window; headless
+  python tools/bench.py meadow.html --flight            the full scripted 60 s fly-through in real time (headed window; headless
                                                         where there is no display), writes frame log CSV + JSON summary
 All output goes to --out (default build/bench).
 
-All numbers are for 2560x1440 unless --size is given. Uses a machine-wide lock so results are not disturbed by
-other capture/bench jobs. Other programs on the GPU still disturb them: compare numbers of one run, not of two days.
+All numbers are for 2560x1440 unless --size is given. Uses the lock of this checkout (build/.gpu.lock) so results are not
+disturbed by its other capture/bench jobs. Other programs on the GPU still disturb them: compare numbers of one run, not of two days.
 """
 import argparse, json, os, pathlib, statistics, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from browser import block_analytics, chrome, collect_errors  # noqa: E402
 from gpulock import gpu_lock  # noqa: E402
-from playwright.sync_api import sync_playwright  # noqa: E402
+from playwright.sync_api import Error as PlaywrightError, sync_playwright  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODULES = ["tree", "grass", "flowers", "ground", "rocks", "backdrop", "clouds", "volumetric", "particles", "fauna"]
@@ -26,13 +26,16 @@ MODULES = ["tree", "grass", "flowers", "ground", "rocks", "backdrop", "clouds", 
 QUICK_JS = """async ([frames, rounds]) => {
   const res = [];
   const views = [...Array(6).keys()].map(i => ({pose: i})).concat([{flight: 14}, {flight: 27}, {flight: 47}]);
+  // once the GPU is lost its timestamps never come: stop then, instead of waiting for them for ever
+  const lost = new Promise((_, no) => setInterval(() => BG.error && no(new Error(BG.error)), 500));
+  const go = p => Promise.race([p, lost, new Promise((_, no) => setTimeout(no, 120000, new Error('no answer from the GPU for 120 s')))]);
   for (const v of views) {
-    await BG.shot({...v, warm: 30, type: 'image/jpeg', quality: 0.1});
+    await go(BG.shot({...v, warm: 30, type: 'image/jpeg', quality: 0.1}));
     const r = [];
-    for (let i = 0; i < rounds; i++) r.push(await BG.gpuTime(frames));
+    for (let i = 0; i < rounds; i++) r.push(await go(BG.gpuTime(frames)));
     const o = {view: v.pose != null ? 'pose' + v.pose : 'flight@' + v.flight, rounds: r};
     // the passes afterwards: their timestamps take the place of the page's own, and cost a little themselves
-    if (window.PASSES) { PASSES.on = 1; await BG.gpuTime(frames); PASSES.on = 0; o.passes = await PASSES.read(); }
+    if (window.PASSES) { PASSES.on = 1; await go(BG.gpuTime(frames)); PASSES.on = 0; o.passes = await go(PASSES.read(frames)); }
     res.push(o);
   }
   return res;
@@ -102,15 +105,16 @@ PASSES_JS = """(() => {
     }
     return fin.call(this, d);
   };
-  P.read = async () => {
+  P.read = async n => {                                 // the last n frames (gpuTime plays some before them to warm up)
     const ms = {};
-    for (const [names, b] of P.frames.splice(0)) {
+    for (const [i, [names, b]] of P.frames.splice(0).reverse().entries()) {
+      if (i >= n) { b.destroy(); continue; }
       await b.mapAsync(GPUMapMode.READ);
       const t = new BigUint64Array(b.getMappedRange());
       names.forEach((s, i) => (ms[s || 'clear'] ||= []).push(Number(t[i * 2 + 1] - t[i * 2]) * 1e-6));
       b.destroy();
     }
-    for (const k in ms) { const a = ms[k].sort((x, y) => x - y); ms[k] = a[a.length >> 1]; }     // the median frame
+    for (const k in ms) { const a = ms[k].sort((x, y) => x - y); ms[k] = (a[a.length >> 1] + a[a.length - 1 >> 1]) / 2; }     // the median
     return ms;
   };
 })()"""
@@ -164,7 +168,10 @@ def quick(b, html, w, h, frames, rounds=1, passes=False):
             page.add_init_script(PASSES_JS)
         page.goto(html.as_uri() + f"?capture=1&w={w}&h={h}")
         ready(page, errors)
-        res = page.evaluate(QUICK_JS, [frames, rounds])
+        try:
+            res = page.evaluate(QUICK_JS, [frames, rounds])
+        except PlaywrightError as e:
+            sys.exit(f"[bench] the measurement failed: {errors[0] if errors else e.message}")
         finish(page, errors)
     finally:
         ctx.close()
@@ -223,7 +230,7 @@ def module_pages(folder, only):
 
 
 def modules(b, gpu, out, only, w, h, frames, rounds):
-    pages = module_pages(out / "modules", only)
+    pages = module_pages(ROOT / "build/bench/modules", only)       # (build.py wants its pages inside the repository)
     # the whole scene is measured first, in the middle and last: how far the three lie apart is the noise of the rest
     order = [n for n in pages if n != "all"]
     order = ["all"] + order[:len(order) // 2] + ["all"] + order[len(order) // 2:] + ["all"]
@@ -233,11 +240,13 @@ def modules(b, gpu, out, only, w, h, frames, rounds):
         res = quick(b, pages[n], w, h, frames, rounds)
         got.setdefault(n, []).append(res)
         print(f"[{i + 1}/{len(order)}] {n:<12} {mean(res):6.2f} ms   ({time.time() - t0:.0f} s)", file=sys.stderr, flush=True)
-    avg = {n: statistics.median(mean(r) for r in rs) for n, rs in got.items()}
+    # per view the median of the runs of a page, and the mean of the views: one and the same baseline for all columns
+    view = {n: [statistics.median(r[i]["avg"] for r in rs) for i in range(len(rs[0]))] for n, rs in got.items()}
+    avg = {n: statistics.mean(v) for n, v in view.items()}
     alls = [mean(r) for r in got["all"]]
     noise = max(alls) - min(alls)
     top = lambda n: max(x["max"] for r in got[n] for x in r)  # noqa: E731
-    worst = lambda m: max(((a["avg"] - c["avg"], a["view"]) for a, c in zip(got["all"][1], got["-" + m][0])))  # noqa: E731
+    worst = lambda m: max((a - c, r["view"]) for a, c, r in zip(view["all"], view["-" + m], got["all"][0]))  # noqa: E731
     rows = sorted(({"module": m, "alone": avg["+" + m], "aloneMax": top("+" + m), "overBase": avg["+" + m] - avg["base"],
                     "sceneWithout": avg["-" + m], "saves": avg["all"] - avg["-" + m], "savesMost": worst(m)} for m in only),
                   key=lambda r: -r["saves"])
@@ -298,7 +307,8 @@ def flight(b, html, w, h, out, gc, mode):
         raf = [e for e in events if e.get("name") == "FireAnimationFrame"]
         key = max(((e["pid"], e["tid"]) for e in raf), key=lambda k: sum(1 for e in raf if (e["pid"], e["tid"]) == k)) if raf else None
         ts = sorted(e["ts"] for e in raf if (e["pid"], e["tid"]) == key) if key else []
-        # only collections inside the measured 60 s window (the last 60 s of animation frames before the end)
+        # about the measured 60 s: the last 61.5 s of animation frames. The end is noticed up to 2 s late, so that
+        # much of the start may be missing and as much after the flight counted
         lo, hi = (ts[-1] - 61.5e6, ts[-1]) if ts else (0, 0)
         gcs = [e for e in events if e.get("name") in ("MinorGC", "MajorGC") and e.get("ph") == "X" and (e["pid"], e["tid"]) == key and lo <= e["ts"] <= hi]
         r["gc"] = {"minor": sum(1 for g in gcs if g["name"] == "MinorGC"), "major": sum(1 for g in gcs if g["name"] == "MajorGC"),
