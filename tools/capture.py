@@ -15,13 +15,14 @@ Default size 2560x1440. --view WxH saves an extra downscaled copy (handy for qui
 import argparse, base64, io, pathlib, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from browser import LINUX_GPU  # noqa: E402
 from gpulock import gpu_lock, touch  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from PIL import Image  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CHROME_ARGS = ["--enable-unsafe-webgpu", "--enable-features=WebGPUDeveloperFeatures", "--ignore-gpu-blocklist",
-               "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--force-color-profile=srgb"]
+               "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--force-color-profile=srgb"] + LINUX_GPU
 
 
 def save(data_url, path, crops=False, view=None):

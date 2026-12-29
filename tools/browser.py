@@ -11,9 +11,9 @@ from playwright.sync_api import Error
 BLOCK = ("gc.zgo.at", "goatcounter.com")
 KEEP_AWAKE = ["--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
               "--force-device-scale-factor=1"]
-LINUX = sys.platform.startswith("linux")
-WEBGPU = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-features=WebGPUDeveloperFeatures" + (",Vulkan" if LINUX else "")]
-LINUX_GPU = ["--use-angle=vulkan"] if LINUX else []
+# Chrome takes the last --enable-features it is given, so this can be added after a list that has one of its own
+LINUX_GPU = ["--use-angle=vulkan", "--enable-features=WebGPUDeveloperFeatures,Vulkan"] if sys.platform.startswith("linux") else []
+WEBGPU = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-features=WebGPUDeveloperFeatures", *LINUX_GPU]
 
 
 def _candidates():
@@ -30,7 +30,7 @@ def _candidates():
 @contextlib.contextmanager
 def chrome(p, args=(), gpu=True):
     """A headless Chrome that is closed whatever happens in the with-block."""
-    args = KEEP_AWAKE + (WEBGPU + LINUX_GPU if gpu else []) + list(args)
+    args = KEEP_AWAKE + (WEBGPU if gpu else []) + list(args)
     browser, why = None, []
     for how in _candidates():
         try:

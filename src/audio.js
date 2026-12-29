@@ -163,7 +163,7 @@ export function createAudio(ctx) {
     if (ac) master.gain.setTargetAtTime(v ? 1.5 : 0, ac.currentTime, 0.25);
   }
   const wake = () => {
-    if (!ac) build();
+    if (!ac) { build(); T[0] = 0.1; }   // the first mix at once
     if (ac.state === 'suspended' && !document.hidden) ac.resume();
   };
   // The mix, every 0.1 s. All its arithmetic is in mix(), on typed arrays: the engine's warm-up runs it through
@@ -206,8 +206,8 @@ export function createAudio(ctx) {
     M[7] = low;
     for (let i = 0; i < 8; i++) DUE[i] = now >= NEXT[i] - (i < 4 ? 0.25 : i < 7 ? 0.3 : 0) ? 1 : 0;
   }
-  // is it time for the next mix? Runs every frame.
-  const due = c => { const d = T[0] + c.dt; T[0] = d < 0.1 ? d : 0; return d >= 0.1; };
+  // Is it time for the next mix? Runs every frame, on the frame's own clock: asking the AudioContext for its time makes a number each time.
+  const due = c => { const d = T[0] + c.dt; T[0] = d < 0.1 ? d : d < 0.2 ? d - 0.1 : 0; return d >= 0.1; };
   function play(now) {
     const k = 0.35;                                                   // smoothing time constant (s)
     windLo.gain.setTargetAtTime(M[0], now, k);
@@ -271,11 +271,12 @@ export function createAudio(ctx) {
   return {
     name: 'audio',
     update(c) {
+      if (ac !== null && ac.state !== 'running') return;
       if (!due(c)) return;
-      const live = ac !== null && ac.state === 'running', now = live ? ac.currentTime : 0;
-      T[3] = now;
+      if (ac === null) { mix(c); T[2] = 0; return; }   // no sound yet: only so that V8 has mix() optimized when it starts; nothing of it is kept
+      const now = T[3] = ac.currentTime;
       mix(c);
-      if (live) play(now);
+      play(now);
     },
   };
 }

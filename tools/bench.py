@@ -11,13 +11,14 @@ other capture/bench jobs.
 import argparse, json, pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from browser import LINUX_GPU  # noqa: E402
 from gpulock import gpu_lock, touch  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ARGS = ["--enable-unsafe-webgpu", "--enable-features=WebGPUDeveloperFeatures", "--ignore-gpu-blocklist",
         "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
-        "--force-device-scale-factor=1"]
+        "--force-device-scale-factor=1"] + LINUX_GPU
 
 QUICK_JS = """async (frames) => {
   // steady-state GPU time at fixed views: render `frames` frames per view through the normal frame loop

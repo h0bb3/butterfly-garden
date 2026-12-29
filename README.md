@@ -29,16 +29,15 @@ All ten scene modules are built and integrated, and the page is deployed. Of thr
 
 1. **Blind visual critic gate: not run on the integrated scene.** Each module was built by a specialist agent. The per-module critique and refine loop was stopped early to save tokens, so some modules got a critique pass and some did not.
 2. **Performance gate: unverified on the target hardware.** The target is an RTX 5070 Ti at 2560×1440 with at most 11 ms average and no frame over 16.7 ms. The dev machine has a GTX 1070, where the 60 s fly-through measured 17.45 ms average, 23.57 ms p99 and 23.91 ms max GPU time; the full result is in `tools/workflows/last_flight_bench.json`. The 5070 Ti is very roughly 3.5–4× faster (about 4.5–5 ms average), but that is an estimate. To measure: open the page on the target machine and press B.
-3. **Zero per-frame JS allocations: met for the scene, all but met with sound** (2026-12-29, `tools/alloccheck.py`, Chrome 159). What is left per frame, in bytes:
+3. **Zero per-frame JS allocations: met for the scene; the sound still makes a few** (2026-12-29, `tools/alloccheck.py`, Chrome 159, Linux; estimates of a sampling profiler). Bytes per frame:
 
    | | before | now |
    |---|---|---|
-   | the page's own code, scene (day, night, guided and free flight) | 0 | 0 |
-   | the page's own code with the sound running | 257–319 | about 100 |
-   | of that, the mix (wind, grass, leaves), 10 times a second | about 190 | about 20 |
-   | the browser's own WebGPU objects | about 220 | about 220 |
+   | the page's own code, the whole guided flight, by day and by night | 0 | 0 |
+   | the page's own code, free flight into the oak, with the sound running | 244–709 | 75–108 |
+   | the browser's own WebGPU objects | about 225 | about 225 |
 
-   The browser makes a 16-byte object for every encoder, pass, texture view and command buffer; that is what earlier notes here blamed on `src/volumetric.js`, which opens three passes a frame and allocates nothing itself. The real allocations were in `src/audio.js`, which earlier runs never saw because sound only starts on a click or key press. What the sound still allocates are numbers handed to Web Audio, which takes them no other way: the seven values of the mix, and the notes of birds and crickets as they are scheduled. The HUD (`?hud`, H) and the benchmark allocate too; they are tools.
+   The browser makes a 16-byte object for every encoder, pass, texture view and command buffer; that is what earlier notes here blamed on `src/volumetric.js`, which opens three passes a frame and allocates nothing itself. The real allocations were in two places that a guided flight without a key press never shows: the sound's mix (`src/audio.js`), and `constrain()` in `src/core/engine.js`, which V8 ran unoptimized for seconds after the camera first bumped into something. What is left are numbers handed to Web Audio, which takes them no other way: the seven values of the mix, 10 times a second (about 20 bytes per frame), and the notes of the birds and crickets as they are scheduled. The HUD (`?hud`, H) and the benchmark allocate too; they are tools.
 
 Added on 2026-12-06 (checked on the dev machine only: GTX 1070, Chrome; not on the target hardware and not on a real phone):
 

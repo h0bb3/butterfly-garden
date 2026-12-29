@@ -4,23 +4,24 @@
   python tools/alloccheck.py meadow.html              the scene: the scripted flight, no sound
   python tools/alloccheck.py meadow.html --sound      free flight with the sound running (it starts on a key press)
 
-V8's sampling heap profiler counts every allocation, also of objects already collected, and prints the sites with bytes
-per frame.  It books what a WebGPU call creates on the function that made the call, so a profile alone cannot tell
-whose the bytes are.  Therefore two measurements in the same page:
+V8's sampling heap profiler counts allocations, also of objects already collected; the figures are its estimates (a few
+per cent off).  It books what a WebGPU call creates on the function that made the call, so a profile alone cannot tell
+whose the bytes are.  Therefore the same frames are measured with and without the browser's part:
 
-  all   the page as it is
-  own   the per-frame WebGPU calls replaced by stubs that create nothing: what is left is the page's own code
-        (and the number requestAnimationFrame passes, which is the browser's and is left out)
+  all          the page as it is
+  own, day     the per-frame WebGPU calls replaced by stubs that create nothing: what is left is the page's own code
+  own, night   the same by night
 
-"own" is sampled twice and the lower total counts: V8's one-off work when it optimizes a function again falls in one of
-them, what happens every frame in both.  Last a control: one object per frame is added, and the profiler has to see it.
-Exit code 1 if own is above --budget.  Use a --dev build to read the function names.
+Each covers the whole 60 s flight in 600 frames: the page's clock runs six times as fast (with --sound it does not, and
+each covers 360 frames of free flight).  Last a control: one object is added to every frame, and the profiler has to see
+it.  Exit code 1 if either own figure is above --budget, or if the measurement itself failed: an error on the page, a
+frame loop that stands still, a control that was not seen.  Use a --dev build to read the function names.
 """
 import argparse, collections, json, pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from browser import block_analytics, chrome  # noqa: E402
-from gpulock import gpu_lock, touch  # noqa: E402
+from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -32,22 +33,34 @@ STUBS = """() => {
   GPUCanvasContext.prototype.getCurrentTexture = () => tex;
   GPUQueue.prototype.submit = GPUQueue.prototype.writeBuffer = no;
 }"""
-CONTROL = "() => { const a = [null]; const f = t => { requestAnimationFrame(f); a[0] = { t }; }; f(0); }"
+# The page has one animation loop.  This passes it a clock that can run faster, and holds the control.
+CLOCK = """{ let loop = null, held = [null]; const ask = window.requestAnimationFrame.bind(window), set = window.allocCheck = { speed: 1, control: false };
+  const allocCheckControl = () => { held[0] = { a: held.length }; };
+  const allocCheckClock = t => { if (set.control) allocCheckControl(); loop(t * set.speed); };
+  window.requestAnimationFrame = f => { loop = f; return ask(allocCheckClock); }; }"""
 
 
-def sample(page, cdp, seconds, interval):
-    """-> frames, {site: bytes}; the browser's own allocations outside any script are under "(browser)"."""
+def sample(page, cdp, frames, interval, errors):
+    """-> frames, {site: bytes} over at least that many frames; the browser's own, outside any script, is under "(browser)"."""
     f0 = page.evaluate("BG.frameCount()")
     cdp.send("HeapProfiler.startSampling", {"samplingInterval": interval, "includeObjectsCollectedByMajorGC": True, "includeObjectsCollectedByMinorGC": True})
-    time.sleep(seconds)
-    touch()
+    last = f0
+    while last - f0 < frames:
+        time.sleep(min(3, max(0.5, (frames - last + f0) / 60)))
+        now = page.evaluate("BG.frameCount()")
+        if now - last < 5:
+            sys.exit(f"the frame loop stands still: {now - f0} of {frames} frames came. " + "; ".join(sorted(set(errors))))
+        last = now
     prof = cdp.send("HeapProfiler.stopSampling")["profile"]
+    frames = page.evaluate("BG.frameCount()") - f0
     sites = collections.Counter()
 
     def walk(n, stack):
         cf = n["callFrame"]
         name = cf.get("functionName") or "(anonymous)"
-        if n.get("selfSize"):
+        if len(stack) == 1 and not cf.get("url") and name != "allocCheckClock" and (name == "(anonymous)" or not name.startswith("(")):
+            return      # Playwright's own scripts: the questions asked above
+        if n.get("selfSize") and name != "allocCheckClock":
             if name.startswith("(") and name != "(anonymous)":   # (IDLE_EXTERNAL), (program), ...: no script on the stack
                 sites["(browser)"] += n["selfSize"]
             else:
@@ -56,11 +69,15 @@ def sample(page, cdp, seconds, interval):
         for c in n.get("children", []):
             walk(c, stack + [name])
     walk(prof["head"], [])
-    return max(1, page.evaluate("BG.frameCount()") - f0), sites
+    return frames, sites
+
+
+def per_frame(frames, sites):
+    return sum(sites.values()) / frames
 
 
 def show(title, frames, sites, n=12):
-    print(f"{title}: {sum(sites.values()) / frames:,.1f} B/frame ({frames} frames)")
+    print(f"{title}: {per_frame(frames, sites):,.1f} B/frame ({frames} frames)")
     for k, v in sites.most_common(n):
         print(f"  {v / frames:9.1f} B/frame   {k}")
 
@@ -68,7 +85,7 @@ def show(title, frames, sites, n=12):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("html")
-    ap.add_argument("--seconds", type=float, default=6, help="length of each of the measurements")
+    ap.add_argument("--frames", type=int, help="length of each measurement (default 600, with --sound 360)")
     ap.add_argument("--size", default="1280x720")
     ap.add_argument("--interval", type=int, default=64, help="sampling interval in bytes")
     ap.add_argument("--sound", action="store_true")
@@ -76,41 +93,50 @@ def main():
     a = ap.parse_args()
     html = (ROOT / a.html).resolve()
     w, h = (int(v) for v in a.size.lower().split("x"))
+    n = a.frames or (360 if a.sound else 600)
+    errors = []
     with gpu_lock(), sync_playwright() as p, chrome(p) as b:
         ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
         block_analytics(ctx)
         page = ctx.new_page()
-        page.on("pageerror", lambda e: print(f"[pageerror] {e}", file=sys.stderr))
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.add_init_script(CLOCK)
         cdp = ctx.new_cdp_session(page)
         page.goto(html.as_uri() + f"?w={w}&h={h}" + ("" if a.sound else "&fly"))   # the flight without timing instrumentation
-        page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=120000)
-        if page.evaluate("BG.error"):
-            sys.exit("the meadow did not start: " + page.evaluate("BG.error"))
+        page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=30000, polling=100)   # (polling by animation frame would take the loop's place in CLOCK)
         if a.sound:
+            page.keyboard.down("ShiftLeft")       # fast, and straight into the oak
             page.keyboard.down("KeyW")
-            page.wait_for_function("BG.audio().ac && BG.audio().ac.state === 'running'", timeout=10000)
+            page.wait_for_function("BG.audio().ac && BG.audio().ac.state === 'running'", timeout=10000, polling=100)
+        else:
+            page.evaluate("allocCheck.speed = 6")
         time.sleep(3)  # let the frame loop itself tier up
         cdp.send("HeapProfiler.enable")
-        n_all, all_ = sample(page, cdp, a.seconds, a.interval)
+        got = {"all": sample(page, cdp, n, a.interval, errors)}
+        errors += filter(None, [page.evaluate("BG.error")])
         page.evaluate(STUBS)
-        time.sleep(4)
-        own = []
-        for _ in range(2):
-            n, s = sample(page, cdp, a.seconds, a.interval)
-            s.pop("(browser)", None)
-            own.append((n, s))
-        page.evaluate(CONTROL)
-        n_c, c = sample(page, cdp, 2, a.interval)
-    c.pop("(browser)", None)
-    n_own, own = min(own, key=lambda x: sum(x[1].values()) / x[0])
-    total, mine, control = (sum(s.values()) / n for n, s in ((n_all, all_), (n_own, own), (n_c, c)))
-    show("all", n_all, all_)
-    show("own", n_own, own)
-    print(f"control (own + one object per frame): {control:.1f} B/frame")
-    print(json.dumps({"bytesPerFrame": round(total, 1), "ownBytesPerFrame": round(mine, 1), "frames": n_all}))
-    if control < mine + 6 and not a.sound:
-        sys.exit("the control object was not seen: this measurement proves nothing")
-    if mine > a.budget:
+        time.sleep(3)
+        got["own, day"] = sample(page, cdp, n, a.interval, errors)
+        page.keyboard.press("n")
+        if not a.sound:
+            page.evaluate("BG.audio().ac.suspend()")      # the key press woke it
+        got["own, night"] = sample(page, cdp, n, a.interval, errors)
+        page.evaluate("allocCheck.control = true")
+        control = sample(page, cdp, 90, a.interval, errors)
+        errors += filter(None, [page.evaluate("BG.error")])
+    for k, (frames, sites) in got.items():
+        if k != "all":
+            sites.pop("(browser)", None)
+        show(k, frames, sites)
+    seen = sum(v for k, v in control[1].items() if k.startswith("allocCheckControl ")) / control[0]
+    print(f"control, one object per frame: seen as {seen:.1f} B/frame")
+    own = {k: round(per_frame(*v), 1) for k, v in got.items() if k != "all"}
+    print(json.dumps({"bytesPerFrame": round(per_frame(*got["all"]), 1), "ownDay": own["own, day"], "ownNight": own["own, night"], "frames": got["all"][0]}))
+    if errors:
+        sys.exit("errors on the page: " + "; ".join(sorted(set(errors))))
+    if seen < 5:
+        sys.exit("the control was not seen: this measurement proves nothing")
+    if max(own.values()) > a.budget:
         sys.exit(f"own allocations above the budget of {a.budget:g} B/frame")
 
 

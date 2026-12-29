@@ -18,11 +18,11 @@ Parts (run side by side, each in its own process; at most two use the GPU at onc
   allocsound   the same with the sound running: at most SOUND_BUDGET
 From play on they need a GPU, and are reported as skipped where there is none.  Screenshots go to shots/check/.
 """
-import argparse, concurrent.futures, contextlib, functools, hashlib, http.server, json, os, pathlib, re, subprocess, sys, threading, time, urllib.request
+import argparse, concurrent.futures, contextlib, functools, hashlib, http.server, os, pathlib, re, subprocess, sys, threading, time, urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from browser import BLOCK, block_analytics, chrome  # noqa: E402
-from gpulock import gpu_lock, touch  # noqa: E402
+from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -140,7 +140,7 @@ def play(folder, url, base):
         z = page.evaluate(look)
         ok(z[0] - a[0] > 10 and abs(z[1] - a[1]) + abs(z[2] - a[2]) > 0.5, "1440 px: ?fly flies by itself", [a, z])
         page.screenshot(path=str(SHOTS / "meadow-1440.png"))
-        ok(not errors, "1440 px: no errors", errors)
+        alive(page, errors, "1440 px")
         page.context.close()
 
         page, errors = open_page(b, url + "meadow.html?fly&night", 390, 844, phone=True)
@@ -160,18 +160,27 @@ def play(folder, url, base):
         page.keyboard.press("v")
         page.wait_for_timeout(500)
         page.screenshot(path=str(SHOTS / "meadow-390.png"))
-        ok(not errors, "390 px: no errors", errors)
+        alive(page, errors, "390 px")
         page.context.close()
+
+
+def alive(page, errors, what):
+    """The frame loop goes on after the GPU is lost, over a black canvas: BG.error tells."""
+    page.wait_for_timeout(300)
+    err = page.evaluate("BG.error")
+    ok(page.evaluate("BG.ready") and not err and not errors, f"{what}: runs, no errors", [err, *errors])
 
 
 def both(js, folder, base, w=1280, h=720):
     """Evaluate js in the ?capture page of the base and of the page under test -> the two results."""
     res = []
     with serve(ROOT) as port, sync_playwright() as p, chrome(p) as b:
+        base = pathlib.Path(base)
         for f in (base, folder / "meadow.html"):
-            page, errors = open_page(b, f"http://127.0.0.1:{port}/{pathlib.Path(f).relative_to(ROOT).as_posix()}?capture&w={w}&h={h}", w, h)
+            page, errors = open_page(b, f"http://127.0.0.1:{port}/{f.relative_to(ROOT).as_posix()}?capture&w={w}&h={h}", w, h)
             page.wait_for_function(READY, timeout=60000)
             res.append(page.evaluate(js))
+            alive(page, errors, "the base" if f == base else "this page")
             page.context.close()
     return res
 
@@ -229,35 +238,35 @@ def main():
         sys.exit(1 if failed else 0)
 
     t0 = time.time()
-    for d in (WORK, SHOTS):
-        d.mkdir(parents=True, exist_ok=True)
-    folder, url = ROOT, ROOT.as_uri() + "/"
-    if a.live:
-        folder, url = WORK / "live", LIVE
-        folder.mkdir(exist_ok=True)
-        for name in ("index.html", "meadow.html"):
-            with urllib.request.urlopen(f"{LIVE}{name}?{time.time():.0f}", timeout=30) as r:
-                (folder / name).write_bytes(r.read())
     only = [x for x in a.only.split(",") if x]
     if set(only) - set(PARTS):
         ap.error(f"--only: the parts are {', '.join(PARTS)}")
     todo, skipped = [x for x in PARTS if not only or x in only], []
-    base = "none"
-    if a.base != "none":
-        base = WORK / "base.html"
-        base.write_bytes(subprocess.run(["git", "show", f"{a.base}:meadow.html"], cwd=ROOT, check=True, capture_output=True).stdout)
-    elif not a.live:
-        skipped += [x for x in ("pixels", "sound") if x in todo]
 
-    def run(part):
-        cmd = [sys.executable, __file__, "--part", part, "--folder", str(folder), "--url", url, "--base", str(base)]
-        t = time.time()
-        r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "BG_GPU_LOCK": "held"})
-        touch()
-        print(f"{part}  ({time.time() - t:.0f} s)\n{r.stdout}{r.stderr}", end="", flush=True)
-        return r.returncode == 0
+    with gpu_lock():      # from here on: the files the parts share are written under the lock too
+        for d in (WORK, SHOTS):
+            d.mkdir(parents=True, exist_ok=True)
+        folder, url = ROOT, ROOT.as_uri() + "/"
+        if a.live:
+            folder, url = WORK / "live", LIVE
+            folder.mkdir(exist_ok=True)
+            for name in ("index.html", "meadow.html"):
+                with urllib.request.urlopen(f"{LIVE}{name}?{time.time():.0f}", timeout=30) as r:
+                    (folder / name).write_bytes(r.read())
+        base = "none"
+        if a.base != "none":
+            base = WORK / "base.html"
+            base.write_bytes(subprocess.run(["git", "show", f"{a.base}:meadow.html"], cwd=ROOT, check=True, capture_output=True).stdout)
+        else:
+            skipped += [x for x in ("pixels", "sound") if x in todo]
 
-    with gpu_lock():
+        def run(part):
+            cmd = [sys.executable, __file__, "--part", part, "--folder", str(folder), "--url", url, "--base", str(base)]
+            t = time.time()
+            r = subprocess.run(cmd, capture_output=True, text=True, env={**os.environ, "BG_GPU_LOCK": "held"})
+            print(f"{part}  ({time.time() - t:.0f} s)\n{r.stdout}{r.stderr}", end="", flush=True)
+            return r.returncode == 0
+
         if set(todo) & set(GPU) and not has_gpu():
             skipped += [x for x in GPU if x in todo]
         todo = [x for x in todo if x not in skipped]

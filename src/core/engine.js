@@ -22,7 +22,8 @@
 //     floating-point arithmetic or Float32Array/Float64Array read allocates a heap number. Keep them to WebGPU calls
 //     with handles and small integers (< 2^30, e.g. read from Int32Array/Uint32Array). Do the math in update().
 //   * in update(): no Math.hypot (use Math.sqrt), no helper calls that pass/return floats through non-trivial
-//     functions, keep state in typed arrays (not in closure `let` doubles).
+//     functions, keep state in typed arrays (not in closure `let` doubles). The warm-up has to pass every branch
+//     that does arithmetic: one it never took makes V8 drop the optimized code when it is first taken.
 //   Check with:  python tools/alloccheck.py build/<your>.html   ("own" has to be 0)
 //
 // Lower `order` draws first (default 50; terrain is 90 so it is mostly depth-rejected).
@@ -504,6 +505,11 @@ export async function start(factories) {
       TI[MODE] = k % 3 === 2 ? 3 : k % 3; S[1] = 0;
       keys[0] = k & 2; keys[3] = (k >> 2) & 1; keys[4] = (k >> 3) & 1; keys[6] = (k >> 4) & 1;
       TI[6] = (k >> 5) & 1; TI[3] = 1;
+      if (k % 6 === 0) {                 // fly into everything there is to fly into: a branch V8 has not seen throws the optimized code away
+        const at = k / 6 % 5, j = (k / 30 | 0) % ROCKS.length * 4;
+        cam[0] = at === 0 ? 0 : at === 1 ? 0.4 : at === 2 ? RK[j] + 0.1 : at === 3 ? WORLD.R + 3 : 9; cam[2] = at === 0 ? 0 : at === 2 ? RK[j + 2] + 0.1 : 7 * (at === 3);
+        cam[1] = at === 2 ? RK[j + 1] + 0.1 : at === 4 ? WORLD.MAX_ALT + 5 : groundY0 + 1;
+      }
       step(S[0] + 16.6 + (k % 7));
       if (k % 3 === 0) { cam[3] += 0.01; cam[4] = Math.sin(k * 0.01) * 0.6; }
     }
@@ -530,6 +536,7 @@ export async function start(factories) {
   BG.shot = async (o = {}) => {
     TI[MODE] = 2;
     if (o.night != null) NS[0] = NS[1] = +o.night;
+    showState();
     if (resizeDirty) resize();
     let t = o.time;
     if (o.pose != null) { setPose(o.pose); if (t == null) t = POSES[o.pose][6]; }
@@ -552,6 +559,7 @@ export async function start(factories) {
   BG.gpuTime = async (n = 40) => {
     if (!hasTS) return { avg: NaN, max: NaN };
     TI[MODE] = 2; TI[5] = 1;
+    showState();
     let sum = 0, max = 0, cnt = 0;
     for (let i = 0; i < n + 6; i++) {
       ctx.time += 1 / 60; ctx.dt = 1 / 60;
