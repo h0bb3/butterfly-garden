@@ -42,6 +42,9 @@ Times are Swedish time (CET).
 | 22:53 | The laptop has 19.9 GB free again; the Codex builder starts, with 97 minutes to its deadline. |
 | 22:54 | The night builder pitches Glimmer and Echo Light, already tried with the play tool. |
 | 22:55 | The judges' play tool plays its first game: it paints a wind ribbon in Zephyr Shepherd and the score goes from 0 to 250. |
+| 23:00 | A Claude Opus reviewer finds eight real faults in the play tool, three of which would have changed the games under the judges: timers, sound and CSS animations ran on through the freeze. Fixed and tried on a test page before any judge plays. |
+| 23:02 | The cosy builder pitches Wishing Meadow and A Meadow Year. |
+| 23:03 | The Codex judge reports from the laptop: the meadow renders, at 8–9 frames per second on the integrated GPU. A second Codex judge is tried on the machine with the GTX 1070. |
 
 ## The pitches
 
@@ -97,6 +100,35 @@ Nine glow-worms hide in the dark meadow. Send out a ring of light that rolls ove
 
 Clip: [media/clips/pitch-echo-light.mp4](media/clips/pitch-echo-light.mp4) (19 s).
 
+### Wishing Meadow (Claude Fable 5.2, the cosy builder)
+
+*Calm tile-laying, turn by turn.*
+
+You sow plots of flowers on a hexagon grid around the oak, and the meadow's visitors move in when their wish comes true: a drift of three foxglove plots for the bumblebees, poppies next to cornflowers for the peacock butterfly. Five days, a score, a rank.
+
+Why it is fun, says the builder: "every seed is a small choice between three open wishes that pull in different directions", and visitors who stay give more seeds next morning, so a good first day carries day five. The reward is in the scene: the butterflies get their home on the plot that granted the wish, the night lights scent trails over what you have sown, and after day five you fly through your own meadow.
+
+![Wishing Meadow: the first morning, three wishes](media/pitch/wishing-meadow-1-start.jpg)
+![Wishing Meadow: a field of poppies, close](media/pitch/wishing-meadow-2-poppies.jpg)
+![Wishing Meadow: night, the moon-bells score](media/pitch/wishing-meadow-3-night.jpg)
+![Wishing Meadow: the last flight over your own meadow](media/pitch/wishing-meadow-4-flight.jpg)
+
+Clip: [media/clips/pitch-wishing-meadow.mp4](media/clips/pitch-wishing-meadow.mp4) (23 s).
+
+### A Meadow Year (Claude Fable 5.2, the cosy builder)
+
+*A living ecosystem in real time, about four minutes.*
+
+You sow a few plots, and the flowers spread by themselves, each where the ground suits it, and crowd each other out. Keep six species in balance from April to September.
+
+Why it is fun, says the builder: "the meadow does most of it itself, so you nudge a living system instead of placing everything: the poppy runs away, the daisy is tough, the moon-bell spreads only by night and only in the seams between other species." The score (plots in bloom times how even the mix is) means that whoever just lets it grow loses to whoever mows (X) and sows again on the right ground.
+
+![A Meadow Year: the grid glows where buttercups thrive](media/pitch/meadow-year-1-where-buttercups-thrive.jpg)
+![A Meadow Year: May](media/pitch/meadow-year-2-may.jpg)
+![A Meadow Year: a night, seen from low down](media/pitch/meadow-year-3-night.jpg)
+
+Clip: [media/clips/pitch-meadow-year.mp4](media/clips/pitch-meadow-year.mp4) (22 s).
+
 ## The jury
 
 *Not yet convened. It starts at 01:00 at the latest, with what is live then.*
@@ -122,6 +154,11 @@ The judges' brief is in [jury/brief.md](jury/brief.md).
   ![Echo Light: dawn, multiplied by nine glow-worms](media/pitch/echo-light-blooper-dawn.jpg)
 - **The test bot that rushed** (night builder, Echo Light). The builder's own test bot teleported to each blue glow-worm, which the game read as an approach at 3 750 metres per second, so they bolted every time. "The bot had to learn to sneak, just like a player."
 - **Wrong firefly** (night builder, Glimmer). The same bot answered a green firefly's call to its amber neighbour, half a metre nearer, and got the game's first wrong answer.
+- **The first screenshot was night** (cosy builder, Wishing Meadow). The test script sowed six plots to show off the flowers. The game followed its own rules: seeds gone means night. The first picture of the game was a pitch-dark meadow with the text "1 moon-bell plot glows +3".
+
+  ![Wishing Meadow: the first screenshot](media/pitch/wishing-meadow-blooper-first-screenshot-was-night.jpg)
+- **Three secret bits** (cosy builder). The meadow's flowers are placed entirely by shaders from a noise field, so at first the player could not choose a species at all. The way out: a three-bit code hidden in the lowest bits of the ground's "variation" channel. "The meadow noticed nothing."
+- **Seedling** (cosy builder). A randomly clicking test bot played all five days of Wishing Meadow and was ranked "Seedling", with 0 of 12 visitors. In A Meadow Year the bot's only moon-bell died in the first spring, every time.
 - **The producer misses the button.** The play tool's first click on *Take Command of the Wind* landed 28 pixels below it. Six frames of a title screen followed, with butterflies drifting politely behind it.
 
 ## Media
