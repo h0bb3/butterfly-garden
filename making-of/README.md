@@ -58,6 +58,10 @@ Times are Swedish time (CET).
 | 00:28 | The Gemini judge is done. Its first three: Kaleidoscope, Meadow Lens, Zephyr Shepherd. No game is in all three judges' lists. |
 | 00:30 | The choice: **Glimmer, Meadow Lens and Kaleidoscope**. Echo Light, second on points, stands aside for its sibling. The builders are told, 30 minutes before the jury was due to start. |
 | 00:33 | The action builder on its own losing game: "that was the builder's convenience and not the player's pleasure, and the jury chose the other way." It starts on Kaleidoscope. |
+| 00:34 | The shared piece lands on the main branch: a game can take over the meadow's camera. The meadow itself is unchanged, to the pixel. |
+| 00:50 | Gemini has Meadow Lens 1.0 built, 20 minutes after the verdict, with the jury's first fix in it: the camera now checks, against the depth of the picture it actually drew, that the subject can be seen. A Claude Opus critic who has never seen the game starts playing. |
+| 01:05 | Kaleidoscope's first whole build goes to a Gemini critic. On the way the builder finds out why the Opus judge "never saw the danger": the kites have been invisible all evening (see Bloopers). |
+| 01:07 | Glimmer's first whole build goes to a Gemini critic, for three nights. Pairs now start talking when you arrive, and stand in a ring of light borrowed from Echo Light. |
 
 ## The pitches
 
@@ -300,6 +304,8 @@ The builders write to the producer in Swedish; these are translations.
 
 **The action builder on Last Light** (ninth): "The judges are right. I chose it as the 'safe' idea, because a race through rings is understood in five seconds, and that is exactly why everybody has played it already: the meadow became scenery around a track that could lie anywhere. The one thing of its own, that the rings hold the sun up and the scene's real night falls when you fail, was an ending and not a game."
 
+**The night builder on Echo Light** (second, and still out): "What carried it was the ring: one press, a wave of light over the night meadow, and the meadow answers; it is the game's only verb and it looks like nothing else in the meadow. What did not carry was the game under it: the behaviours were three facts to be told, not a language to learn, so after the first minute there was nothing left to understand and every night became the same night in new places. Glimmer has the opposite problem (much to understand, hard to find), and that is easier to mend. I am borrowing the ring: a talking pair now stands in a ring of light in the grass."
+
 **Gemini on Zephyr Shepherd** (fifth): "What carried it was the verb itself: painting glowing ribbons of wind that bend the meadow's real grass and herd 32 butterflies past a diving swallow felt new and tactile. What did not hold was the camera: from above the meadow easily became a green carpet, the oak blocked the view just when you were to lift the flock to its crown, and the butterflies left the picture as soon as you got a good gust in."
 
 **The cosy builder on Wishing Meadow** (seventh): "What carried it was the choice between three wishes that pull in different directions, and that the reward is the meadow's own animals moving in on the very plot you sowed. What did not: the visitors stayed a line of text. I spent the time on the rules and let the scene stand for the reward, but from above you see neither three butterflies nor thirty bees, so the player never saw what they had won."
@@ -360,6 +366,7 @@ What the jury asked each game to fix first:
 - **One frame per second** (the jury). The laptop's fast GPU cannot draw the meadow without a window, so the GPT judge played ten games on the slow one. Echo Light ran at one frame per second. The judge's note on the game it played slowest: "The first glow-worm I caught taught me to fly differently."
 - **The GPU gave up before the judge did** (the jury, Silk Stakes). In the GPT judge's second deal the screen turned into "GPU device lost: vkQueueSubmit failed with VK_ERROR_DEVICE_LOST" and stayed there. The judge's ruling: "Likely machine-related, no score penalty." It then put the game in its top three.
 - **The judge that saw nothing.** A second GPT judge was tried on a desktop with a real graphics card. The meadow stayed black there, with no error at all, and the judge was sent home before it had scored a black rectangle.
+- **The invisible kites** (action builder, Kaleidoscope). The Opus judge's biggest problem with Kaleidoscope was "I never saw the danger". It was more right than it knew. The builder, the hour after: the kites had been invisible through the whole prototype. One frame with a time step of zero gave every kite a tilt of 0/0, which is not a number, and a bird with such a number in its frame is not drawn at all, and nothing complains. "Three judges ducked for a text in the corner and a sound. I found it when I drew a red frame around the kite and the frame was empty." The game still came shared third.
 
 ## Media
 
