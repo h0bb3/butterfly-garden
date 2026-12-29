@@ -1,0 +1,231 @@
+// The flight of the game: one butterfly that the player flies, seen from behind, and the butterflies the
+// game moves itself. Input comes in through IN, the state is P, and what is drawn is BF (see shaders/flight.wgsl).
+// Everything a frame does is arithmetic on these arrays: the rules of src/core/engine.js hold here too.
+import { WORLD, ROCKS } from '../../src/core/world.js';
+import { fromHalf } from '../../src/core/math.js';
+import { shader } from '../../src/core/gpu.js';
+import { flight } from '@shaders';
+
+export const GAME_N = 64;                          // butterflies a game can draw; 0 is the player's
+export const BF = new Float32Array(GAME_N * 16);   // per butterfly: pos xyz, wing phase | heading xyz, bank | beat, species, size, held | held angle, glow, -, -
+export const CNT = new Int32Array(1);              // how many of them are drawn
+// IN: 0, 1 mouse movement since the last frame (px) | 2 flap | 3 dive | 4 left | 5 right | 6 up | 7 down | 8 mouse locked
+//     9, 10 the free cursor, -1..1 from the middle of the window | 12 keys and buttons held now
+export const IN = new Float64Array(16);
+// P: 0-2 position | 3-5 heading (unit) | 6 speed | 7, 8 aim: yaw, pitch | 9 bank | 10 wing phase | 11 wing beat 0..1
+//    12 angle the wings are held at | 13 height over the ground | 14 height over the grass | 15 skimming 0..1
+//    16 yaw rate | 17-19 camera | 20 seconds since it bumped into something | 21 tail wind (m/s more) | 22-24 where it was a frame ago
+//    25 in the grass 0/1 | 26 diving 0/1 | 27 flapping 0/1 | 28 how much farther back the camera keeps (m; the game's to set)
+//    29 how far the camera has risen to the top of the grass 0..1 | 30 the camera's pitch
+export const P = new Float64Array(32);
+const T = new Float64Array(4);                     // ground(): in x, z; out ground height, top of the grass
+const RK = new Float64Array(ROCKS.length * 4);
+let hf = null, can = null, groundY0 = 0;
+const HN = WORLD.HM_N, HCELL = 2 * WORLD.HM_HALF / HN;
+
+export function initFlight(ctx) {
+  const half = ctx.terrain.half;
+  hf = ctx.terrain.hf;
+  can = new Float32Array(HN * HN);                 // the grass canopy over the ground: meadowHeight() of common.inc.wgsl
+  for (let k = 0; k < HN * HN; k++) {
+    const g = fromHalf(half[k * 4 + 1]), a = fromHalf(half[k * 4 + 3]);
+    can[k] = Math.min(1, Math.max(0, g * 2.5)) * (0.30 + 0.38 * g + 0.36 * a);
+  }
+  groundY0 = ctx.heightAt(0, 0);
+  for (let i = 0; i < ROCKS.length; i++) {
+    const R = ROCKS[i];
+    RK[i * 4] = R[0]; RK[i * 4 + 1] = ctx.heightAt(R[0], R[1]) + R[2] * 0.25; RK[i * 4 + 2] = R[1]; RK[i * 4 + 3] = R[2] * 1.08 + 0.12;
+  }
+}
+
+// T[0], T[1] = x, z  ->  T[2] = the ground there, T[3] = how high the grass stands on it
+export function ground() {
+  let fx = (T[0] + WORLD.HM_HALF) / HCELL - 0.5, fz = (T[1] + WORLD.HM_HALF) / HCELL - 0.5;
+  fx = fx < 0 ? 0 : fx > HN - 1.001 ? HN - 1.001 : fx; fz = fz < 0 ? 0 : fz > HN - 1.001 ? HN - 1.001 : fz;
+  const ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, k = iz * HN + ix;
+  const a = hf[k], b = hf[k + 1], c = hf[k + HN], d = hf[k + HN + 1];
+  T[2] = a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+  const e = can[k], f = can[k + 1], g = can[k + HN], h = can[k + HN + 1];
+  T[3] = e + (f - e) * tx + (g - e) * tz + (e - f - g + h) * tx * tz;
+}
+export { T as GQ };
+
+// Put the player at x, z, `up` metres over the ground, heading yaw (0 = toward -z), at speed s.
+export function placePlayer(x, up, z, yaw, s) {
+  P.fill(0);
+  T[0] = x; T[1] = z; ground();
+  P[0] = x; P[1] = T[2] + up; P[2] = z;
+  P[3] = Math.sin(yaw); P[4] = 0; P[5] = -Math.cos(yaw); P[6] = s; P[7] = yaw; P[12] = 0.25; P[20] = 9;
+  P[17] = x - P[3] * 0.8; P[18] = P[1] + 0.15; P[19] = z - P[5] * 0.8;
+  P[22] = x; P[23] = P[1]; P[24] = z;
+  BF[9] = 1; BF[10] = 1.2;                         // a morpho, a large one
+}
+
+// One step of the flight (ctx.dt), then the camera into cam. `live` 0 freezes the controls (the butterfly glides on).
+export function flightStep(cam, ctx, live) {
+  let dt = ctx.dt;
+  if (dt > 0.05) dt = 0.05;
+  if (dt <= 0) dt = 1e-4;
+  let yaw = P[7], pitch = P[8];
+  if (live > 0) {
+    if (IN[8] > 0) { yaw += IN[0] * 0.0021; pitch -= IN[1] * 0.0021; }
+    else {                                          // no mouse lock: the cursor steers by how far from the middle it is
+      const cx = IN[9], cy = IN[10], ex = Math.abs(cx) < 0.07 ? 0 : cx, ey = Math.abs(cy) < 0.07 ? 0 : cy;
+      yaw += ex * Math.abs(ex) * 2.8 * dt; pitch -= ey * Math.abs(ey) * 2.2 * dt;
+    }
+    yaw += (IN[5] - IN[4]) * 1.6 * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
+  }
+  IN[0] = 0; IN[1] = 0;
+  pitch = pitch > 1.35 ? 1.35 : pitch < -1.35 ? -1.35 : pitch;
+  const yr = (yaw - P[7]) / dt;
+  P[16] += (yr - P[16]) * (1 - Math.exp(-8 * dt));
+  P[7] = yaw; P[8] = pitch;
+  const cp = Math.cos(pitch), ax = cp * Math.sin(yaw), ay = Math.sin(pitch), az = -cp * Math.cos(yaw);
+
+  const tuck = live > 0 && IN[3] > 0 ? 1 : 0, flap = live > 0 && IN[2] > 0 && !tuck ? 1 : 0;
+  P[26] = tuck; P[27] = flap;
+  let hx = P[3], hy = P[4], hz = P[5], s = P[6];
+  // the heading follows the aim: quickly on beating wings, lazily with the wings folded
+  let k = 1 - Math.exp(-(tuck ? 1.5 : flap ? 6.5 : 4.2) * dt);
+  hx += (ax - hx) * k; hy += (ay - hy) * k; hz += (az - hz) * k;
+  let l = Math.sqrt(hx * hx + hy * hy + hz * hz);
+  if (l < 1e-6) { hx = ax; hy = ay; hz = az; l = 1; }
+  hx /= l; hy /= l; hz /= l;
+  if (tuck) {                                       // wings folded: it falls like a stone, and what it falls becomes speed
+    const vx = hx * s, vy = hy * s - 13 * dt, vz = hz * s;
+    s = Math.sqrt(vx * vx + vy * vy + vz * vz);
+    hx = vx / s; hy = vy / s; hz = vz / s;
+  } else s -= 9.8 * hy * dt;                        // wings out: height for speed, speed for height
+  const inGrass = P[25];
+  s -= (tuck ? 0.003 : flap ? 0.03 : 0.011) * s * s * dt + inGrass * 1.3 * s * dt;
+  if (flap) { const vf = 6.2 + P[21]; if (s < vf) { s += 8.5 * dt; if (s > vf) s = vf; } }
+  else if (P[21] > 0 && !tuck) s += P[21] * 0.8 * dt;                                    // a tail wind carries a glide too
+  s = s < 1.2 ? 1.2 : s > 22 ? 22 : s;
+  let x = P[0], y = P[1], z = P[2];
+  P[22] = x; P[23] = y; P[24] = z;
+  x += hx * s * dt; y += hy * s * dt; z += hz * s * dt;
+  if (!flap && !tuck) { const slow = (4 - s) / 4; y -= (0.25 + 1.3 * (slow > 0 ? slow : 0)) * dt; }   // a glide sinks, a slow one fast
+
+  // the world: its edge, its ceiling, the oak's trunk, the boulders, the ground
+  let r = Math.sqrt(x * x + z * z);
+  let bump = 0;
+  if (r > 86) {
+    const e = (r - 86) / 12, t = (e > 1 ? 1 : e) * 5 * dt;
+    hx -= x / r * t; hz -= z / r * t;
+    if (r > WORLD.R - 0.5) { x *= (WORLD.R - 0.5) / r; z *= (WORLD.R - 0.5) / r; }
+  }
+  if (y > 38) hy -= (y - 38) / 8 * 5 * dt;
+  if (r < 1.3 && y < groundY0 + 6.5) {
+    if (r < 1e-3) { x = 1.3; z = 0; r = 1.3; }
+    const nx = x / r, nz = z / r, d = hx * nx + hz * nz;
+    x = nx * 1.3; z = nz * 1.3;
+    if (d < 0) { hx -= d * nx; hz -= d * nz; bump = 1; }
+  }
+  for (let i = 0; i < RK.length; i += 4) {
+    const dx = x - RK[i], dy = y - RK[i + 1], dz = z - RK[i + 2], rr = RK[i + 3], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d < rr && d > 1e-4) {
+      const nx = dx / d, ny = dy / d, nz = dz / d, dn = hx * nx + hy * ny + hz * nz;
+      x = RK[i] + nx * rr; y = RK[i + 1] + ny * rr; z = RK[i + 2] + nz * rr;
+      if (dn < 0) { hx -= dn * nx; hy -= dn * ny; hz -= dn * nz; bump = 1; }
+    }
+  }
+  T[0] = x; T[1] = z; ground();
+  // beating wings ride on the grass: they never sink into it unless the aim says so, and they always lift out of it
+  const dip = T[2] + T[3] + 0.08 - y;
+  if (flap && dip > 0 && T[3] > 0.12 && pitch > -0.4) {
+    y += ((dip > 0.5 ? 0.5 : dip) * 7 + 0.5) * dt;
+    if (hy < 0.12) hy += (0.12 - hy) * (1 - Math.exp(-9 * dt));
+  }
+  const floor = T[2] + 0.07;
+  if (y < floor) { y = floor; if (hy < 0) { hy = -0.25 * hy; if (s > 3) bump = 1; } }
+  l = Math.sqrt(hx * hx + hy * hy + hz * hz);
+  if (l < 1e-6) { hx = ax; hy = ay; hz = az; l = 1; }
+  hx /= l; hy /= l; hz /= l;
+  P[20] += dt;
+  if (bump && P[20] > 0.35) { s *= 0.55; P[20] = 0; }
+  P[0] = x; P[1] = y; P[2] = z; P[3] = hx; P[4] = hy; P[5] = hz; P[6] = s < 1.2 ? 1.2 : s;
+  const over = y - T[2] - T[3];
+  P[13] = y - T[2]; P[14] = over;
+  P[25] = over < -0.06 && T[3] > 0.12 ? 1 : 0;
+  P[15] += ((over > -0.06 && over < 0.5 && T[3] > 0.12 && s > 3.2 ? 1 : 0) - P[15]) * (1 - Math.exp(-7 * dt));
+
+  // wings and body
+  P[11] += (flap - P[11]) * (1 - Math.exp(-14 * dt));
+  P[10] += dt * (44 + 26 * P[11]);
+  P[12] += ((tuck ? 1.32 : 0.2 + 0.07 * Math.sin(ctx.time * 2.1)) - P[12]) * (1 - Math.exp(-11 * dt));
+  const bank = P[16] * 0.32;
+  P[9] += ((bank > 1.15 ? 1.15 : bank < -1.15 ? -1.15 : bank) - P[9]) * (1 - Math.exp(-9 * dt));
+  const lift = 0.3 * P[11];                         // on beating wings the body hangs a little nose-up
+  let bx = hx, by = hy + lift, bz = hz;
+  l = Math.sqrt(bx * bx + by * by + bz * bz);
+  BF[0] = x; BF[1] = y; BF[2] = z; BF[3] = P[10];
+  BF[4] = bx / l; BF[5] = by / l; BF[6] = bz / l; BF[7] = P[9];
+  BF[8] = P[11]; BF[11] = 1 - P[11];
+  BF[12] = P[12];
+
+  // the camera: behind and a little above, looking where the player aims; it gives way when the butterfly speeds up
+  const D = 0.62 + P[28], H = 0.17 + 0.3 * P[28];
+  k = 1 - Math.exp(-26 * dt);
+  let cx = P[17] + (x - ax * D - P[17]) * k, cy = P[18] + (y - ay * D + H - P[18]) * k, cz = P[19] + (z - az * D - P[19]) * k;
+  r = Math.sqrt(cx * cx + cz * cz);
+  if (r < 1.5 && cy < groundY0 + 6.5 && r > 1e-3) { cx *= 1.5 / r; cz *= 1.5 / r; }
+  // down in the grass the eye stays at the top of it and looks down at the butterfly: the grass hides it, not the camera
+  P[29] += ((P[25] > 0 ? 1 : 0) - P[29]) * (1 - Math.exp(-5 * dt));
+  T[0] = cx; T[1] = cz; ground();
+  const low = T[2] + 0.1 + (T[3] + 0.12) * P[29];
+  let tilt = 0;
+  if (cy < low) { tilt = Math.atan2(low - cy, D); cy = low; }
+  P[17] = cx; P[18] = cy; P[19] = cz;
+  cam[0] = cx; cam[1] = cy; cam[2] = cz; cam[3] = yaw; cam[4] = P[30] = pitch - tilt;
+}
+
+// The butterflies of BF, drawn with the meadow's own wings and bodies.
+export async function createFlock(ctx) {
+  const { device } = ctx;
+  const module = shader(device, flight, 'flight');
+  const bgl = device.createBindGroupLayout({ entries: [{ binding: 1, visibility: GPUShaderStage.VERTEX, buffer: {} }] });
+  const buf = device.createBuffer({ size: BF.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  const bg = device.createBindGroup({ layout: bgl, entries: [{ binding: 1, resource: { buffer: buf } }] });
+  const [wing, tube] = await Promise.all([
+    ctx.mainPipeline({ label: 'game-wing', module, vs: 'vsGWing', fs: 'fsWing', layouts: [bgl] }),
+    ctx.mainPipeline({ label: 'game-tube', module, vs: 'vsGTube', fs: 'fsTube', layouts: [bgl] }),
+  ]);
+  return {
+    name: 'flock',
+    compute() { ctx.queue.writeBuffer(buf, 0, BF); },
+    draw(pass) {
+      const n = CNT[0];
+      if (n === 0) return;
+      pass.setPipeline(wing); pass.setBindGroup(1, bg); pass.draw(120, 2 * n);
+      pass.setPipeline(tube); pass.draw(960, n); pass.draw(960, n, 0, 1024); pass.draw(192, 2 * n, 0, GAME_N);
+    },
+  };
+}
+
+// Keys and mouse into IN. `press(code)` is told of every key or button going down ('Mouse0' ...).
+export function bindInput(canvas, press) {
+  const key = (e, v) => {
+    switch (e.code) {
+      case 'Space': case 'KeyW': IN[2] = v; break;
+      case 'ShiftLeft': case 'ShiftRight': case 'KeyS': IN[3] = v; break;
+      case 'KeyA': case 'ArrowLeft': IN[4] = v; break;
+      case 'KeyD': case 'ArrowRight': IN[5] = v; break;
+      case 'ArrowUp': IN[6] = v; break;
+      case 'ArrowDown': IN[7] = v; break;
+      default: if (v && !e.repeat) press(e.code); return;
+    }
+    if (v && !e.repeat) press(e.code);
+    e.preventDefault();
+  };
+  addEventListener('keydown', e => { if (!e.repeat) IN[12]++; key(e, 1); });
+  addEventListener('keyup', e => { if (IN[12] > 0) IN[12]--; key(e, 0); });
+  addEventListener('blur', () => { IN.fill(0, 2, 8); IN[12] = 0; });
+  addEventListener('mousedown', e => { IN[12]++; if (e.button === 0) IN[2] = 1; else if (e.button === 2) IN[3] = 1; press('Mouse' + e.button); });
+  addEventListener('mouseup', e => { if (IN[12] > 0) IN[12]--; if (e.button === 0) IN[2] = 0; else if (e.button === 2) IN[3] = 0; });
+  addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('mousemove', e => {
+    if (document.pointerLockElement === canvas) { IN[0] += e.movementX; IN[1] += e.movementY; }
+    IN[9] = e.clientX / innerWidth * 2 - 1; IN[10] = e.clientY / innerHeight * 2 - 1;
+  });
+  document.addEventListener('pointerlockchange', () => { IN[8] = document.pointerLockElement === canvas ? 1 : 0; });
+}
