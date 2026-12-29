@@ -1,0 +1,195 @@
+{
+  "judge": "Claude Opus 5.6",
+  "games": {
+    "A": {
+      "name": "Meadow Lens",
+      "genre": "wildlife photo safari",
+      "fun": 8,
+      "potential": 9,
+      "originality": 6,
+      "scene": 10,
+      "verdict": "No other game here makes the meadow itself the prize: every press of the shutter is a picture you want to keep, even when the judge inside the camera has clearly not looked at it.",
+      "best_moment": "A monarch 2.8 metres away on a red poppy, 220 mm, click: the polaroid slid in with an S and 925 points, and a second later the monarch lifted off.",
+      "biggest_problem": "The scoring does not judge the photo you took: I got S and 929 for a 'Monarch' that had left the frame, and S with 'Crisp Macro Fill' for a morpho I cannot find in the picture.",
+      "fix_first": "Make the scoring honest: the animal must be visible, large and sharp in the frame, and circle it on the polaroid, so that stalking, crouching and holding your breath begin to matter.",
+      "bugs": [
+        "A portrait of the oak was filed as 'Blue Morpho, 560, Distant Subject'",
+        "A frame full of glowing moon-bells at night counted as 'Meadow Vista' with 'Moonlit Sky' and no sky in it",
+        "A roll with six nearly identical oak pictures still earned the rank 'S Field Photographer'",
+        "The oak against hazy light never counted as Golden Silhouette, and nothing explains why",
+        "Too many panels, chips and key hints lie over the view"
+      ],
+      "play": "About 14 calls, one full roll of 12 pictures: 6,175 points, 4 of 6 assignments, rank S; no second roll; 60 fps."
+    },
+    "B": {
+      "name": "Echo Light",
+      "genre": "night sonar search",
+      "fun": 8,
+      "potential": 9,
+      "originality": 8,
+      "scene": 9,
+      "verdict": "One key, one ring of light that wakes the sleeping meadow into summer green as it runs away from you, and three kinds of creature that each teach you a different way to be careful.",
+      "best_moment": "I raced at the first pillar of light and read 'Something blue darted off through the grass. You came at it fast.'; I rose, sent a new ring, drifted in slowly, and it stayed and flew with me.",
+      "biggest_problem": "A ring that finds nothing teaches nothing: no trace of where you have already searched, and glints behind your back go unseen, so the middle of the night became flying about and guessing.",
+      "fix_first": "Let the ring leave a memory (a faint glow where it has passed, a sparkle at the edge of the screen for an answer behind you), then add nights with new kinds whose rules combine.",
+      "bugs": [
+        "Every catch ends with your face in dark grass, so you never see the worm you caught join you",
+        "At ground level the grass blocks the whole view until you climb with Q",
+        "The hint about the amber one appeared while I was looking at another amber one that did answer"
+      ],
+      "play": "About 19 calls, one night, not finished: 2:23 game minutes, 5 of 9 glow-worms, 13 rings, all three rules learnt; no second round; 47 fps."
+    },
+    "C": {
+      "name": "A Meadow Year",
+      "genre": "flower ecology strategy",
+      "fun": 6,
+      "potential": 8,
+      "originality": 7,
+      "scene": 8,
+      "verdict": "You sow a meadow like a board game, and then you get to fly through the real one you made: the best ending in the jury, attached to a middle that plays itself.",
+      "best_moment": "After September I pressed 'Fly through this meadow' and glided at grass height into the dense purple foxgloves I had sown in the oak's shade in April.",
+      "biggest_problem": "From June on my decisions hardly mattered: mowed plots closed again in seconds, balance stood at 82 to 84 % for two and a half minutes whatever I did, and moon-bell stayed at one plot all year without telling me why.",
+      "fix_first": "Give the player real levers and events: weather, a hungry deer, bees that carry seeds, plus a clear reason and remedy when a flower will not spread; and let the camera dip into the flowers during the year too.",
+      "bugs": [
+        "Moon-bell never spread from its single plot, though I had opened seams beside it and nights passed",
+        "Coloured hexagons cover the real flowers, so the meadow looks like a board for four minutes",
+        "'Butterflies have found the daisys'",
+        "The help line runs under the seed cards"
+      ],
+      "play": "About 32 calls, one full year (four minutes): 181 plots, 5 of 6 flowers thriving, balance 83 %, 149 points, rank Seedling, then the flight; 36 fps. Clip c-fly.mp4 shows the flight, c-best.mp4 the summer."
+    },
+    "D": {
+      "name": "Silk Stakes",
+      "genre": "bluffing card duel",
+      "fun": 7,
+      "potential": 7,
+      "originality": 5,
+      "scene": 4,
+      "verdict": "Seven cards, one magpie and a tell: the tightest little ruleset in the jury, played on a table that happens to be a meadow.",
+      "best_moment": "The magpie's tell was 2, 3 or 7 on a five-nectar flower; I laid my 1, he turned over the 7, and the screen said 'You steal 5 nectar!'",
+      "biggest_problem": "The meadow is a (very pretty) backdrop: which butterfly lands, on which flower, in what wind, changes nothing in the duel, and the magpie himself is never seen.",
+      "fix_first": "Put the magpie on a branch and let his body be the tell, and let the landings decide the hand: species with powers, wind that blows a butterfly off, a flower you can see is rich.",
+      "bugs": [
+        "The magpie puts high cards on rich flowers almost every time, so after one round he can be read",
+        "The round goes on when it can no longer be lost",
+        "'Next landing +5' takes a hand or two to understand"
+      ],
+      "play": "About 18 calls, 1 full round (lost 8 to 12 after a tie on 4 carried over) and most of a second (15 to 1 ahead after 4 of 7 landings); 37 fps."
+    },
+    "E": {
+      "name": "Glimmer",
+      "genre": "firefly language puzzle",
+      "fun": 8,
+      "potential": 9,
+      "originality": 9,
+      "scene": 9,
+      "verdict": "You eavesdrop on fireflies until their grammar clicks, then say one right sentence and a light follows you home: the best idea in the meadow.",
+      "best_moment": "Two overheard amber exchanges told me the answer is the call minus its first flash; I blinked short-short-long at a lonely one and it left the grass and flew with me.",
+      "biggest_problem": "Much waiting: you hang still for 10 to 20 seconds while a pair gets round to the next call, and the pairs are easy to lose in the big dark meadow, so the first two minutes hold one idea and a lot of drifting.",
+      "fix_first": "Quicken the conversations and make a pair start talking when you arrive, then add rules that build on each other (reverse, invert, two colours mixed) towards one last long call under the oak.",
+      "bugs": [
+        "After a wrong answer the lonely one changes its call, and it is easy to answer the old one: I got a second error that way",
+        "The marker beam looks like a debug marker beside such a fine night",
+        "Older notebook lines scroll away, although they are the evidence"
+      ],
+      "play": "About 17 calls, 2:19 game minutes, 3 of 7 fireflies, 2 wrong answers (one on purpose); two of the colours solved; 40 fps."
+    },
+    "F": {
+      "name": "Kaleidoscope",
+      "genre": "butterfly gather-and-escort flight",
+      "fun": 7,
+      "potential": 9,
+      "originality": 6,
+      "scene": 9,
+      "verdict": "Wake sleepers, keep them hidden in the grass while the kites circle, bring them home under the oak: here the meadow is the rulebook and not the wallpaper.",
+      "best_moment": "A kite dived, I folded my wings and dropped among the foxgloves, the HUD said 'hidden' and then 'it missed'; a minute later four butterflies followed me round the oak's trunk and through the ring for 1,000 points.",
+      "biggest_problem": "I never saw the danger: three kite attacks came and went as small text in the corner, and the arrow on screen is not explained and pointed away from home with home in plain view.",
+      "fix_first": "Make the kite a character: a shadow sweeping over the grass, a cry, a dive you see coming and can dodge; and separate, clear markers for home and for danger.",
+      "bugs": [
+        "The direction arrow pointed right while the oak was to the left, and stayed on when the home ring was straight ahead",
+        "Level flight with beating wings sinks slowly into the rising ground",
+        "Five to eight seconds of empty flight between two sleepers"
+      ],
+      "play": "About 33 calls, half a day of daylight (about 75 s), 5 columns seen up close, 4 butterflies woken and brought home in one group, 1,000 points, none lost; 60 fps."
+    },
+    "G": {
+      "name": "Dewdrop Open",
+      "genre": "wind mini-golf",
+      "fun": 6,
+      "potential": 7,
+      "originality": 4,
+      "scene": 5,
+      "verdict": "A polished, instantly readable three-hole golf game whose mid-air brake is its one clever idea, and also what makes it too easy.",
+      "best_moment": "First shot of the game: 86% power, the dewdrop sailed under the oak's god rays and rolled onto the petals for a hole in one.",
+      "biggest_problem": "Too easy and too short: overshoot at high power, press Space above the flower and you are on it; I had a hole in one on hole 1 in both rounds and beat par by two on the first try.",
+      "fix_first": "Build nine holes that need the meadow: over a branch, through the trunk's roots, between boulders, with gusts you read in the grass and scent trails that carry the drop; make braking cost something.",
+      "bugs": [
+        "The dotted aim line ran straight through the message and hole title at high power",
+        "The wind arrow is tiny and hard to read against the pill"
+      ],
+      "play": "About 11 calls, one full round (6 strokes, par 8, 'Club champion!') and most of a second; 49 fps."
+    },
+    "H": {
+      "name": "Last Light",
+      "genre": "butterfly ring flyer",
+      "fun": 7,
+      "potential": 8,
+      "originality": 5,
+      "scene": 8,
+      "verdict": "The ring race everybody knows, but with the sunset itself as the clock, and with the most beautiful flying I have done in a browser.",
+      "best_moment": "Climbing out of the grass between foxgloves and buttercups with a ring of light framing the clouds ahead, then diving from one ring to the next for a chain of three.",
+      "biggest_problem": "One dive too deep and you are at the bottom of the grass, blind and slow; getting out took about four seconds, the next ring was gone and so was the chain.",
+      "fix_first": "Bounce or cushion the butterfly off the grass so that skimming is a thrill and not a grave, then make the speed felt: stronger tail wind, tighter ring lines round and through the oak.",
+      "bugs": [
+        "The nearest ring sometimes sat half in the grass, so its lower part could not be used",
+        "End screen says 671 points while the HUD says 670",
+        "The course sends you far out into the open meadow, away from the oak"
+      ],
+      "play": "About 25 calls: one full round (671 points, 5 rings, longest chain 3, 1 perfect, about a minute) and the start of a second; 53 fps."
+    },
+    "I": {
+      "name": "Zephyr Shepherd",
+      "genre": "wind-painting flock herder",
+      "fun": 6,
+      "potential": 7,
+      "originality": 6,
+      "scene": 6,
+      "verdict": "Painting a gust and seeing 32 butterflies ride it is a joy; finding them again afterwards is the actual game, and it should not be.",
+      "best_moment": "A swallow's red lane lit up right across the flock; one sideways stroke of wind and all 32 slid out just before the bird came through.",
+      "biggest_problem": "The camera: the flock leaves the screen after almost every gust, the thermal lifted it out of view for about six seconds, and with no beacon in view nothing says which way to go.",
+      "fix_first": "A camera that follows the flock softly and keeps the next beacon in frame, with edge arrows for beacons and oak; then make the flock lose stragglers so that a clean stroke matters.",
+      "bugs": [
+        "After a thermal, F centred the camera on an empty lawn: the flock was above the picture",
+        "The chain fell from x3 to x1 with 5 s left on its timer when I used the thermal against the swallow, though no butterfly was lost",
+        "From this height the meadow is mostly a green carpet and the panels look like a dashboard"
+      ],
+      "play": "About 22 calls, 55 s of game time, wave 1 of 3, 4 of 5 beacons, 1,500 points, no butterfly lost; 60 fps."
+    },
+    "J": {
+      "name": "Wishing Meadow",
+      "genre": "cosy hex planting puzzle",
+      "fun": 6,
+      "potential": 7,
+      "originality": 4,
+      "scene": 7,
+      "verdict": "The most immediately understandable game here, and it promises ten kinds of guests, of which I never saw a single one.",
+      "best_moment": "Night one: the poppy, foxglove and cornflower plots I had sown began to breathe out orange, violet and blue scent over the dark grass.",
+      "biggest_problem": "'Monarchs have moved in' is only a line of text: I zoomed in on the poppies and found no monarchs, and the closing flight showed none either.",
+      "fix_first": "Let every arrival be a small scene: the camera dips, twenty monarchs settle on the poppies you sowed, and they stay visible for the rest of the game.",
+      "bugs": [
+        "The first click on a plot did nothing until the mouse had rested on it for a moment",
+        "Too forgiving: in the last days I clicked plots almost at random and went from 3 to 10 of 12 visitors and 'Master gardener'",
+        "'beside daisys'",
+        "The final flight starts so far away that your flowers are only specks"
+      ],
+      "play": "About 24 calls, one full game of five days: 45 plots, 10 of 12 visitors, 308 points, Master gardener; 53 fps."
+    }
+  },
+  "top3": [
+    "E",
+    "B",
+    "A"
+  ],
+  "why_top3": "Glimmer and Echo Light both hide a rule in the night meadow and let you discover it through your own mistake, which is the rarest and best feeling I had in ten games; Glimmer goes first because its firefly language is an idea I have not seen before. Meadow Lens is the least original of the three but the one that uses the scene best, and an honest photo judge is a clear job for one day. Kaleidoscope was a close fourth.",
+  "funniest_moment": "In Meadow Lens I took a postcard-perfect portrait of the great oak under towering clouds, and the camera proudly filed it as 'Blue Morpho, 560 points, Distant Subject'. I finished the roll with six nearly identical pictures of the same tree and was promoted to 'S Field Photographer'."
+}

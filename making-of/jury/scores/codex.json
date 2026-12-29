@@ -1,0 +1,156 @@
+{
+  "judge": "GPT-6",
+  "games": {
+    "J": {
+      "name": "Wishing Meadow",
+      "genre": "Hex garden puzzle",
+      "fun": 8,
+      "potential": 9,
+      "originality": 7,
+      "scene": 8,
+      "verdict": "I planned a flower bed for two butterflies and accidentally built a home for three.",
+      "best_moment": "Two plantings by the oak took me from zero residents to three, including painted ladies whose wish I had already met.",
+      "biggest_problem": "I had all 12 visitors by day four, leaving 18 seeds and no wishes for the finale.",
+      "fix_first": "Offer a final choice of ambitious landscape goals when the last visitor arrives.",
+      "bugs": [
+        "The night-skip prompt appeared before clicking reliably advanced the day."
+      ],
+      "play": "21 calls after a server restart, about 3 minutes, 3 FPS. Master gardener, 375 points, 49 plots, all 12 visitors in five days."
+    },
+    "C": {
+      "name": "A Meadow Year",
+      "genre": "Ecological strategy",
+      "fun": 5,
+      "potential": 7,
+      "originality": 8,
+      "scene": 7,
+      "verdict": "It was fascinating to watch the poppies take over and surprisingly hard to care which patch I saved.",
+      "best_moment": "I planted a thin line of foxgloves in the oak's shadow and watched it turn into a purple belt that attracted butterflies.",
+      "biggest_problem": "At 63 poppy plots and one moon-bell I still had 88% balance, so rescuing the rarest flower felt optional.",
+      "fix_first": "Make each species' survival worth a visible part of the score and preview what mowing a plot would let me grow.",
+      "bugs": [],
+      "play": "21 calls, about 4 minutes, 10 FPS. Reached August after the July night with all six species, 199 plots, 88% balance and 174 points. Did not reach September."
+    },
+    "D": {
+      "name": "Silk Stakes",
+      "genre": "Blind bidding duel",
+      "fun": 9,
+      "potential": 9,
+      "originality": 6,
+      "scene": 6,
+      "verdict": "I won just two of seven landings, and I can still tell you exactly why I saved that seven.",
+      "best_moment": "Tying on 3 and then 5 rolled the pot up to eight nectar. My saved 7 beat the magpie's 6 and flipped a 2–5 deficit into a 10–8 win.",
+      "biggest_problem": "The butterfly close-ups are beautiful, but the useful information is almost entirely in the numbers at the edges.",
+      "fix_first": "Let a visible butterfly behavior hint at the magpie's bid so watching the landing helps you play.",
+      "bugs": [
+        "On the redeal I played 1, advanced and tried 7 on landing two. The screen changed to 'GPU device lost: vkQueueSubmit failed with VK_ERROR_DEVICE_LOST' and stayed there. Likely machine-related, no score penalty."
+      ],
+      "play": "13 calls, about 3 minutes including loading, 2 FPS. Won 10–8, then reached landing two on a redeal."
+    },
+    "A": {
+      "name": "Meadow Lens",
+      "genre": "Wildlife photography",
+      "fun": 8,
+      "potential": 9,
+      "originality": 6,
+      "scene": 10,
+      "verdict": "That final contact sheet made the meadow feel like somewhere I had actually been.",
+      "best_moment": "I used the UV marker to line up a moon-bell at night, zoomed in and got a 1,479-point cover photo. Later a kite by the sun earned Golden Silhouette.",
+      "biggest_problem": "The grader often rewarded a subject I could barely see, including a distant moon-bell in my portrait of the oak.",
+      "fix_first": "Show which subject will be scored before the shutter fires and give more weight to its visible size and unobstructed outline.",
+      "bugs": [],
+      "play": "20 calls, about 3.5 minutes. The kit reported 0 FPS but frames did advance. Finished a 12-shot roll with 11,266 points, S+ Master Naturalist, 5/6 assignments. Missed Electric Morpho."
+    },
+    "I": {
+      "name": "Zephyr Shepherd",
+      "genre": "Wind painting puzzle",
+      "fun": 7,
+      "potential": 9,
+      "originality": 9,
+      "scene": 9,
+      "verdict": "A good brushstroke feels like giving thirty-two small creatures one idea.",
+      "best_moment": "My long diagonal ribbon disappeared behind the oak, then the flock poured out along it, scored the second bloom and triggered a swallow warning.",
+      "biggest_problem": "Recentring on the flock near the oak filled the screen with leaves just when I needed to steer.",
+      "fix_first": "Fade foliage that blocks the flock and keep its centre and next beacon marked at the screen edge.",
+      "bugs": [],
+      "play": "16 calls, about 4 minutes, 5 FPS initially. Tried live mode briefly. Only 10 seconds elapsed on the wave clock. Wave 1, 2/5 blooms, 750 points, ×3 chain, all 32 alive. Saw the first attack warning."
+    },
+    "F": {
+      "name": "Kaleidoscope",
+      "genre": "Flight rescue",
+      "fun": 8,
+      "potential": 9,
+      "originality": 7,
+      "scene": 10,
+      "verdict": "The last few metres to the oak made me care about a single butterfly.",
+      "best_moment": "A kite started diving as the glowing home ring filled my view. I folded my wings, slipped into cover and saw '1 home +100'.",
+      "biggest_problem": "In deep grass I lost sight of both my own butterfly and the one I was protecting.",
+      "fix_first": "Keep a faint outline on the leader and last follower through nearby grass, preserving the choice between cover and visibility.",
+      "bugs": [],
+      "play": "20 calls, roughly 5 minutes including capture delays, 4 FPS. Woke one butterfly, turned back and delivered it for 100 points in daylight."
+    },
+    "B": {
+      "name": "Echo Light",
+      "genre": "Nocturnal tracking",
+      "fun": 8,
+      "potential": 9,
+      "originality": 9,
+      "scene": 10,
+      "verdict": "The first glow-worm I caught taught me to fly differently.",
+      "best_moment": "I charged a blue glint and watched it bolt. After reading the new field note I crept through the moon-bells and caught it.",
+      "biggest_problem": "Once I got low enough to send a strong ring, the grass often hid the response entirely.",
+      "fix_first": "Let the tip of a responding glint linger just above nearby grass so I can keep a bearing while flying low.",
+      "bugs": [],
+      "play": "18 calls, about 4 minutes, 1 FPS and 25 seconds on the game clock. Caught 1/9 with seven rings and discovered the blue and amber rules."
+    },
+    "H": {
+      "name": "Last Light",
+      "genre": "Arcade ring racing",
+      "fun": 7,
+      "potential": 8,
+      "originality": 4,
+      "scene": 6,
+      "verdict": "The pleasure is lining up the next turn while the last perfect pass is still buying you daylight.",
+      "best_moment": "I dipped towards a low ring over the flowers, levelled out and hit the centre for 1,000 total and five in a row.",
+      "biggest_problem": "The first stretch gives me one obvious line, with little reason to think about the terrain between rings.",
+      "fix_first": "Fork the course around the oak with a safe high line and a faster grass-skimming line worth extra daylight.",
+      "bugs": [],
+      "play": "17 calls, about 3 minutes, 1 FPS initially. Five consecutive rings, three perfect passes, ×2 and 1,000 points with daylight left."
+    },
+    "E": {
+      "name": "Glimmer",
+      "genre": "Firefly language puzzle",
+      "fun": 9,
+      "potential": 10,
+      "originality": 10,
+      "scene": 9,
+      "verdict": "I knew I had learned a language when I could answer the second amber firefly on sight.",
+      "best_moment": "After a failed attempt I reversed a four-flash amber call, then used the same rule on a different call and saw two amber lights following my green one.",
+      "biggest_problem": "Finding a teaching pair amid the flowers became harder than solving the pattern, especially once my own companions crowded the view.",
+      "fix_first": "Give conversing pairs a brief paired halo when they exchange flashes, leaving the player to infer the answer.",
+      "bugs": [],
+      "play": "20 calls, about 2.75 minutes, 6 FPS. At 1:12 on the game clock I had 3/7 companions and two wrong answers. Solved green and amber, still working on blue."
+    },
+    "G": {
+      "name": "Dewdrop Open",
+      "genre": "Dewdrop golf",
+      "fun": 7,
+      "potential": 8,
+      "originality": 5,
+      "scene": 7,
+      "verdict": "I came back to see if I could land that tiny drop on the flower twice.",
+      "best_moment": "On The Stone Gate I aimed a hair left into the wind, hit full power and landed a hole in one beyond the rocks.",
+      "biggest_problem": "I shot four on a par-eight course on my first try, leaving very little room to beat my best.",
+      "fix_first": "Build a hole where I have to choose between a safe layup and using the midair brake to drop behind a rock.",
+      "bugs": [],
+      "play": "20 calls, about 2 minutes, 15 FPS. Finished in four strokes with keys and six using drag and keys. Tried the brake on a third start."
+    }
+  },
+  "top3": [
+    "E",
+    "B",
+    "D"
+  ],
+  "why_top3": "Glimmer gave me the best reason to keep exploring, because each new colour meant a new rule to discover and test. Echo Light turned a failed chase into a lesson I could immediately use in the grass. Silk Stakes earned the third spot for the most replayable decisions, especially the choice to risk a tie with a bigger prize coming.",
+  "funniest_moment": "I took a proud wide-angle portrait of the giant oak in Meadow Lens. The camera called it a rare moon-bell and gave me 738 points."
+}
