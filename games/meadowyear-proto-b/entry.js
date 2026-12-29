@@ -63,16 +63,18 @@ const S = { phase: 'load', t: 0, seeds: [0, 0, 0, 0, 0, 0], sel: 0, counts: [0, 
 const T = new Float64Array(6);        // 0 sim tick clock, 1 toast clock, 2 seed clock, 3 hud clock
 let ctxRef = null, bfNext = [0, 0, 0, 0, 0];
 
+// the veil over the scene (menu, end): gone, its buttons cannot be reached, not with the keyboard either
+const veil = on => { const o = $('o'); o.className = on ? '' : 'off'; o.inert = !on; };
 function toast(s) { $('toast').innerHTML = s; $('toast').style.opacity = 1; T[1] = 3.5; }
 function newGame() {
   for (let c = 0; c < n; c++) garden.set(c, 0, 0);
   garden.paintAll(0);
   Object.assign(S, { paused: false, begun: false, phase: 'play', t: 0, seeds: [3, 3, 3, 3, 3, 1], sel: 0, score: 0, out: [0, 0, 0, 0, 0, 0], month: -1 });
-  bfNext = [0, 0, 0, 0, 0]; mown.fill(0); T.fill(0);
+  bfNext = [0, 0, 0, 0, 0]; mown.fill(0); T.fill(0); $('toast').style.opacity = 0;
   const c = ctxRef; c.homes.fill(0); c.GX[1] = 0; c.GX[2] = 0; c.NS[1] = 0; c.sense = 0; c.TI[c.MODE] = 0;
   orbit.reset(); orbit.locked = false; document.body.classList.remove('tour');
   c.canvas.focus();              // (not the button just pressed: Space would press it again)
-  $('o').className = 'off';
+  veil(false);
   tally(); hud(); overlay();
 }
 function tally() {
@@ -99,7 +101,7 @@ function live(night) {
     if (q < 0) continue;
     const t = species[q] - 1, sq = suit(s, q);
     if (t < 0) { if (sq >= 0.35) { garden.sow(q, s, 0.3); mown[q] = 0; } }
-    else if (t !== s && dens[q] > 0 && sq * VIGOR[s] > suit(t, q) * VIGOR[t] + 0.12) {
+    else if (t !== s && !mown[q] && dens[q] > 0 && sq * VIGOR[s] > suit(t, q) * VIGOR[t] + 0.12) {
       goal[q] -= 0.3;
       if (goal[q] <= 0) { garden.set(q, s, 0.0); garden.sow(q, s, 0.3); mown[q] = 0; }
     }
@@ -159,8 +161,8 @@ function endGame() {
   S.best = best;
   $('menu').innerHTML = '<button id="again">Another year</button><button id="tour">Fly through this meadow</button>';
   $('again').onclick = newGame;
-  $('tour').onclick = () => { $('o').className = 'off'; document.body.classList.add('tour'); ctxRef.TI[ctxRef.MODE] = 3; ctxRef.sense = 1; garden.ovCount[0] = 0; toast('click to come back'); };
-  $('o').className = '';
+  $('tour').onclick = () => { veil(false); document.body.classList.add('tour'); ctxRef.TI[ctxRef.MODE] = 3; ctxRef.sense = 1; garden.ovCount[0] = 0; toast('click to come back'); };
+  veil(true);
 }
 
 const rules = async () => ({
@@ -202,7 +204,7 @@ function ready(ctx) {
   survey(ctx);
   garden.paintAll(0);
   garden.listen(ctx.canvas); orbit.listen(ctx.canvas);
-  ctx.canvas.addEventListener('click', e => { if (S.phase === 'end' && ctx.TI[ctx.MODE] === 3) { ctx.TI[ctx.MODE] = 0; $('o').className = ''; document.body.classList.remove('tour'); return; } sowAt(garden.pickAt(e)); });
+  ctx.canvas.addEventListener('click', e => { if (S.phase === 'end' && ctx.TI[ctx.MODE] === 3) { ctx.TI[ctx.MODE] = 0; veil(true); document.body.classList.remove('tour'); return; } sowAt(garden.pickAt(e)); });
   $('hand').addEventListener('click', e => { const p = e.target.closest('.pk'); if (p) { S.sel = +p.dataset.i; hud(); overlay(); } });
   addEventListener('keydown', e => {
     if (/^Digit[1-6]$/.test(e.code)) { S.sel = +e.code.slice(5) - 1; hud(); overlay(); }

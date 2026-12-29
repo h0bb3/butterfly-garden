@@ -1,4 +1,5 @@
 // GAME OVERLAY: hexagons laid on the meadow (outlines and fills of plots), drawn over everything as part of the interface.
+// The mouse picks against the same triangles (pick() in garden.js): change the corners or the lift in both.
 // One instance per hexagon: a = (centre x, centre z, radius, inner radius as a fraction: 0 = filled), col = premultiplied rgba.
 #include "common.inc.wgsl"
 
@@ -12,7 +13,8 @@ struct OV { @builtin(position) pos: vec4f, @location(0) col: vec4f, @location(1)
   let xz = a.xy + vec2f(cos(ang), sin(ang)) * (a.z * mix(a.w, 1.0, outer));
   var o: OV;
   o.pos = G.viewProj * vec4f(xz.x, terrainH(xz) + 0.5, xz.y, 1.0);
-  o.col = col * (select(G.game[0].w, 1.0, a.w <= 0.0 && col.a > 0.3) * (1.0 - 0.7 * G.night.w));   // dimmer by night, when the eye is wide open o.e = outer;   // (the plot under the mouse stays as it is)
+  o.col = col * (select(G.game[0].w, 1.0, a.w <= 0.0 && col.a > 0.3) * (1.0 - 0.7 * G.night.w));   // dimmer by night, when the eye is wide open (the plot under the mouse stays as it is)
+  o.e = outer;
   return o;
 }
 @fragment fn fs(in: OV) -> @location(0) vec4f { return in.col; }

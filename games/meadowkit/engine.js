@@ -46,7 +46,7 @@ export async function start(factories, game = {}) {
   const Q = new URLSearchParams(location.search);
   const canvas = $('c'), msg = $('m'), ov = $('o'), hud = $('h');
   const BG = window.BG = { ready: false, error: null, benchResult: null };
-  const fail = s => { msg.textContent = s; ov.className = 'err'; BG.error = s; if (window.gcEvent) gcEvent((game.name || 'game') + '-error', s); };   // analytics: how many cannot run it
+  const fail = s => { msg.textContent = s; ov.className = 'err'; ov.inert = false; BG.error = s; if (window.gcEvent) gcEvent((game.name || 'game') + '-error', s); };   // analytics: how many cannot run it
   // the scene cannot run here at all: say so, and lead on to what does work (the overlay itself lets clicks through, .nx does not)
   const unsupported = s => {
     fail(s); msg.className = 'no';
@@ -560,8 +560,9 @@ export async function start(factories, game = {}) {
   BG.cam = cam;
   BG.heightAt = heightAt;
   BG.flightPos = t => { S[7] = t; flightCam(); return [cam[0], cam[1], cam[2]]; };   // camera position along the scripted path
-  if (game.ready) await game.ready(ctx);
   BG.ctx = ctx;
+  if (BG.error) ctx.hold = 1;         // (the GPU was lost while the meadow woke: the message stays)
+  else if (game.ready) await game.ready(ctx);
   BG.ready = true;
 
   if (TI[MODE] !== 2) {

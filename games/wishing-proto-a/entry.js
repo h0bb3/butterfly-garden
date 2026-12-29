@@ -112,9 +112,11 @@ function newGame() {
   const c = ctxRef; c.homes.fill(0); c.GX[1] = 0; c.GX[2] = 0; c.NS[1] = 0; c.sense = 0; c.TI[c.MODE] = 0;
   orbit.reset(); orbit.locked = false; document.body.classList.remove('tour');
   c.canvas.focus();              // (not the button just pressed: Enter or Space would press it again)
-  $('o').className = 'off';
+  veil(false);
   check(); hud(); overlay();
 }
+// the veil over the scene (menu, end): gone, its buttons cannot be reached, not with the keyboard either
+const veil = on => { const o = $('o'); o.className = on ? '' : 'off'; o.inert = !on; };
 function toast(s) { $('toast').innerHTML = s; $('toast').style.opacity = 1; T[1] = 3.2; }
 function arrive(o, at) {
   const c = ctxRef, v = o.v;
@@ -180,8 +182,8 @@ function endGame() {
   S.best = best;
   $('menu').innerHTML = '<button id="again">Sow another meadow</button><button id="tour">Fly through this one</button>';
   $('again').onclick = newGame;
-  $('tour').onclick = () => { $('o').className = 'off'; document.body.classList.add('tour'); ctxRef.TI[ctxRef.MODE] = 3; ctxRef.sense = 1; garden.ovCount[0] = 0; toast('click to come back'); };
-  $('o').className = ''; overlay();
+  $('tour').onclick = () => { veil(false); document.body.classList.add('tour'); ctxRef.TI[ctxRef.MODE] = 3; ctxRef.sense = 1; garden.ovCount[0] = 0; toast('click to come back'); };
+  veil(true); overlay();
 }
 
 const rules = async ctx => ({
@@ -217,7 +219,7 @@ function ready(ctx) {
   ctx.GX[0] = 2.5;
   garden.paintAll(0);
   garden.listen(ctx.canvas); orbit.listen(ctx.canvas);
-  ctx.canvas.addEventListener('click', e => { if (S.phase === 'end' && ctx.TI[ctx.MODE] === 3) { ctx.TI[ctx.MODE] = 0; $('o').className = ''; document.body.classList.remove('tour'); return; } if (S.phase === 'night' && T[0] > 0.5 && T[0] < 3.2) T[0] = 3.19; else if (S.phase === 'night' && T[0] > 3.5 && T[0] < 8.9) { T[0] = 8.9; ctx.NS[1] = 0; ctx.sense = 0; } else sowAt(garden.pickAt(e)); });
+  ctx.canvas.addEventListener('click', e => { if (S.phase === 'end' && ctx.TI[ctx.MODE] === 3) { ctx.TI[ctx.MODE] = 0; veil(true); document.body.classList.remove('tour'); return; } if (S.phase === 'night' && T[0] > 0.5 && T[0] < 3.2) T[0] = 3.19; else if (S.phase === 'night' && T[0] > 3.5 && T[0] < 8.9) { T[0] = 8.9; ctx.NS[1] = 0; ctx.sense = 0; } else sowAt(garden.pickAt(e)); });
   $('hand').addEventListener('click', e => { const p = e.target.closest('.pk'); if (p) { S.sel = +p.dataset.i; hud(); } });
   addEventListener('keydown', e => {
     if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') { S.sel = +e.code.slice(5) - 1; hud(); }

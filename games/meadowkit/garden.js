@@ -39,6 +39,11 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
   const species = new Uint8Array(n + 1);      // 0 = nothing sown, else species + 1
   const dens = new Float32Array(n + 1), goal = new Float32Array(n + 1);
 
+  // the hexagons as overlay.wgsl draws them, for the mouse: per plot the height of the centre and of the six corners
+  // (a fan of six triangles; the corners' heights are those at `OV_SCALE` of the radius, carried on to the full radius)
+  const OV_SCALE = 0.96, HXH = new Float32Array(n * 7), CS = new Float64Array(6), SN = new Float64Array(6);
+  for (let k = 0; k < 6; k++) { const a = (k * 60 + 30) * Math.PI / 180; CS[k] = Math.cos(a); SN[k] = Math.sin(a); }
+
   // which plot a point is in -> Q[2] (or -1); the point travels in Q[0], Q[1]
   const Q = new Float64Array(4);
   function cellOf() {
@@ -82,8 +87,12 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
       half[k * 4 + 2] = HB[255];              // the potential: flowers may come to grow anywhere on the board
     }
     for (let c = 0; c < n; c++) TXO[c + 1] = TXO[c] + count[c];
-    TXO[n + 1] = TXO[n];
-    TXL = new Int32Array(TXO[n]);
+    TXO[n + 1] = TXO[n] + 1;                   // plot n, the warm-up's: one texel in the far corner of the map, where its `soft` is 0
+    TXL = new Int32Array(TXO[n + 1]);
+    for (let c = 0; c < n; c++) {
+      const h0 = terr.heightAt(CX[c], CZ[c]); HXH[c * 7] = h0;
+      for (let k = 0; k < 6; k++) HXH[c * 7 + 1 + k] = h0 + (terr.heightAt(CX[c] + CS[k] * size * OV_SCALE, CZ[c] + SN[k] * size * OV_SCALE) - h0) / OV_SCALE;
+    }
     count.fill(0);
     for (let k = 0; k < N * N; k++) { const c = texCell[k]; if (c >= 0) TXL[TXO[c] + count[c]++] = k; }
   }
@@ -118,7 +127,7 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
     set(c, sp, d) { species[c] = d > 0 ? sp + 1 : 0; dens[c] = goal[c] = d; paint(c); DR4[4] = 1; },
     // overlay: hexagon i at plot c, inner radius fraction (0 = filled), premultiplied colour.  Not for per-frame code:
     // a call with float arguments boxes them.  There, write the eight floats of api.ov yourself.
-    hex(i, c, inner, r, g, b, a, scale = 0.96) {
+    hex(i, c, inner, r, g, b, a, scale = OV_SCALE) {
       const o = i * 8, O = api.ov;
       O[o] = CX[c]; O[o + 1] = CZ[c]; O[o + 2] = size * scale; O[o + 3] = inner; O[o + 4] = r * a; O[o + 5] = g * a; O[o + 6] = b * a; O[o + 7] = a;
     },
@@ -162,7 +171,7 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
     // uploads: the dirty rectangle straight out of the engine's array
     const dst = { texture: ctx.tex.height, origin: [0, 0, 0] }, lay = { offset: 0, bytesPerRow: N * 8, rowsPerImage: N }, ext = [1, 1, 1];
     const UP = new Int32Array(7);              // x0, y0, w, h, byte offset, pending, perch bake now
-    const hf = ctx.heightField, P = new Float64Array(8);
+    const hf = ctx.heightField;
     const tanHalf = Math.tan(ctx.fovY / 2);
 
     // the plot under the mouse: march the mouse ray down to the ground
@@ -184,13 +193,32 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
         lastT = t; t += 0.25 + (y - h - LIFT) * 0.5;
       }
       api.hover[0] = -1; api.hover[1] = M[2] > 0.5 ? 1 : 0;
-      if (found && M[2] > 0.5) {
-        const tm = (t + lastT) * 0.5;
-        P[0] = cp[0] + dx * tm; P[1] = cp[2] + dz * tm;
-        api.hit[0] = P[0]; api.hit[2] = P[1];
-        Q[0] = P[0]; Q[1] = P[1]; cellOf();
-        api.hover[0] = Q[2];
+      if (!found) return;
+      const tm = (t + lastT) * 0.5;
+      Q[0] = cp[0] + dx * tm; Q[1] = cp[2] + dz * tm; cellOf();
+      const c0 = Q[2] | 0;
+      if (c0 < 0) return;
+      // The march says roughly where; the hexagons as they are drawn say which: the ray against the six triangles of
+      // that plot and of its neighbours, the nearest hit wins. (So a click takes the plot it is seen on, also on a slope.)
+      let best = -1, bt = 1e9;
+      for (let m = 0; m < 7; m++) {
+        const c = m === 0 ? c0 : NB[c0 * 6 + m - 1];
+        if (c < 0) continue;
+        const o = c * 7, hc = HXH[o], ox = cp[0] - CX[c], oy = cp[1] - hc - LIFT, oz = cp[2] - CZ[c];
+        for (let k = 0; k < 6; k++) {
+          const k2 = k === 5 ? 0 : k + 1;
+          const e1x = CS[k] * size, e1y = HXH[o + 1 + k] - hc, e1z = SN[k] * size, e2x = CS[k2] * size, e2y = HXH[o + 1 + k2] - hc, e2z = SN[k2] * size;
+          const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x, det = e1x * px + e1y * py + e1z * pz;
+          if (det > -1e-9 && det < 1e-9) continue;
+          const inv = 1 / det, u = (ox * px + oy * py + oz * pz) * inv;
+          if (u < 0 || u > 1) continue;
+          const qx = oy * e1z - oz * e1y, qy = oz * e1x - ox * e1z, qz = ox * e1y - oy * e1x, v = (dx * qx + dy * qy + dz * qz) * inv;
+          if (v < 0 || u + v > 1) continue;
+          const tt = (e2x * qx + e2y * qy + e2z * qz) * inv;
+          if (tt > 0 && tt < bt) { bt = tt; best = c; }
+        }
       }
+      if (best >= 0 && M[2] > 0.5) { api.hover[0] = best; api.hit[0] = cp[0] + dx * bt; api.hit[2] = cp[2] + dz * bt; }
     }
     api.pickNow = () => { pick(); return api.hover[0]; };      // for a key press: the plot under the mouse as it is now
     api.pickAt = e => { const r = ctx.canvas.getBoundingClientRect(), M = api.mouse; M[0] = (e.clientX - r.left) / r.width * 2 - 1; M[1] = 1 - (e.clientY - r.top) / r.height * 2; M[2] = 1; pick(); return api.hover[0]; };
@@ -199,9 +227,9 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
       update(ctx) {
         // growth
         // (plot n has no texels: the warm-up grows and fades it, so that the first real seed meets optimized code)
-        if (ctx.warm) goal[n] = dens[n] > 0.5 ? 0 : 1; else goal[n] = dens[n];
-        const step = ctx.warm ? 0.3 : ctx.hold ? 0 : ctx.dt * api.growRate;
-        for (let c = 0; c <= n; c++) {
+        if (!ctx.warm) goal[n] = dens[n]; else if (dens[n] === goal[n]) goal[n] = 1 - goal[n];       // (0 -> 0.4 -> 0.8 -> 1 and back: both ends)
+        const step = ctx.warm ? 0.4 : ctx.dt * api.growRate;
+        if (!ctx.hold) for (let c = 0; c <= n; c++) {
           const d = dens[c], g = goal[c];
           if (d === g) continue;
           let v;
@@ -209,9 +237,9 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
           if (v === g && g === 0) species[c] = 0;
           dens[c] = v; paint(c); DR4[4] = 1;            // (the perch map follows: no butterfly sits on a flower that is gone)
         }
-        SS[0] += ctx.dt;
+        if (!ctx.hold) SS[0] += ctx.dt;
         UP[6] = 0;
-        if (DR4[4] === 1 && SS[0] > 0.4 && !ctx.warm) { DR4[4] = 0; SS[0] = 0; UP[6] = 1; }
+        if (DR4[4] === 1 && SS[0] > 0.4 && !ctx.warm && !ctx.hold) { DR4[4] = 0; SS[0] = 0; UP[6] = 1; }
         UP[5] = 0;
         if (DR4[2] >= DR4[0]) {
           UP[0] = DR4[0]; UP[1] = DR4[1]; UP[2] = DR4[2] - DR4[0] + 1; UP[3] = DR4[3] - DR4[1] + 1; UP[4] = (DR4[1] * N + DR4[0]) * 8; UP[5] = 1;

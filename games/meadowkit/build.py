@@ -44,9 +44,10 @@ PATCHES = [
      "  return Cr(frame(p - vec3f(0.0, 1000.0 * step(G.game[0].y, f32(i) + 0.5), 0.0), vec3f(hv.f.x * cos(pitch)"),
     ("fauna.wgsl", r"  return Cr\(frame\(p, vec3f\(hv\.f\.x, -0\.15",
      "  return Cr(frame(p - vec3f(0.0, 1000.0 * step(G.game[0].z, f32(i) + 0.5), 0.0), vec3f(hv.f.x, -0.15"),
-    # a butterfly that is not out leaves no scent trail either (key 0 = a particle that is not drawn)
-    ("particles.wgsl", r"  p\.pos = q; p\.u = u; p\.vel = v; p\.key = 1u;\n",
-     "  p.pos = q; p.u = u; p.vel = v; p.key = u32(G.homes[b].w >= 0.5);\n"),
+    # a butterfly that is not out leaves no scent trail either: its particles rest (key 0 = not drawn), without the
+    # birth and catch-up that a key of 0 would otherwise ask for every frame
+    ("particles.wgsl", r"(  let b = j / select\(2u \* KP, KQ, loose\);\n)",
+     r"\1  if (G.homes[b].w < 0.5) { p.key = 0u; return p; }\n"),
     # seen from above, what is sown has to read as colour: the ground's far flower tint, in the sown species' colour
     ("ground.wgsl", r"grass \+= flowerTint\(ns, sw\) \* \(d\.b \* FLOWER_FAR\);",
      "{ let sown = sownAt(xz);\n"
