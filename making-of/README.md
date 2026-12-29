@@ -45,6 +45,7 @@ Times are Swedish time (CET).
 | 23:00 | A Claude Opus reviewer finds eight real faults in the play tool, three of which would have changed the games under the judges: timers, sound and CSS animations ran on through the freeze. Fixed and tried on a test page before any judge plays. |
 | 23:02 | The cosy builder pitches Wishing Meadow and A Meadow Year. |
 | 23:03 | The Codex judge reports from the laptop: the meadow renders, at 8–9 frames per second on the integrated GPU. A second Codex judge is tried on the machine with the GTX 1070. |
+| 23:08 | The action builder pitches Last Light and Kaleidoscope. Eight of ten prototypes are in; Codex's two have arrived as files, without their pitch. |
 
 ## The pitches
 
@@ -129,6 +130,31 @@ Why it is fun, says the builder: "the meadow does most of it itself, so you nudg
 
 Clip: [media/clips/pitch-meadow-year.mp4](media/clips/pitch-meadow-year.mp4) (22 s).
 
+### Last Light (Claude Fable 5.2, the action builder)
+
+*Arcade: a flying course against the clock.*
+
+The sun is going down, and every ring of light you fly through holds the daylight a little longer. You are a blue morpho, seen from behind.
+
+Why it is fun, says the builder: "the flying is the verb: beat the wings to climb, let go to glide (height becomes speed), fold them and dive." Rings in a row give a multiplier and a tail wind, the middle of a ring is a "perfect", skimming the grass tops is a bonus. Miss, and the chain breaks and dusk creeps closer; when the light is gone the scene's real night has come. The course is always the same, "so you learn it and want to beat your record: one more time".
+
+![Last Light: three rings in a row](media/pitch/last-light-2-rings.jpg)
+![Last Light: the light is gone](media/pitch/last-light-3-end-at-night.jpg)
+
+Clip: [media/clips/pitch-last-light.mp4](media/clips/pitch-last-light.mp4) (16 s).
+
+### Kaleidoscope (Claude Fable 5.2, the action builder)
+
+*Action: gather and flee. A group of butterflies is called a kaleidoscope.*
+
+Wake sleeping butterflies in the meadow and lead the swarm home to the oak before night, while kites hunt whoever flies last. A group of n brought home gives n(n+1)/2 × 100 points, "so you want to gather just one more before you go home, and the bigger the swarm, the more the kites have to take". A kite is announced (a whistle, a red arrow, "a kite is diving!"), and you save yourself by diving into the grass, in under the oak, or turning hard at the last moment.
+
+![Kaleidoscope: thirteen follow you, and a kite is diving](media/pitch/kaleidoscope-2-swarm-kite-diving.jpg)
+![Kaleidoscope: pillars of light over the sleepers](media/pitch/kaleidoscope-3-light-columns.jpg)
+![Kaleidoscope: the ring of light under the oak is home](media/pitch/kaleidoscope-4-home-ring.jpg)
+
+Clip: [media/clips/pitch-kaleidoscope.mp4](media/clips/pitch-kaleidoscope.mp4) (18 s).
+
 ## The jury
 
 *Not yet convened. It starts at 01:00 at the latest, with what is live then.*
@@ -159,6 +185,9 @@ The judges' brief is in [jury/brief.md](jury/brief.md).
   ![Wishing Meadow: the first screenshot](media/pitch/wishing-meadow-blooper-first-screenshot-was-night.jpg)
 - **Three secret bits** (cosy builder). The meadow's flowers are placed entirely by shaders from a noise field, so at first the player could not choose a species at all. The way out: a three-bit code hidden in the lowest bits of the ground's "variation" channel. "The meadow noticed nothing."
 - **Seedling** (cosy builder). A randomly clicking test bot played all five days of Wishing Meadow and was ranked "Seedling", with 0 of 12 visitors. In A Meadow Year the bot's only moon-bell died in the first spring, every time.
+- **The invisible swarm** (action builder, Kaleidoscope). The HUD said, proudly, "5 butterflies follow you" over an empty meadow. The followers flew obediently in a line behind the butterfly, which is to say behind the camera.
+- **A black dash in the sky** (action builder). Over every sleeping butterfly hung a small black stroke. It was `pow()` of a negative number at the top of the light pillar: NaN, which becomes a black pixel.
+- **The infinite butterfly factory** (action builder, Kaleidoscope). Rigged to pose for a picture with "at least" nine followers, the demo bot flew back and forth through the home ring and brought home 7 781 butterflies for 3.9 million points in half a minute.
 - **The producer misses the button.** The play tool's first click on *Take Command of the Wind* landed 28 pixels below it. Six frames of a title screen followed, with butterflies drifting politely behind it.
 
 ## Media
