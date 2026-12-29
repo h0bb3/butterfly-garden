@@ -80,7 +80,9 @@ export function flyStep(cam, dt, frozen) {
 // ---------------- sound ----------------
 // Tones go into the meadow's own AudioContext (src/audio.js builds it on the first key or click), so M mutes them too.
 let rev = null;
+export const QUIET = new Uint8Array(1);            // 1: no tone sounds (while the warm-up rehearses the game)
 export function tone(freq, dur, gain, type, when, pan) {
+  if (QUIET[0]) return;
   const a = window.BG && BG.audio && BG.audio();
   if (!a || !a.ac || a.ac.state !== 'running') return;
   const ac = a.ac, t = ac.currentTime + (when || 0), o = ac.createOscillator(), g = ac.createGain(), p = new StereoPannerNode(ac, { pan: pan || 0 });
@@ -104,6 +106,7 @@ export const clock = s => { s = Math.max(0, s | 0); return (s / 60 | 0) + ':' + 
 
 // A small random generator with a seed (?seed=), so a run can be played again as it was.
 export function rng(seed) {
-  let s = seed >>> 0 || 1;
+  let s = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) >>> 0) || 1;      // seeds 1, 2, 3 ... must not give nights that are alike
+  for (let i = 0; i < 8; i++) { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; }
   return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }

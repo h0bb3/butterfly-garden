@@ -14,7 +14,7 @@ import { createParticles } from '../../src/particles.js';
 import { createAudio } from '../../src/audio.js';
 import { ROCKS } from '../../src/core/world.js';
 import { createGlow, SP, LT, N } from '../nightkit/glow.js';
-import { HELD, EVQ, EVN, setupInput, setupFlight, flyStep, tone, el, show, text, html, clock, rng, HQ, ground } from '../nightkit/kit.js';
+import { HELD, EVQ, EVN, QUIET, setupInput, setupFlight, flyStep, tone, el, show, text, html, clock, rng, HQ, ground } from '../nightkit/kit.js';
 
 const Q = new URLSearchParams(location.search);
 const rand = rng(+Q.get('seed') || (Math.random() * 1e9) | 0);
@@ -29,8 +29,9 @@ const KD = new Int8Array(NW), CAUGHT = new Int8Array(NW), SEEN = new Int8Array(N
 const POS = new Float64Array(NW * 3), FOL = new Float64Array(NW * 3), GLT = new Float64Array(NW), PH = new Float64Array(NW), RUN = new Float64Array(NW * 4);   // RUN: from x, z, until, since
 const PU = new Float64Array(NPULSE * 6);          // pulses: x, y, z, radius now, radius before (radius < 0: free), how far it will go
 // the game: 0 started, 1 caught, 2 pulses, 3 won, 4 texts to redraw, 5 live, 6..8 caught of each kind, 9 fact shown (bits)
-const GS = new Int32Array(12);
-const GT = new Float64Array(8);                   // 0 began, 1 won, 2 last pulse, 3 x before, 4 z before, 5 my speed
+const GS = new Int32Array(14);                   // 11 the second the clock shows
+const RH = new Int32Array(1);                    // steps of the rehearsal
+const GT = new Float64Array(8);                   // 0 began, 1 won, 2 last pulse, 3 x before, 4 z before, 5 my speed, 6 the last hint, 7 now
 
 function reset(ctx) {
   GS.fill(0); GT.fill(0); GT[2] = -9;
@@ -50,7 +51,6 @@ function reset(ctx) {
   }
 }
 function chime(i, ctx, soft) {
-  if (!GS[5]) return;
   const dx = POS[i * 3] - ctx.camPos[0], dz = POS[i * 3 + 2] - ctx.camPos[2], d = Math.sqrt(dx * dx + dz * dz);
   const pan = Math.max(-1, Math.min(1, (dx * ctx.camRight[0] + dz * ctx.camRight[2]) / (d + 3))), g = (soft ? 0.08 : 0.22) / (1 + d * d / 500), hz = KIND[KD[i]].hz;
   tone(hz, 0.5, g, 'sine', 0, pan); tone(hz * 1.5, 0.7, g * 0.6, 'sine', 0.09, pan);
@@ -66,32 +66,58 @@ function drawBook() {
   if (!GS[9]) s += '<div style="color:#9aa3b8">Nothing yet. The three kinds do not behave alike: what you see one of them do is written here.</div>';
   html('book', s);
 }
-const hint = s => { text('top', s); GT[6] = performance.now(); };
+const STEP = [0.5, 0.625, 0.75, 1];
+const hint = s => { text('top', s); GT[6] = GT[7]; };
 function learn(kd) { if (!(GS[9] & (1 << kd))) { GS[9] |= 1 << kd; GS[4] |= 2; } }
 function menu(body) { html('menuin', body); show('menu', true); }
+function toggleBook() { if (!GS[5]) return; const b = el('book'); b.style.display = b.style.display === 'none' ? '' : 'none'; }
+function again() { if (GS[5]) location.reload(); }
+function endScreen() {
+  if (!GS[5]) return;
+  const n = GS[2], stars = n <= PAR ? 3 : n <= PAR + 9 ? 2 : 1;
+  menu(`<h1>Dawn</h1><p>All nine glow-worms fly with you.</p><p style="font-size:30px;color:#f3cf7a">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${n} ring${n === 1 ? '' : 's'} of light &nbsp;·&nbsp; ${clock(GT[1] - GT[0])}</p><p>Three stars for ${PAR} rings or fewer. Another night they hide somewhere else.</p><p class="go"><kbd>R</kbd> play another night</p>`);
+}
+// The engine's warm-up calls control() thousands of times before the player comes.  Then this plays whole nights by a
+// script: rings from near and far, low and high, a rush at every glow-worm, a look from above, a catch.  Every branch of
+// control() has to be taken here: the first time V8 meets one it has not seen it throws the optimized code away, and
+// until it has optimized again every number is boxed (kilobytes of garbage a frame).
+function rehearse(cam, ctx) {
+  const n = RH[0]++, ph = n % 120, slot = (n / 120) | 0, i = slot % NW, mode = ((slot / NW) | 0) % 3, j = i * 3;
+  if (n === 0 || (GS[3] === 2 && ph === 0)) reset(ctx);
+  if (!GS[0]) EVQ[EVN[0]++] = 9;
+  let put = 0;
+  if (ph === 0) { cam[0] = POS[j] + (mode === 0 ? 30 : 20); cam[1] = POS[j + 1] + (mode === 2 ? 8 : 0.6); cam[2] = POS[j + 2]; EVQ[EVN[0]++] = 1; put = 1; }
+  else if (ph === 70 && mode === 0) { cam[1] = POS[j + 1] + 20; EVQ[EVN[0]++] = 1; EVQ[EVN[0]++] = 4; }
+  else if (ph === 90) { cam[0] = POS[j]; cam[1] = POS[j + 1] + 3.5; cam[2] = POS[j + 2]; put = 1; }
+  else if (ph === 100 && mode < 2) { cam[0] = POS[j] + 9; cam[1] = POS[j + 1] + 0.5; cam[2] = POS[j + 2]; }
+  else if (ph === 110 && mode === 2) { cam[0] = POS[j]; cam[1] = POS[j + 1] + 0.5; cam[2] = POS[j + 2]; put = 1; EVQ[EVN[0]++] = 8; }
+  if (put) { GT[3] = cam[0]; GT[4] = cam[2]; GT[5] = 0; }
+}
 
 const game = {
   control(cam, ctx) {
     const dt = ctx.dt, t = ctx.time, live = GS[5];
     flyStep(cam, dt, live && !GS[0]);
+    GT[7] = t;
+    if (!live) rehearse(cam, ctx);
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]), rx = Math.cos(cam[3]), rz = Math.sin(cam[3]);
     const vx = cam[0] - GT[3], vz = cam[2] - GT[4];
     GT[5] += ((dt > 1e-4 ? Math.sqrt(vx * vx + vz * vz) / dt : 0) - GT[5]) * 0.2; GT[3] = cam[0]; GT[4] = cam[2];
     for (let e = 0; e < EVN[0]; e++) {
       const a = EVQ[e];
-      if (!GS[0]) { if (a === 9 || a === 1) { GS[0] = 1; GT[0] = t; if (live) { show('menu', false); hint('It is dark, and they are hiding. Send out a ring of light (Space).'); } } continue; }
-      if (a === 8 && live) location.reload();
+      if (!GS[0]) { if (a === 9 || a === 1) { GS[0] = 1; GT[0] = t; show('menu', false); hint('It is dark, and they are hiding. Send out a ring of light (Space).'); } continue; }
+      if (a === 8) again();
       if (GS[3]) continue;
       if (a === 1 && t - GT[2] > 1.2) {                       // a ring of light
         for (let p = 0; p < NPULSE; p++) if (PU[p * 6 + 3] < 0) {
           HQ[0] = cam[0]; HQ[1] = cam[2]; ground();
           PU[p * 6] = cam[0]; PU[p * 6 + 1] = HQ[2]; PU[p * 6 + 2] = cam[2]; PU[p * 6 + 3] = 0.5; PU[p * 6 + 4] = 0;
-          { const h = cam[1] - HQ[2], k = h < 2 ? 1 : h > 14 ? 0 : 1 - (h - 2) / 12; PU[p * 6 + 5] = RMIN + (RMAX - RMIN) * k; if (live && k < 0.6 && !(GS[10] & 1)) { GS[10] |= 1; hint('From up here the ring soon fades. It runs along the ground: send it from low down and it goes far.'); } }
+          { const h = cam[1] - HQ[2], k = h < 2 ? 1 : h > 14 ? 0 : 1 - (h - 2) / 12; PU[p * 6 + 5] = RMIN + (RMAX - RMIN) * k; if (k < 0.6 && !(GS[10] & 1)) { GS[10] |= 1; hint('From up here the ring soon fades. It runs along the ground: send it from low down and it goes far.'); } }
           GS[2]++; GT[2] = t;
-          if (live) { tone(110, 0.9, 0.3, 'sine', 0, 0); tone(220, 0.5, 0.12, 'triangle', 0, 0); if (GS[2] === 1) hint('Watch where the ring passes. Something that glints wants to be found: fly to it.'); }
+          tone(110, 0.9, 0.3, 'sine', 0, 0); tone(220, 0.5, 0.12, 'triangle', 0, 0); if (GS[2] === 1) hint('Watch where the ring passes. Something that glints wants to be found: fly to it.');
           break;
         }
-      } else if (a === 4 && live) { const b = el('book'); b.style.display = b.style.display === 'none' ? '' : 'none'; }
+      } else if (a === 4) toggleBook();
     }
     EVN[0] = 0;
     let ns = 0, nl = 0;
@@ -127,23 +153,24 @@ const game = {
         if (PU[o + 3] < 0) continue;
         const ex = POS[j] - PU[o], ez = POS[j + 2] - PU[o + 2], d = Math.sqrt(ex * ex + ez * ez);
         if (d > PU[o + 4] && d <= PU[o + 3]) {
-          if (kd === 1 && d < SHY) { HUSH[i]++; if (SEEN[i]) { learn(1); if (live && HUSH[i] === 1) hint('An amber one answered here before. Now your light starts close by, and it stays dark.'); } }
+          if (kd === 1 && d < SHY) { HUSH[i]++; if (SEEN[i]) { learn(1); if (HUSH[i] === 1) hint('An amber one answered here before. Now your light starts close by, and it stays dark.'); } }
           else { GLT[i] = t; SEEN[i] = 1; chime(i, ctx, 0); }
         }
       }
       // the blue ones bolt from what comes fast
       if (kd === 2 && t > RUN[i * 4 + 2] && dd < 100 && GT[5] > 6.5) {
-        const d = Math.sqrt(dx * dx + dz * dz) + 1e-3, nx = POS[j] + dx / d * 13, nz = POS[j + 2] + dz / d * 13, r = Math.sqrt(nx * nx + nz * nz), s = r > 85 ? 85 / r : 1;
+        const d = Math.sqrt(dx * dx + dz * dz) + 1e-3, nx = POS[j] + dx / d * 13, nz = POS[j + 2] + dz / d * 13, r = Math.sqrt(nx * nx + nz * nz), s = Math.min(1, 85 / r);
         RUN[i * 4] = POS[j]; RUN[i * 4 + 1] = POS[j + 2]; RUN[i * 4 + 2] = t + 1.1; RUN[i * 4 + 3] = t;
         POS[j] = nx * s; POS[j + 2] = nz * s; HQ[0] = POS[j]; HQ[1] = POS[j + 2]; ground(); POS[j + 1] = HQ[2] + 0.35;
         GLT[i] = t + 0.6; SEEN[i] = 1; learn(2);
-        if (live) { tone(1400, 0.25, 0.1, 'triangle', 0, 0); tone(900, 0.3, 0.08, 'triangle', 0.12, 0); hint('Something blue darted off through the grass. You came at it fast.'); }
+        tone(1400, 0.25, 0.1, 'triangle', 0, 0); tone(900, 0.3, 0.08, 'triangle', 0.12, 0); hint('Something blue darted off through the grass. You came at it fast.');
       }
       // caught?
       if (dx * dx + dz * dz < CATCH * CATCH && dy > -3.2 && dy < 1 && GS[0] && !GS[3] && t > RUN[i * 4 + 2]) {
         CAUGHT[i] = 1; GS[1]++; GS[6 + kd]++; FOL[j] = POS[j]; FOL[j + 1] = POS[j + 1]; FOL[j + 2] = POS[j + 2]; GS[4] |= 1;
         if (kd === 0 || GS[6 + kd] >= 2) learn(kd);
-        if (live) { for (let k = 0; k < 4; k++) tone(KIND[kd].hz * [0.5, 0.625, 0.75, 1][k], 0.25, 0.14, 'sine', k * 0.09, 0); hint(GS[1] >= NW ? 'That was the last of them.' : `Found: ${kd === 1 ? 'an' : 'a'} ${KIND[kd].name} one. It flies with you.  ${NW - GS[1]} still hide${NW - GS[1] === 1 ? 's' : ''}.`); }
+        for (let k = 0; k < 4; k++) tone(KIND[kd].hz * STEP[k], 0.25, 0.14, 'sine', k * 0.09, 0);
+        hint(GS[1] >= NW ? 'That was the last of them.' : `Found: ${kd === 1 ? 'an' : 'a'} ${KIND[kd].name} one. It flies with you.  ${NW - GS[1]} still hide${NW - GS[1] === 1 ? 's' : ''}.`);
         if (GS[1] >= NW) { GS[3] = 1; GT[1] = t; ctx.NS[1] = 0; }
         continue;
       }
@@ -180,20 +207,16 @@ const game = {
       const q = nl * 8, f = 2 + 14 * Math.exp(-(t - GT[2]) * 3);
       LT[q] = cam[0] + fx * 0.7; LT[q + 1] = cam[1] + fy * 0.7 - 0.2; LT[q + 2] = cam[2] + fz * 0.7; LT[q + 3] = 5; LT[q + 4] = 2.2 * f; LT[q + 5] = 1.5 * f; LT[q + 6] = 0.7 * f; LT[q + 7] = 0; nl++;
     }
-    if (GS[0] || !live) { N[0] = ns; N[1] = nl; } else { N[0] = 0; N[1] = 0; }
-    if (!live) return;
+    if (GS[0] && live) { N[0] = ns; N[1] = nl; } else { N[0] = 0; N[1] = 0; }
     if (GS[4] & 2) drawBook();
-    if (GS[4] || (GS[0] && !GS[3] && (ctx.frame & 15) === 0)) drawStat(GS[3] ? GT[1] : t);
-    if (GS[0] && !GS[3] && (ctx.frame & 31) === 0 && performance.now() - GT[6] > 9000) text('top', '');
+    const sec = (GS[3] ? GT[1] - GT[0] : t - GT[0]) | 0;            // the clock is written when its second changes, not every frame
+    if (GS[4] || (GS[0] && sec !== GS[11])) { GS[11] = sec; drawStat(GS[3] ? GT[1] : t); }
+    if (GS[0] && !GS[3] && GT[6] >= 0 && t - GT[6] > 9) { GT[6] = -1; text('top', ''); }
     GS[4] = 0;
-    if (GS[3] === 1 && t - GT[1] > 5) {
-      GS[3] = 2;
-      const n = GS[2], stars = n <= PAR ? 3 : n <= PAR + 9 ? 2 : 1;
-      menu(`<h1>Dawn</h1><p>All nine glow-worms fly with you.</p><p style="font-size:30px;color:#f3cf7a">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${n} ring${n === 1 ? '' : 's'} of light &nbsp;·&nbsp; ${clock(GT[1] - GT[0])}</p><p>Three stars for ${PAR} rings or fewer. Another night they hide somewhere else.</p><p class="go"><kbd>R</kbd> play another night</p>`);
-    }
+    if (GS[3] === 1 && t - GT[1] > 5) { GS[3] = 2; endScreen(); }
   },
   begin(cam, ctx) {
-    reset(ctx);
+    reset(ctx); QUIET[0] = 0; text('top', ''); document.body.classList.remove('warm');
     ctx.NS[0] = ctx.NS[1] = 1; ctx.sense = 0.25;
     cam.fill(0); cam[0] = 14; cam[2] = 21; HQ[0] = 14; HQ[1] = 21; ground(); cam[1] = HQ[2] + 2.2; cam[3] = Math.atan2(-14, 21) + 0.25; cam[4] = -0.08;
     GT[3] = cam[0]; GT[4] = cam[2];
@@ -209,4 +232,5 @@ const game = {
 setupInput(el('c'), { Space: 1, Tab: 4, KeyR: 8, Enter: 9 }, [1, 1]);
 el('menu').addEventListener('click', () => { if (EVN[0] < 64) EVQ[EVN[0]++] = 9; el('c').requestPointerLock(); });
 addEventListener('keydown', e => { if (e.code === 'Enter' && !document.pointerLockElement) el('c').requestPointerLock(); });
+QUIET[0] = 1;
 start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles, createAudio, createGlow, ctx => { setupFlight(ctx); return null; }], game);

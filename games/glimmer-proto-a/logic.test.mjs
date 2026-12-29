@@ -1,0 +1,35 @@
+// node games/glimmer-proto-a/logic.test.mjs : the tongues of 3000 nights. The examples of every pair single out its rule, no answer
+// is longer than ten flashes or the call itself, and no two lonely fireflies of a kind call alike.
+import fs from 'fs';
+const src = fs.readFileSync('games/glimmer-proto-a/main.js', 'utf8');
+const a = src.indexOf('const Q = new URLSearchParams'), b = src.indexOf('const game = {');
+const body = src.slice(a, b);
+const { rng } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync('games/nightkit/kit.js', 'utf8').match(/export function rng[\s\S]*?\n}/)[0]));
+let bad = 0, maxLen = 0; const hist = {};
+for (let seed = 1; seed <= 3000; seed++) {
+  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document',
+    body + '; reset({ heightAt: () => 0 }); return { RULE, EX, CB, CL, ROLE, SPC, PLACES, rule, R2, NP, CALLER, LONELY, RULE_TEXT, elderCall, GS, newCall };');
+  const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {});
+  const ans = (k, bits, len) => { g.rule(k, bits, len); return g.R2[0] + ':' + g.R2[1]; };
+  hist[g.RULE[1] + ',' + g.RULE[2]] = (hist[g.RULE[1] + ',' + g.RULE[2]] || 0) + 1;
+  for (let i = 0; i < g.NP; i++) {
+    const sp = g.SPC[i];
+    if (g.ROLE[i] === g.CALLER) {
+      // which plain rules (and which pairs of them) explain all three examples?
+      const fits = [];
+      for (let o = 0; o < 8; o++) { let ok = true; for (let k = 0; k < 3; k++) if (ans(o, g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1]) !== ans(g.RULE[sp], g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1])) ok = false; if (ok) fits.push(o); }
+      const plain = g.RULE[sp] < 10;
+      if (plain && (fits.length !== 1 || fits[0] !== g.RULE[sp])) { bad++; if (bad < 8) console.log('seed', seed, 'species', sp, 'rule', g.RULE[sp], 'also explained by', fits); }
+      if (!plain && fits.length) { bad++; if (bad < 8) console.log('seed', seed, 'violet', g.RULE[sp], 'is the same as plain', fits); }
+      for (let k = 0; k < 3; k++) { g.rule(g.RULE[sp], g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] < 1) { bad++; console.log('empty answer', seed); } }
+    }
+    if (g.ROLE[i] === g.LONELY) {
+      g.rule(g.RULE[sp], g.CB[i], g.CL[i]); maxLen = Math.max(maxLen, g.R2[1]);
+      if (g.R2[1] > 10 || g.R2[1] < 1) { bad++; console.log('answer length', g.R2[1], 'seed', seed); }
+      if (g.R2[0] === g.CB[i] && g.R2[1] === g.CL[i] && sp > 0) { bad++; if (bad < 8) console.log('seed', seed, 'the answer is the call itself, species', sp, g.RULE[sp]); }
+      for (let k = 0; k < i; k++) if (g.ROLE[k] === g.LONELY && g.SPC[k] === sp && g.CB[k] === g.CB[i] && g.CL[k] === g.CL[i]) { bad++; if (bad < 8) console.log('seed', seed, 'two lonely with the same call'); }
+    }
+  }
+  for (let st = 0; st < 3; st++) { g.GS[4] = st; g.elderCall(g.NP - 1); g.rule(g.RULE[g.SPC[g.NP - 1]], g.CB[g.NP - 1], g.CL[g.NP - 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] > 10) { bad++; console.log('elder answer too long', seed); } }
+}
+console.log('seeds 3000, problems', bad, 'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
