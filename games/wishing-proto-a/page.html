@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wishing Meadow (prototype A)</title><meta name="robots" content="noindex">
+<style>
+html,body{margin:0;height:100%;background:#0b0f0a;overflow:hidden;font:15px/1.45 Georgia,serif;color:#f6efdc;user-select:none}
+canvas{width:100vw;height:100vh;display:block;outline:0}
+#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#0b0f0aa8;transition:opacity .6s;text-shadow:0 1px 10px #000c}
+#o.off{opacity:0;pointer-events:none}
+#o b{font:italic 400 52px/1.15 Georgia,serif;display:block;margin-bottom:.2em}
+#o .box{max-width:640px;padding:0 24px}#o p{margin:.55em 0}#o kbd{font:13px monospace;background:#fff2;border-radius:4px;padding:1px 6px}
+button{font:inherit;color:#1b1608;background:#f3cf7a;border:0;border-radius:22px;padding:10px 26px;margin:14px 6px 0;cursor:pointer}button:hover{background:#ffe19a}
+.nx a{color:#f3cf7a;margin:0 12px}
+#h{position:fixed;left:10px;bottom:8px;color:#fffd;font:12px/1.45 monospace;white-space:pre;pointer-events:none;text-shadow:0 0 4px #000}
+.hud{position:fixed;pointer-events:none;text-shadow:0 1px 6px #000d}
+#top{left:18px;top:14px;font-size:17px}#top span{margin-right:22px}#top i{font-style:normal;color:#f3cf7a;font-size:21px}
+#wishes{right:16px;top:14px;width:290px}
+.wish{background:#0d120bb8;border:1px solid #f3cf7a55;border-radius:10px;padding:9px 12px;margin-bottom:9px}
+.wish u{text-decoration:none;color:#f3cf7a;font-size:16px}.wish small{display:block;opacity:.85}.wish em{float:right;font-style:normal;color:#bfe6a0}
+.wish.done{border-color:#bfe6a0;background:#1c2a12d0}
+#hand{left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:12px;pointer-events:auto}
+.pk{width:104px;padding:9px 6px 7px;text-align:center;border-radius:10px;background:#0d120bc8;border:2px solid #fff3;cursor:pointer}
+.pk.sel{border-color:#f3cf7a;background:#2a2410e0;transform:translateY(-6px)}
+.pk div{width:34px;height:34px;border-radius:50%;margin:0 auto 5px;box-shadow:0 0 12px #000a inset}.pk small{opacity:.6}
+#toast{left:50%;top:22%;transform:translateX(-50%);font:italic 26px Georgia,serif;opacity:0;transition:opacity .5s;text-align:center}
+body.tour .hud:not(#toast){display:none}
+#help{left:18px;bottom:16px;opacity:.75;font-size:13px}
+</style></head>
+<body><canvas id="c" tabindex="0"></canvas>
+<div class="hud" id="top"></div><div class="hud" id="wishes"></div><div class="hud" id="hand"></div><div class="hud" id="toast"></div>
+<div class="hud" id="help">WASD move · wheel zoom · Q / E or right-drag turn · 1 2 3 choose seeds · click to sow · N peek at night</div>
+<div id="o"><div class="box"><b>Wishing Meadow</b><span id="m">waking the meadow&hellip;</span><div id="menu"></div></div></div><div id="h"></div>
+<script>__JS__</script></body></html>
