@@ -155,8 +155,8 @@ def play(folder, url, base):
         early, late = page.evaluate("[early, late]")
         # one call as the sound is built, so it did wake early; then nothing until the page is ready
         ok(early == 1 and len(late) > 50, "a key press while it loads: silent until it is ready, then sound", [early, len(late)])
-        # the second value of the mix, the pitch of the wind: 260 + 300 x gust (at most 1.03) + 900 x speed / 12 m/s
-        ok(len(late) > 1 and late[1] < 570, "a key press while it loads: the sound starts at rest", late[:2])
+        # of the mix, the second value is the pitch of the wind, 260 + 300 x gust + 900 x speed / 12 m/s, and the fourth 1500 + 1400 x gust
+        ok(len(late) > 3 and abs(late[1] - (260 + 300 * (late[3] - 1500) / 1400)) < 0.01, "a key press while it loads: the sound starts at rest", late[:4])
         alive(page, errors, "a key press while it loads")
         page.context.close()
 
