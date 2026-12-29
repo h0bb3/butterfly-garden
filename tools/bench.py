@@ -7,7 +7,7 @@
                                                         scene saves without it (a few minutes); writes modules.json and modules.md
   python tools/bench.py meadow.html --flight            the full scripted 60 s fly-through in real time (headed window; headless
                                                         where there is no display), writes frame log CSV + JSON summary
-All output goes to --out (default build/bench).
+All reports go to --out (default build/bench).
 
 All numbers are for 2560x1440 unless --size is given. Uses the lock of this checkout (build/.gpu.lock) so results are not
 disturbed by its other capture/bench jobs. Other programs on the GPU still disturb them: compare numbers of one run, not of two days.
@@ -27,8 +27,12 @@ QUICK_JS = """async ([frames, rounds]) => {
   const res = [];
   const views = [...Array(6).keys()].map(i => ({pose: i})).concat([{flight: 14}, {flight: 27}, {flight: 47}]);
   // once the GPU is lost its timestamps never come: stop then, instead of waiting for them for ever
-  const lost = new Promise((_, no) => setInterval(() => BG.error && no(new Error(BG.error)), 500));
-  const go = p => Promise.race([p, lost, new Promise((_, no) => setTimeout(no, 120000, new Error('no answer from the GPU for 120 s')))]);
+  let n = -1, since = 0;
+  const lost = new Promise((_, no) => setInterval(() => {
+    if (BG.frameCount() !== n) { n = BG.frameCount(); since = performance.now(); }
+    if (BG.error) no(new Error(BG.error)); else if (performance.now() - since > 60000) no(new Error('no new frame for 60 s'));
+  }, 500));
+  const go = p => Promise.race([p, lost]);
   for (const v of views) {
     await go(BG.shot({...v, warm: 30, type: 'image/jpeg', quality: 0.1}));
     const r = [];
@@ -307,8 +311,8 @@ def flight(b, html, w, h, out, gc, mode):
         raf = [e for e in events if e.get("name") == "FireAnimationFrame"]
         key = max(((e["pid"], e["tid"]) for e in raf), key=lambda k: sum(1 for e in raf if (e["pid"], e["tid"]) == k)) if raf else None
         ts = sorted(e["ts"] for e in raf if (e["pid"], e["tid"]) == key) if key else []
-        # about the measured 60 s: the last 61.5 s of animation frames. The end is noticed up to 2 s late, so that
-        # much of the start may be missing and as much after the flight counted
+        # about the measured 60 s: the last 61.5 s of animation frames. The end is noticed 0 to 2 s late, so the window may
+        # reach 1.5 s into the frames before the flight, or miss its first 0.5 s and hold up to 2 s after it
         lo, hi = (ts[-1] - 61.5e6, ts[-1]) if ts else (0, 0)
         gcs = [e for e in events if e.get("name") in ("MinorGC", "MajorGC") and e.get("ph") == "X" and (e["pid"], e["tid"]) == key and lo <= e["ts"] <= hi]
         r["gc"] = {"minor": sum(1 for g in gcs if g["name"] == "MinorGC"), "major": sum(1 for g in gcs if g["name"] == "MajorGC"),
