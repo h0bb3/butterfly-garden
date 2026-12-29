@@ -24,17 +24,17 @@ const KIND = [
   { name: 'amber', css: '#ffb23d', col: [1.0, 0.55, 0.1], hz: 660, fact: 'Amber glow-worms hide from a light that starts near them. They only answer a ring that has come a long way.' },
   { name: 'blue', css: '#6fb4ff', col: [0.28, 0.55, 1.0], hz: 1175, fact: 'Blue glow-worms bolt when something rushes at them. Drift in slowly and they stay.' },
 ];
-const NW = 9, PER = 3, NPULSE = 3, RSPEED = 17, RMAX = 95, SHY = 26, CATCH = 1.5;
+const NW = 9, PER = 3, NPULSE = 3, RSPEED = 17, RMAX = 60, RMIN = 16, SHY = 22, CATCH = 1.7, PAR = 14;
 const KD = new Int8Array(NW), CAUGHT = new Int8Array(NW), SEEN = new Int8Array(NW), HUSH = new Int8Array(NW);
 const POS = new Float64Array(NW * 3), FOL = new Float64Array(NW * 3), GLT = new Float64Array(NW), PH = new Float64Array(NW), RUN = new Float64Array(NW * 4);   // RUN: from x, z, until, since
-const PU = new Float64Array(NPULSE * 5);          // pulses: x, y, z, radius now, radius before (radius < 0: free)
+const PU = new Float64Array(NPULSE * 6);          // pulses: x, y, z, radius now, radius before (radius < 0: free), how far it will go
 // the game: 0 started, 1 caught, 2 pulses, 3 won, 4 texts to redraw, 5 live, 6..8 caught of each kind, 9 fact shown (bits)
 const GS = new Int32Array(12);
-const GT = new Float64Array(6);                   // 0 began, 1 won, 2 last pulse, 3 x before, 4 z before, 5 my speed
+const GT = new Float64Array(8);                   // 0 began, 1 won, 2 last pulse, 3 x before, 4 z before, 5 my speed
 
 function reset(ctx) {
   GS.fill(0); GT.fill(0); GT[2] = -9;
-  for (let p = 0; p < NPULSE; p++) PU[p * 5 + 3] = -1;
+  for (let p = 0; p < NPULSE; p++) PU[p * 6 + 3] = -1;
   for (let i = 0; i < NW; i++) {
     KD[i] = (i / PER) | 0; CAUGHT[i] = 0; SEEN[i] = 0; HUSH[i] = 0; GLT[i] = -99; PH[i] = rand() * 6.283; RUN[i * 4 + 2] = -9;
     for (let n = 0; n < 400; n++) {            // somewhere in the meadow, not too near another, the oak, a boulder or where the game begins
@@ -42,7 +42,7 @@ function reset(ctx) {
       let ok = Math.hypot(x - 14, z - 21) > 12 + (KD[i] ? 16 : 0);
       for (let k = 0; k < i; k++) if (Math.hypot(x - POS[k * 3], z - POS[k * 3 + 2]) < 17) ok = false;
       for (const R of ROCKS) if (Math.hypot(x - R[0], z - R[1]) < R[2] + 1.5) ok = false;
-      if (i === 0 && r > 34) ok = false;       // the first green one is near: the first ring finds something
+      if (i === 0 && Math.hypot(x - 14, z - 21) > 30) ok = false;       // the first green one is near: the first ring finds something
       POS[i * 3] = x; POS[i * 3 + 2] = z;
       if (ok) break;
     }
@@ -58,15 +58,16 @@ function chime(i, ctx, soft) {
 function drawStat(t) {
   let s = '';
   for (let k = 0; k < 3; k++) s += `<span style="color:${KIND[k].css}">${'●'.repeat(GS[6 + k])}${'○'.repeat(PER - GS[6 + k])}</span> &nbsp;`;
-  html('stat', `${s}<br>rings of light sent  ${GS[2]}<br>${clock(t - GT[0])}`);
+  html('stat', `${s}<br>rings of light sent  ${GS[2]}  <span style="color:#9aa3b8">(★★★ up to ${PAR})</span><br>${clock(t - GT[0])}`);
 }
 function drawBook() {
   let s = '<h4>What you have learnt</h4>';
   for (let k = 0; k < 3; k++) if (GS[9] & (1 << k)) s += `<div class="ln" style="color:${KIND[k].css}">${KIND[k].fact}</div>`;
-  if (!GS[9]) s += '<div style="color:#9aa3b8">Nothing yet. Catch a glow-worm and you will know how its kind behaves, if you have not worked it out before.</div>';
+  if (!GS[9]) s += '<div style="color:#9aa3b8">Nothing yet. The three kinds do not behave alike: what you see one of them do is written here.</div>';
   html('book', s);
 }
-const hint = s => text('top', s);
+const hint = s => { text('top', s); GT[6] = performance.now(); };
+function learn(kd) { if (!(GS[9] & (1 << kd))) { GS[9] |= 1 << kd; GS[4] |= 2; } }
 function menu(body) { html('menuin', body); show('menu', true); }
 
 const game = {
@@ -82,9 +83,10 @@ const game = {
       if (a === 8 && live) location.reload();
       if (GS[3]) continue;
       if (a === 1 && t - GT[2] > 1.2) {                       // a ring of light
-        for (let p = 0; p < NPULSE; p++) if (PU[p * 5 + 3] < 0) {
+        for (let p = 0; p < NPULSE; p++) if (PU[p * 6 + 3] < 0) {
           HQ[0] = cam[0]; HQ[1] = cam[2]; ground();
-          PU[p * 5] = cam[0]; PU[p * 5 + 1] = HQ[2]; PU[p * 5 + 2] = cam[2]; PU[p * 5 + 3] = 0.5; PU[p * 5 + 4] = 0;
+          PU[p * 6] = cam[0]; PU[p * 6 + 1] = HQ[2]; PU[p * 6 + 2] = cam[2]; PU[p * 6 + 3] = 0.5; PU[p * 6 + 4] = 0;
+          { const h = cam[1] - HQ[2], k = h < 2 ? 1 : h > 14 ? 0 : 1 - (h - 2) / 12; PU[p * 6 + 5] = RMIN + (RMAX - RMIN) * k; if (live && k < 0.6 && !(GS[10] & 1)) { GS[10] |= 1; hint('From up here the ring soon fades. It runs along the ground: send it from low down and it goes far.'); } }
           GS[2]++; GT[2] = t;
           if (live) { tone(110, 0.9, 0.3, 'sine', 0, 0); tone(220, 0.5, 0.12, 'triangle', 0, 0); if (GS[2] === 1) hint('Watch where the ring passes. Something that glints wants to be found: fly to it.'); }
           break;
@@ -95,11 +97,11 @@ const game = {
     let ns = 0, nl = 0;
     // ---- the rings run out ----
     for (let p = 0; p < NPULSE; p++) {
-      const o = p * 5;
+      const o = p * 6;
       if (PU[o + 3] < 0) continue;
       PU[o + 4] = PU[o + 3]; PU[o + 3] += RSPEED * dt;
-      if (PU[o + 3] > RMAX) { PU[o + 3] = -1; continue; }
-      const k = 1 - PU[o + 3] / RMAX, w = 10 * Math.sqrt(k) + 0.5, q = nl * 8;
+      if (PU[o + 3] > PU[o + 5]) { PU[o + 3] = -1; continue; }
+      const k = 1 - PU[o + 3] / PU[o + 5], w = 10 * Math.sqrt(k) + 0.5, q = nl * 8;
       LT[q] = PU[o]; LT[q + 1] = PU[o + 1]; LT[q + 2] = PU[o + 2]; LT[q + 3] = PU[o + 3];
       LT[q + 4] = 2.4 * w; LT[q + 5] = 1.7 * w; LT[q + 6] = 0.9 * w; LT[q + 7] = 1.1 + PU[o + 3] * 0.03; nl++;
     }
@@ -109,11 +111,11 @@ const game = {
     for (let i = 0; i < NW; i++) {
       const j = i * 3, kd = KD[i], c = KIND[kd].col;
       if (CAUGHT[i]) {                               // it flies with me now
-        const a = PH[i] + t * (1.1 + 0.2 * (i % 3)), rad = 0.45 + 0.16 * (fol % 3), ca = Math.cos(a) * rad, sa = Math.sin(a) * rad * 0.6, w = Math.sin(t * 0.8 + PH[i]) * 0.5;
-        const tx = cam[0] + fx * (2.3 + w) + rx * ca, ty = cam[1] + fy * (2.3 + w) - 0.5 + sa, tz = cam[2] + fz * (2.3 + w) + rz * ca;
+        const a = PH[i] + t * (1.1 + 0.2 * (i % 3)), rad = 0.5 + 0.14 * (fol % 3), ca = Math.cos(a) * rad, sa = Math.sin(a) * rad * 0.18, w = Math.sin(t * 0.8 + PH[i]) * 0.2;
+        const tx = cam[0] + fx * (1.7 + w) + rx * ca, ty = cam[1] + fy * (1.7 + w) - 0.95 + sa, tz = cam[2] + fz * (1.7 + w) + rz * ca;
         FOL[j] += (tx - FOL[j]) * k4; FOL[j + 1] += (ty - FOL[j + 1]) * k4; FOL[j + 2] += (tz - FOL[j + 2]) * k4;
         const b = 0.3 + 0.1 * Math.sin(t * 3 + PH[i]), o = ns * 8;
-        SP[o] = FOL[j]; SP[o + 1] = FOL[j + 1]; SP[o + 2] = FOL[j + 2]; SP[o + 3] = 0.2; SP[o + 4] = c[0] * b * 9; SP[o + 5] = c[1] * b * 9; SP[o + 6] = c[2] * b * 9; SP[o + 7] = 0; ns++;
+        SP[o] = FOL[j]; SP[o + 1] = FOL[j + 1]; SP[o + 2] = FOL[j + 2]; SP[o + 3] = 0.09; SP[o + 4] = c[0] * b * 5; SP[o + 5] = c[1] * b * 5; SP[o + 6] = c[2] * b * 5; SP[o + 7] = 0; ns++;
         sr += c[0]; sg += c[1]; sb += c[2];
         fol++;
         continue;
@@ -121,11 +123,11 @@ const game = {
       const dx = POS[j] - cam[0], dy = POS[j + 1] - cam[1], dz = POS[j + 2] - cam[2], dd = dx * dx + dy * dy + dz * dz;
       // a ring passes it
       for (let p = 0; p < NPULSE; p++) {
-        const o = p * 5;
+        const o = p * 6;
         if (PU[o + 3] < 0) continue;
         const ex = POS[j] - PU[o], ez = POS[j + 2] - PU[o + 2], d = Math.sqrt(ex * ex + ez * ez);
         if (d > PU[o + 4] && d <= PU[o + 3]) {
-          if (kd === 1 && d < SHY) { HUSH[i]++; if (live && SEEN[i] && HUSH[i] === 2) hint('An amber one answered here before. Now your light starts close by, and it stays dark.'); }
+          if (kd === 1 && d < SHY) { HUSH[i]++; if (SEEN[i]) { learn(1); if (live && HUSH[i] === 1) hint('An amber one answered here before. Now your light starts close by, and it stays dark.'); } }
           else { GLT[i] = t; SEEN[i] = 1; chime(i, ctx, 0); }
         }
       }
@@ -134,21 +136,21 @@ const game = {
         const d = Math.sqrt(dx * dx + dz * dz) + 1e-3, nx = POS[j] + dx / d * 13, nz = POS[j + 2] + dz / d * 13, r = Math.sqrt(nx * nx + nz * nz), s = r > 85 ? 85 / r : 1;
         RUN[i * 4] = POS[j]; RUN[i * 4 + 1] = POS[j + 2]; RUN[i * 4 + 2] = t + 1.1; RUN[i * 4 + 3] = t;
         POS[j] = nx * s; POS[j + 2] = nz * s; HQ[0] = POS[j]; HQ[1] = POS[j + 2]; ground(); POS[j + 1] = HQ[2] + 0.35;
-        GLT[i] = t + 0.6; SEEN[i] = 1;
+        GLT[i] = t + 0.6; SEEN[i] = 1; learn(2);
         if (live) { tone(1400, 0.25, 0.1, 'triangle', 0, 0); tone(900, 0.3, 0.08, 'triangle', 0.12, 0); hint('Something blue darted off through the grass. You came at it fast.'); }
       }
       // caught?
-      if (dd < CATCH * CATCH && GS[0] && !GS[3] && t > RUN[i * 4 + 2]) {
+      if (dx * dx + dz * dz < CATCH * CATCH && dy > -3.2 && dy < 1 && GS[0] && !GS[3] && t > RUN[i * 4 + 2]) {
         CAUGHT[i] = 1; GS[1]++; GS[6 + kd]++; FOL[j] = POS[j]; FOL[j + 1] = POS[j + 1]; FOL[j + 2] = POS[j + 2]; GS[4] |= 1;
-        if (!(GS[9] & (1 << kd))) { GS[9] |= 1 << kd; GS[4] |= 2; }
-        if (live) { for (let k = 0; k < 4; k++) tone(KIND[kd].hz * [0.5, 0.625, 0.75, 1][k], 0.25, 0.14, 'sine', k * 0.09, 0); hint(GS[1] >= NW ? 'That was the last of them.' : `Found: a ${KIND[kd].name} one. It flies with you.  ${NW - GS[1]} still hide.`); }
+        if (kd === 0 || GS[6 + kd] >= 2) learn(kd);
+        if (live) { for (let k = 0; k < 4; k++) tone(KIND[kd].hz * [0.5, 0.625, 0.75, 1][k], 0.25, 0.14, 'sine', k * 0.09, 0); hint(GS[1] >= NW ? 'That was the last of them.' : `Found: ${kd === 1 ? 'an' : 'a'} ${KIND[kd].name} one. It flies with you.  ${NW - GS[1]} still hide${NW - GS[1] === 1 ? 's' : ''}.`); }
         if (GS[1] >= NW) { GS[3] = 1; GT[1] = t; ctx.NS[1] = 0; }
         continue;
       }
       // what is seen of it: a glint that dies down to an ember, and its dash if it bolted
       const g = t - GLT[i];
-      let b = g < 0 ? 0 : g < 0.25 ? g / 0.25 : g < 9 ? Math.exp(-(g - 0.25) * 0.55) : 0;
-      if (dd < 9) b = Math.max(b, 0.15);                         // close enough to see it in the grass
+      let b = g < 0 ? 0 : g < 0.25 ? g / 0.25 : g < 14 ? Math.exp(-(g - 0.25) * 0.36) : 0;
+      if (dd < 16) b = Math.max(b, 0.15);                         // close enough to see it in the grass
       const rn = t - RUN[i * 4 + 3];
       if (rn >= 0 && rn < 1.1) {                                  // sparks along its dash
         for (let s = 0; s < 6; s++) {
@@ -182,11 +184,12 @@ const game = {
     if (!live) return;
     if (GS[4] & 2) drawBook();
     if (GS[4] || (GS[0] && !GS[3] && (ctx.frame & 15) === 0)) drawStat(GS[3] ? GT[1] : t);
+    if (GS[0] && !GS[3] && (ctx.frame & 31) === 0 && performance.now() - GT[6] > 9000) text('top', '');
     GS[4] = 0;
     if (GS[3] === 1 && t - GT[1] > 5) {
       GS[3] = 2;
-      const n = GS[2], stars = n <= 12 ? 3 : n <= 20 ? 2 : 1;
-      menu(`<h1>Dawn</h1><p>All nine glow-worms fly with you.</p><p style="font-size:30px;color:#f3cf7a">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${n} ring${n === 1 ? '' : 's'} of light &nbsp;·&nbsp; ${clock(GT[1] - GT[0])}</p><p>Three stars for twelve rings or fewer. Another night they hide somewhere else.</p><p class="go"><kbd>R</kbd> play another night</p>`);
+      const n = GS[2], stars = n <= PAR ? 3 : n <= PAR + 9 ? 2 : 1;
+      menu(`<h1>Dawn</h1><p>All nine glow-worms fly with you.</p><p style="font-size:30px;color:#f3cf7a">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</p><p>${n} ring${n === 1 ? '' : 's'} of light &nbsp;·&nbsp; ${clock(GT[1] - GT[0])}</p><p>Three stars for ${PAR} rings or fewer. Another night they hide somewhere else.</p><p class="go"><kbd>R</kbd> play another night</p>`);
     }
   },
   begin(cam, ctx) {
@@ -198,11 +201,12 @@ const game = {
     window.BG.game = { GS, GT, KD, POS, CAUGHT, PU };      // for tooling
     el('o').style.display = 'none'; show('book', true); show('talk', false); show('keys', true);
     html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>Space</b> send out a ring of light &nbsp; fly into a glint to catch it &nbsp; <b>Tab</b> notes');
-    menu(`<h1>Echo Light</h1><p><i>prototype B · find what hides in the dark</i></p><p>Nine glow-worms hide in the night meadow. Send out a <b>ring of light</b>: where it passes one of them, it answers with a glint. Fly there and it is yours.<br>But the three kinds do not behave alike. Watch what each one does, and find them all with as few rings as you can.</p>
+    menu(`<h1>Echo Light</h1><p><i>prototype B · find what hides in the dark</i></p><p>Nine glow-worms hide in the night meadow. Send out a <b>ring of light</b>: it runs along the ground, and where it passes one of them, it answers with a glint. Fly there and it is yours.<br>But the three kinds do not behave alike. Watch what each one does, and find them all with as few rings as you can.</p>
 <table><tr><td>W A S D</td><td>fly &nbsp;·&nbsp; <kbd>Q</kbd> up &nbsp;<kbd>E</kbd> down &nbsp;·&nbsp; <kbd>Shift</kbd> faster</td></tr><tr><td>mouse or arrow keys</td><td>look around</td></tr><tr><td><kbd>Space</kbd> or mouse button</td><td>send out a ring of light</td></tr><tr><td><kbd>Tab</kbd></td><td>what you have learnt &nbsp;·&nbsp; <kbd>M</kbd> sound &nbsp;·&nbsp; <kbd>R</kbd> new night</td></tr></table>
 <p class="go">Click, or press <kbd>Enter</kbd>, to begin</p>`);
   },
 };
 setupInput(el('c'), { Space: 1, Tab: 4, KeyR: 8, Enter: 9 }, [1, 1]);
 el('menu').addEventListener('click', () => { if (EVN[0] < 64) EVQ[EVN[0]++] = 9; el('c').requestPointerLock(); });
+addEventListener('keydown', e => { if (e.code === 'Enter' && !document.pointerLockElement) el('c').requestPointerLock(); });
 start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles, createAudio, createGlow, ctx => { setupFlight(ctx); return null; }], game);
