@@ -57,7 +57,7 @@ export async function createPost(ctx) {
       finalBG = bg(pFinal, [S, { binding: 3, resource: api.hdrView }, { binding: 4, resource: uv[0] }, { binding: 6, resource: { buffer: ubuf } }]);
     },
     // numeric (JIT-warmed). G[119]: the exposure now; G[143]: night 0..1, when what glows blooms more
-    update() { const G = ctx.G; U[0] = G[119]; U[1] = ctx.bloom * (1 + 0.7 * G[143]); U[2] = ctx.time; U[3] = ctx.sense; },
+    update() { const G = ctx.G; U[0] = G[119]; U[1] = ctx.bloom * (1 + 0.7 * G[143]); U[2] = G[143]; U[3] = ctx.sense; },
     upload() { device.queue.writeBuffer(ubuf, 0, U); },
     // swapView: this frame's canvas texture view. querySet: timestamp query set or null.
     run(enc, swapView, querySet) {

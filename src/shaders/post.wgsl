@@ -9,7 +9,7 @@
 @group(0) @binding(3) var srcTex: texture_2d<f32>;                // generic source for bloom / final
 @group(0) @binding(4) var bloomTex: texture_2d<f32>;
 @group(0) @binding(5) var addTex: texture_2d<f32>;                // upsample: the downsampled level of the same size
-struct PostU { a: vec4f };                                        // x = exposure, y = bloom strength, z = time, w = sense intensity
+struct PostU { a: vec4f };                                        // x = exposure, y = bloom strength, z = night 0..1, w = sense intensity
 @group(0) @binding(6) var<uniform> pu: PostU;
 @group(0) @binding(7) var dstTex: texture_storage_2d<rgba16float, write>;
 
@@ -100,6 +100,10 @@ fn agx(c: vec3f) -> vec3f {
   // gentle vignette
   let q = in.uv - 0.5;
   c *= 1.0 - 0.38 * smoothstep(0.25, 1.0, dot(q, q) * 2.2);
+  // by night the eye sees with its rods: what is dim loses its colour to a silvery blue and does not sink into black
+  // (the glow of petals, wings and trails is bright enough to keep its own)
+  let l = dot(c, vec3f(0.18, 0.62, 0.2));
+  c = mix(c, vec3f(0.55, 1.0, 1.75) * (l * (1.3 + 2.4 * exp(-l * 40.0)) + 0.0002), pu.a.z * 0.55 * exp(-l * 14.0));
   c = agx(c);
   // triangular-PDF dither, +-1 LSB, static in screen space (kills banding in sky gradients without shimmer)
   let n = ign(in.pos.xy) + ign(in.pos.xy + vec2f(47.0, 17.0)) - 1.0;

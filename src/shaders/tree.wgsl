@@ -97,15 +97,16 @@ struct WOut {
   let n = normalize(N + (T * nt.x + B * nt.y));
 
   let cav = smoothstep(0.05, 0.7, h);
-  var alb = mix(vec3f(0.028, 0.021, 0.016), mix(vec3f(0.052, 0.042, 0.033), vec3f(0.082, 0.071, 0.06), b0.a), cav);
+  var alb = mix(vec3f(0.06, 0.043, 0.03), mix(vec3f(0.108, 0.082, 0.058), vec3f(0.168, 0.138, 0.108), b0.a), cav);
+  alb *= 0.62 + 0.55 * b1.b + 0.35 * (wf.a - 0.5);                      // weathered, fibrous plates
   alb *= 0.75 + 0.5 * ws.g;
-  alb = mix(alb, alb * vec3f(0.72, 1.0, 0.55), saturate(0.5 - dot(N.xz, L.xz) * 0.7 + (ws.b - 0.5) * 2.0) * 0.5);   // algae film on the shaded side
+  alb = mix(alb, alb * vec3f(0.8, 1.0, 0.62), saturate(0.3 - dot(N.xz, L.xz) * 0.7 + (ws.b - 0.5) * 2.0) * 0.5);   // algae film on the shaded side
   alb = mix(vec3f(0.05, 0.04, 0.027), alb, 0.3 + 0.7 * rough);          // twigs: smooth olive brown
   alb = mix(alb, mix(vec3f(0.2, 0.22, 0.17), vec3f(0.3, 0.26, 0.1), smoothstep(0.55, 0.75, ws.g)) * (0.5 + 0.5 * wf.b), lich * 0.6);
-  let mcol = mix(vec3f(0.014, 0.032, 0.007), vec3f(0.05, 0.075, 0.012), wf.b * wf.b) * (0.7 + 0.6 * ws.b);
+  let mcol = mix(vec3f(0.024, 0.046, 0.011), vec3f(0.075, 0.105, 0.02), wf.b * wf.b) * (0.7 + 0.6 * ws.b);
   alb = mix(alb, mcol, moss);
 
-  var ao = in.a.y * mix(1.0, 0.3 + 0.7 * cav, rough * (1.0 - moss)) * (1.0 - 0.35 * jn);
+  var ao = in.a.y * mix(1.0, 0.42 + 0.58 * cav, rough * (1.0 - moss)) * (1.0 - 0.35 * jn);
   // soil line: roots darken and pick up earth where they dive into the ground
   if (hg < 2.2) {
     let hs = in.wp.y - terrainH(in.wp.xz);
@@ -117,7 +118,9 @@ struct WOut {
   let sun = G.sunColor.rgb * (ndl * shadowMap(in.wp, N) * cloudShadow(in.wp)) * (0.55 + 0.45 * cav);
   let V = normalize(G.camPos.xyz - in.wp);
   let fuzz = pow(1.0 - saturate(dot(n, V)), 3.0) * moss;                // velvety moss rim
-  var col = alb * (sun * (1.0 + fuzz) + ambientIrr(n) * ao * (1.0 + 0.6 * fuzz));
+  // the ambient light is nearly the same from all sides: let the bright side of the sky pick out the relief in the shade
+  let rel = max(1.0 + 1.5 * dot(n - N, normalize(vec3f(L.x, 0.55, L.z))), 0.25);
+  var col = alb * (sun * (1.0 + fuzz) + ambientIrr(n) * (ao * rel * (1.0 + 0.6 * fuzz)));
   col = col * in.fog.a + in.fog.rgb;
   return cover(col, in.a.w, 0.5);
 }
@@ -246,15 +249,16 @@ fn oak(p: vec2f, sd: f32) -> vec2f {
 
 // ---------------------------------------------------------------- bark bake (init): tile = 0.72 m around x 1.44 m along
 fn nz(p: vec2f) -> vec4f { return textureSampleLevel(noiseTex, sampRepeat, p, 0.0); }
-// tiling Voronoi: x = F2 - F1 (0 on cell borders), y = cell id
-fn vor(p: vec2f, per: vec2f) -> vec2f {
+// tiling Voronoi: x = F2 - F1 (0 on cell borders), y = cell id. `k` = what a step along the limb counts for: with long
+// cells, 1 would make the furrows across the limb as many times wider than the ones along it
+fn vor(p: vec2f, per: vec2f, k: f32) -> vec2f {
   let i = floor(p); let f = p - i;
   var d = vec2f(9.0); var id = 0.0;
-  for (var y = -1; y <= 1; y++) { for (var x = -1; x <= 1; x++) {
+  for (var y = -1; y <= 1; y++) { for (var x = -2; x <= 2; x++) {
     let o = vec2f(f32(x), f32(y));
     let c = i + o - per * floor((i + o) / per);
     let hh = hash22(c + 17.0);
-    let r = o + hh - f;
+    let r = (o + hh - f) * vec2f(1.0, k);
     let dd = dot(r, r);
     if (dd < d.x) { d.y = d.x; d.x = dd; id = hh.x; } else if (dd < d.y) { d.y = dd; }
   } }
@@ -263,12 +267,12 @@ fn vor(p: vec2f, per: vec2f) -> vec2f {
 fn barkH(p: vec2f) -> vec2f {
   let w = nz(p + vec2f(0.21, 0.67)).rg - 0.5;
   let w2 = nz(p * vec2f(3.0, 2.0) + vec2f(0.5, 0.3)).ga - 0.5;
-  let q = p + w * vec2f(0.1, 0.05) + w2 * vec2f(0.022, 0.012);
-  let v1 = vor(q * vec2f(11.0, 3.0), vec2f(11.0, 3.0));             // long plates between deep, interlacing furrows
+  let q = p + w * vec2f(0.13, 0.05) + w2 * vec2f(0.045, 0.012);
+  let v1 = vor(q * vec2f(13.0, 3.0), vec2f(13.0, 3.0), 1.5);             // long plates between deep, interlacing furrows
   let wid = 0.12 + 0.22 * nz(p * vec2f(2.0, 1.0) + 0.4).r;
   var h = smoothstep(0.0, wid, v1.x);
   h = h * (2.0 - h);                                                 // rounded shoulders, flat tops
-  let v2 = vor(q * vec2f(22.0, 13.0) + 5.3, vec2f(22.0, 13.0));     // shallow cross checks break the ridges into blocks
+  let v2 = vor(q * vec2f(22.0, 13.0) + 5.3, vec2f(22.0, 13.0), 1.0);     // shallow cross checks break the ridges into blocks
   h *= 0.76 + 0.24 * smoothstep(0.0, 0.16, v2.x);
   h *= 0.7 + 0.3 * v1.y;                                             // plates of different thickness
   h *= 0.85 + 0.3 * smoothstep(0.42, 0.58, nz(q * vec2f(6.0, 2.0)).r);   // flaking layers

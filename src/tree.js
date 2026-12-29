@@ -65,6 +65,7 @@ export async function createTree(ctx) {
       }
     }
     const m = N.length / 7 - 1, la = m * st;
+    if (lvl) { const k = min(1, la / (22 * N[3])); for (let i = 3; i < N.length; i += 7) N[i] *= k; }   // cut short by the crown's edge: a twig, not a horn
     BR.push({ N, lvl, st, p0, p1, ci, jr });
     if (lvl > 1 || m < 1) return;
     if (!lvl) BL[ci] = bl = pr[4].map(s => { const k = round(m * s[0]) * 7, a = R() * 7; return [N[k] + cos(a) * s[4], N[k + 1] + s[1], N[k + 2] + sin(a) * s[4], s[2], s[3], R() * 6]; });
