@@ -22,7 +22,7 @@ fn wanderAt(i: u32, h: vec3f, tw: f32) -> vec3f {
   p += vec2f(sin(tt * 5.3 + h.z * 11.0), cos(tt * 4.7 + h.x * 13.0)) * 0.4;
   var lift = 0.9 + 0.55 * sin(tt * 0.9 + h.y * 17.0) + 0.3 * sin(tt * 2.3 + h.x * 5.0);
   if (i < 5u) { lift = 2.1 + 0.8 * lift; }     // over the boulders and under the oak's limbs
-  return vec3f(p.x, max(lift, 0.35), p.y);
+  return vec3f(p.x, max(lift, max(0.35, 1.8 * (1.0 - smoothstep(11.0, 17.0, length(p))))), p.y);     // (the boulders lie within 14 m)
 }
 
 // Where butterfly i is at time t, without its wing-beat bob.
