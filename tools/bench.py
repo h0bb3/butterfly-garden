@@ -12,7 +12,7 @@ import argparse, json, pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from browser import LINUX_GPU  # noqa: E402
-from gpulock import gpu_lock, touch  # noqa: E402
+from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -57,7 +57,6 @@ def main():
             page.goto(html.as_uri() + f"?capture=1&w={w}&h={h}")
             page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=120000)
             res = page.evaluate(QUICK_JS, a.frames)
-            touch()
             b.close()
             print(f"GPU frame time (ms) at {w}x{h}, {a.frames} frames per view  [timestamp queries]")
             tot = 0
@@ -87,7 +86,6 @@ def main():
         t0 = time.time()
         while True:
             time.sleep(2.0)
-            touch()
             done = page.evaluate("window.BG && (BG.benchResult ? 1 : BG.error ? 2 : 0)")
             if done:
                 break

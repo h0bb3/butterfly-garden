@@ -49,3 +49,11 @@ def chrome(p, args=(), gpu=True):
 def block_analytics(ctx):
     """Abort every request to GoatCounter from the pages of this browser context."""
     ctx.route(lambda url: any(h in url for h in BLOCK), lambda r: r.abort())
+
+
+def collect_errors(page):
+    """-> a list that fills with the page's exceptions and console errors (GPU errors too), without what the blocked analytics cause."""
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and not any(x in m.location.get("url", "") for x in BLOCK) and errors.append(m.text))
+    return errors

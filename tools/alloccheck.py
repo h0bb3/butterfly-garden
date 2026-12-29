@@ -13,14 +13,14 @@ whose the bytes are.  Therefore the same frames are measured with and without th
   own, night   the same by night
 
 Each covers the whole 60 s flight in 600 frames: the page's clock runs six times as fast (with --sound it does not, and
-each covers 360 frames of free flight).  Last a control: one object is added to every frame, and the profiler has to see
+each covers the same 360 frames of free flight, into the oak and past it).  Last a control: one object is added to every frame, and the profiler has to see
 it.  Exit code 1 if either own figure is above --budget, or if the measurement itself failed: an error on the page, a
 frame loop that stands still, a control that was not seen.  Use a --dev build to read the function names.
 """
 import argparse, collections, json, pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from browser import block_analytics, chrome  # noqa: E402
+from browser import block_analytics, chrome, collect_errors  # noqa: E402
 from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -94,12 +94,11 @@ def main():
     html = (ROOT / a.html).resolve()
     w, h = (int(v) for v in a.size.lower().split("x"))
     n = a.frames or (360 if a.sound else 600)
-    errors = []
     with gpu_lock(), sync_playwright() as p, chrome(p) as b:
         ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
         block_analytics(ctx)
         page = ctx.new_page()
-        page.on("pageerror", lambda e: errors.append(str(e)))
+        errors = collect_errors(page)
         page.add_init_script(CLOCK)
         cdp = ctx.new_cdp_session(page)
         page.goto(html.as_uri() + f"?w={w}&h={h}" + ("" if a.sound else "&fly"))   # the flight without timing instrumentation
@@ -112,15 +111,21 @@ def main():
             page.evaluate("allocCheck.speed = 6")
         time.sleep(3)  # let the frame loop itself tier up
         cdp.send("HeapProfiler.enable")
-        got = {"all": sample(page, cdp, n, a.interval, errors)}
+
+        def measure():
+            if a.sound:     # the same way each time: low over the grass into the oak's trunk, around it and out over the meadow
+                page.evaluate("BG.cam.set([0.3, BG.heightAt(0, 9) + 1, 9, 0, 0, 0, 0, 0])")
+            return sample(page, cdp, n, a.interval, errors)
+        got = {"all": measure()}
         errors += filter(None, [page.evaluate("BG.error")])
         page.evaluate(STUBS)
         time.sleep(3)
-        got["own, day"] = sample(page, cdp, n, a.interval, errors)
+        got["own, day"] = measure()
         page.keyboard.press("n")
         if not a.sound:
-            page.evaluate("BG.audio().ac.suspend()")      # the key press woke it
-        got["own, night"] = sample(page, cdp, n, a.interval, errors)
+            page.evaluate("BG.audio && BG.audio().ac && BG.audio().ac.suspend()")      # the key press woke it
+        time.sleep(3.5)       # night falls in 3 s
+        got["own, night"] = measure()
         page.evaluate("allocCheck.control = true")
         control = sample(page, cdp, 90, a.interval, errors)
         errors += filter(None, [page.evaluate("BG.error")])

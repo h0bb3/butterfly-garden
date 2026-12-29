@@ -16,7 +16,7 @@ import argparse, base64, io, pathlib, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from browser import LINUX_GPU  # noqa: E402
-from gpulock import gpu_lock, touch  # noqa: E402
+from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -96,7 +96,6 @@ def main():
             t1 = time.time()
             url = page.evaluate("o => BG.shot(o)", opts)
             save(url, path, crops, view)
-            touch()
             print(f"[capture] {path.relative_to(ROOT) if path.is_relative_to(ROOT) else path}  ({time.time() - t1:.1f}s)")
 
         base = {}

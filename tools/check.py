@@ -11,7 +11,8 @@ Parts (run side by side, each in its own process; at most two use the GPU at onc
   build     meadow.html is what src/ builds to; its size is right in index.html and README.md
   landing   index.html at 320, 390 and 1440 px: no errors, no sideways scroll, no animation frames while the hero is out of view
   nogpu     both pages in a browser without WebGPU: a message and links that can be clicked, never stuck at "waking the meadow"
-  play      meadow.html with WebGPU at 1440 and as a phone at 390: starts, flies, ?fly and ?night, F / V / N light the touch buttons
+  play      meadow.html with WebGPU at 1440 and as a phone at 390: starts, flies, ?fly and ?night, F / V / N light the touch buttons;
+            a key press while it loads does not start the sound too early
   pixels    BG.shot({pose: 0}) by day and by night gives the same image as --base, rendered here on the same machine
   sound     the soundtrack makes the same Web Audio calls as --base (its rendering differs from run to run, the calls do not)
   alloc     no JavaScript allocations per frame from the page's own code (tools/alloccheck.py)
@@ -21,7 +22,7 @@ From play on they need a GPU, and are reported as skipped where there is none.  
 import argparse, concurrent.futures, contextlib, functools, hashlib, http.server, os, pathlib, re, subprocess, sys, threading, time, urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from browser import BLOCK, block_analytics, chrome  # noqa: E402
+from browser import block_analytics, chrome, collect_errors  # noqa: E402
 from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -57,9 +58,8 @@ def open_page(b, url, w, h, phone=False, init=None):
     """-> page, list of its errors (what the blocked analytics cause is left out)."""
     ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, has_touch=phone, is_mobile=phone)
     block_analytics(ctx)
-    page, errors = ctx.new_page(), []
-    page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: m.type == "error" and not any(x in m.location.get("url", "") for x in BLOCK) and errors.append(m.text))
+    page = ctx.new_page()
+    errors = collect_errors(page)
     if init:
         page.add_init_script(init)
     page.goto(url)
@@ -141,6 +141,18 @@ def play(folder, url, base):
         ok(z[0] - a[0] > 10 and abs(z[1] - a[1]) + abs(z[2] - a[2]) > 0.5, "1440 px: ?fly flies by itself", [a, z])
         page.screenshot(path=str(SHOTS / "meadow-1440.png"))
         alive(page, errors, "1440 px")
+        page.context.close()
+
+        # keys pressed while it loads wake the sound; the engine's warm-up must not play into it
+        page, errors = open_page(b, url + "meadow.html", 640, 360, init="""window.early = window.late = 0; { const o = AudioParam.prototype.setTargetAtTime;
+            AudioParam.prototype.setTargetAtTime = function (...a) { window.BG && BG.ready ? late++ : early++; return o.apply(this, a); }; }""")
+        while not page.evaluate(READY):
+            page.keyboard.press("x")
+        woke = page.evaluate("!!BG.audio().ac")
+        page.wait_for_timeout(1500)
+        early, late = page.evaluate("[early, late]")
+        ok(woke and early <= 1 and late > 50, "a key press while it loads: silent until it is ready, then sound", [woke, early, late])
+        alive(page, errors, "a key press while it loads")
         page.context.close()
 
         page, errors = open_page(b, url + "meadow.html?fly&night", 390, 844, phone=True)

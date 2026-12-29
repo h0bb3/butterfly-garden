@@ -34,7 +34,7 @@ All ten scene modules are built and integrated, and the page is deployed. Of thr
    | | before | now |
    |---|---|---|
    | the page's own code, the whole guided flight, by day and by night | 0 | 0 |
-   | the page's own code, free flight into the oak, with the sound running | 244–709 | 75–108 |
+   | the page's own code, the same free flight into the oak, with the sound running | 261–576 | 67–124 |
    | the browser's own WebGPU objects | about 225 | about 225 |
 
    The browser makes a 16-byte object for every encoder, pass, texture view and command buffer; that is what earlier notes here blamed on `src/volumetric.js`, which opens three passes a frame and allocates nothing itself. The real allocations were in two places that a guided flight without a key press never shows: the sound's mix (`src/audio.js`), and `constrain()` in `src/core/engine.js`, which V8 ran unoptimized for seconds after the camera first bumped into something. What is left are numbers handed to Web Audio, which takes them no other way: the seven values of the mix, 10 times a second (about 20 bytes per frame), and the notes of the birds and crickets as they are scheduled. The HUD (`?hud`, H) and the benchmark allocate too; they are tools.
@@ -107,7 +107,7 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 | `tools/capture.py <page> --out shots/x --pose all --crops --view 1280x720` | Deterministic screenshots: 6 fixed poses, `--cam "x,y,z,yaw,pitch"`, or `--flight t0:t1:fps` sequences; `--query night` for the night |
 | `tools/bench.py <page>` | Quick GPU ms at 9 views via timestamp queries |
 | `tools/bench.py <page> --flight [--gc]` | The real-time 60 s scripted fly-through: average / p99 / max GPU and frame time, CSV log, optional GC trace |
-| `tools/check.py` | Every automatic check in one command, headless, about 45 s: build, landing page, both pages without WebGPU, the meadow with it, the same pixels and sound as `origin/main`, allocations. `--live` checks the published site |
+| `tools/check.py` | Every automatic check in one command, headless, about 50 s: build, landing page, both pages without WebGPU, the meadow with it, the same pixels and sound as `origin/main`, allocations. `--live` checks the published site |
 | `tools/alloccheck.py <page> [--sound]` | Per-frame JS allocation sites (V8 sampling heap profiler), the page's own apart from the browser's |
 | `tools/review.py <page> --out review/N [--video 30]` | The blind critic's review package |
 | `tools/smoke.py <page>` | Opens the page the way a user does (headed Chrome, `file://`) |

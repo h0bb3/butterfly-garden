@@ -15,7 +15,7 @@ The soundtrack is the scene's own procedural audio (src/audio.js) rendered offli
 import argparse, base64, io, json, pathlib, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from gpulock import gpu_lock, touch  # noqa: E402
+from gpulock import gpu_lock  # noqa: E402
 from capture import CHROME_ARGS  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -54,7 +54,6 @@ def main():
             th = []
             for t in range(0, 60, 2):
                 th.append(Image.open(io.BytesIO(base64.b64decode(shot({"flight": t, "time": t, "warm": 60}).split(",", 1)[1]))).convert("RGB").resize((216, 384)))
-                touch()
             s = Image.new("RGB", (216 * 10 + 18, 384 * 3 + 4), (0, 0, 0))
             for i, im in enumerate(th):
                 s.paste(im, ((i % 10) * 218, (i // 10) * 386))
@@ -95,8 +94,6 @@ def main():
                 ff.stdin.write(base64.b64decode(shot(o).split(",", 1)[1]))
                 if a.gentle:
                     time.sleep(0.12)
-                if i % 30 == 0:
-                    touch()
             ff.stdin.close(); ff.wait()
             parts.append((f, n / a.fps))
             print(f"segment {k} {a.seg[k]}: {n} frames in {time.time() - t_start:.0f}s")

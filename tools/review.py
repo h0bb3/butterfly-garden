@@ -15,7 +15,7 @@ Writes into --out:
 import argparse, base64, io, pathlib, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from gpulock import gpu_lock, touch  # noqa: E402
+from gpulock import gpu_lock  # noqa: E402
 from capture import CHROME_ARGS, save  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -54,7 +54,6 @@ def main():
         if not a.only_video:
             for i in range(6):
                 save(shot({"pose": i}), out / f"pose{i}.png", crops=True, view="1280x720")
-                touch()
             print(f"[review] poses done {time.time() - t0:.0f}s")
             for k, t in enumerate(BURSTS):
                 fr = []
@@ -63,7 +62,6 @@ def main():
                     if j:
                         o["keep"] = True
                     fr.append(img(shot(o)))
-                touch()
                 fr[0].resize((1280, 720), Image.LANCZOS).save(out / f"burst{k:02d}_t{t:02d}_view.png")
                 for name, (x, y) in REGIONS.items():
                     sheet = Image.new("RGB", (1280 + 6, 720 + 6), (255, 0, 255))
@@ -74,7 +72,6 @@ def main():
             thumbs = []
             for t in range(0, 60, 2):
                 thumbs.append(img(shot({"flight": t, "time": t, "warm": 60})).resize((853, 480), Image.LANCZOS))
-                touch()
             for s in range(0, len(thumbs), 9):
                 sheet = Image.new("RGB", (853 * 3 + 8, 480 * 3 + 8), (0, 0, 0))
                 for j, th in enumerate(thumbs[s:s + 9]):
@@ -85,7 +82,6 @@ def main():
                 for j in range(12):
                     tt = t + j * 0.1
                     fr.append(img(shot({"flight": tt, "time": tt, "dt": 0.1, **({"keep": True} if j else {})})).resize((640, 360), Image.LANCZOS))
-                touch()
                 sheet = Image.new("RGB", (640 * 4 + 9, 360 * 3 + 6), (0, 0, 0))
                 for j, f in enumerate(fr):
                     sheet.paste(f, ((j % 4) * 643, (j // 4) * 363))
@@ -104,7 +100,6 @@ def main():
                     o["keep"] = True
                 ff.stdin.write(base64.b64decode(shot(o).split(",", 1)[1]))
                 if k % 30 == 0:
-                    touch()
                     print(f"[review] video {k}/{n}  {time.time() - t0:.0f}s", flush=True)
             ff.stdin.close()
             ff.wait()
