@@ -15,7 +15,7 @@
 #barl{position:absolute;left:0;right:0;top:40px;text-align:center;font-size:12px;opacity:.85}
 #flash{position:absolute;left:0;right:0;top:27%;text-align:center;font:italic 30px Georgia,serif;opacity:0}
 #arrow{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#arrow:after{content:"";position:absolute;left:-13px;top:-34vh;border:13px solid transparent;border-bottom:26px solid #ffe9a8;filter:drop-shadow(0 0 6px #000)}
-#keys{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:12.5px;opacity:.8}#keys b{color:#f3cf7a;font-weight:400}
+#keys{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;white-space:nowrap;font-size:12.5px;background:#0009;padding:5px 16px;border-radius:14px;text-shadow:none}#keys b{color:#f3cf7a;font-weight:400}
 #dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff9;box-shadow:0 0 4px #000}
 </style></head>
 <body><canvas id="c" tabindex="0"></canvas>
@@ -7712,19 +7712,20 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1
   let k = vi % 6u;
   let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u));
   let d = distance(s.xyz, G.camPos.xyz);
-  let hs = max(0.09, 2.5 * G.misc.x * d);
+  let hs = max(0.14, 3.5 * G.misc.x * d);
   let right = normalize(cross(s.xyz - G.camPos.xyz, vec3f(0.0, 1.0, 0.0)));
-  let H = 1.6 + 0.05 * d;
+  let H = 2.6 + 0.1 * d;
   let p = s.xyz + right * ((c.x * 2.0 - 1.0) * hs) + vec3f(0.0, 0.05 + c.y * H, 0.0);
   var o: SOut;
   o.uv = vec2f(c.x * 2.0 - 1.0, c.y);
-  o.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * (0.8 + 0.3 * sin(G.camPos.w * 4.0 + f32(ii) * 2.4)) * (0.09 / hs) * fogTransmittance(p));
+  o.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * (0.8 + 0.3 * sin(G.camPos.w * 4.0 + f32(ii) * 2.4)) * (0.4 + 0.6 * 0.14 / hs) * mix(1.0, fogTransmittance(p), 0.5));
   o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
   return o;
 }
 @fragment fn fsSpark(in: SOut) -> @location(0) vec4f {
-  let a = exp(-in.uv.x * in.uv.x * 5.0) * pow(1.0 - in.uv.y, 2.0) * smoothstep(0.0, 0.04, in.uv.y);
-  return vec4f(in.col * (a * 0.9), 0.0);
+  let f = saturate(1.0 - in.uv.y);          // (not pow(): at the top edge an MSAA sample lies outside, and pow of a negative number is NaN)
+  let a = exp(-in.uv.x * in.uv.x * 5.0) * f * f * smoothstep(0.0, 0.04, in.uv.y);
+  return vec4f(in.col * (a * 5.0), 0.0);
 }
 `;
   var noisegen = `// Init-time generation of the shared tiling noise textures.
@@ -14925,8 +14926,8 @@ canvas{touch-action:none}`;
         yaw += ex * Math.abs(ex) * 2.8 * dt;
         pitch -= ey * Math.abs(ey) * 2.2 * dt;
       }
-      yaw += (IN[5] - IN[4]) * 2.3 * dt;
-      pitch += (IN[6] - IN[7]) * 1.7 * dt;
+      yaw += (IN[5] - IN[4]) * 1.6 * dt;
+      pitch += (IN[6] - IN[7]) * 1.2 * dt;
     }
     IN[0] = 0;
     IN[1] = 0;
@@ -15529,6 +15530,7 @@ canvas{touch-action:none}`;
     msg.innerHTML = `${caught ? "A kite caught you." : "Night has fallen."}<br><i style="font-size:30px">${S[4]}</i> butterflies brought home &middot; ${Math.round(S[2]).toLocaleString("en")} points<br>biggest group ${S[5]} &middot; ${S[7]} lost to the kites &middot; best ${best.toLocaleString("en")}`;
     extra.innerHTML = '<div class="go">click to fly again</div>';
     ov.style.opacity = 1;
+    ov.style.visibility = "";
     if (DEMO) setTimeout(go, 6e3);
   }
   function orbit(cam, ctx) {
@@ -15567,8 +15569,16 @@ canvas{touch-action:none}`;
       if (flashT <= 0) flash.style.opacity = 0;
     }
     let deg = -1, red = 0;
-    if (S[13] || S[3] >= 1) {
-      const G = ctx.G, o = S[14] * 16, x = S[13] ? HK[o] : HOME[0], y = S[13] ? HK[o + 1] : homeY, z = S[13] ? HK[o + 2] : HOME[2];
+    {
+      let near = 0, best = 1e9;
+      for (let i = 0; i < NS2; i++) {
+        const dx = SL[i * 4] - P[0], dz = SL[i * 4 + 2] - P[2], d = dx * dx + dz * dz;
+        if (d < best) {
+          best = d;
+          near = i * 4;
+        }
+      }
+      const G = ctx.G, o = S[14] * 16, x = S[13] ? HK[o] : SL[near], y = S[13] ? HK[o + 1] : SL[near + 1], z = S[13] ? HK[o + 2] : SL[near + 2];
       const cx = G[0] * x + G[4] * y + G[8] * z + G[12], cy = G[1] * x + G[5] * y + G[9] * z + G[13], cw = G[3] * x + G[7] * y + G[11] * z + G[15];
       red = S[13];
       if (cw < 0.01 || Math.abs(cx) > cw * 0.9 || Math.abs(cy) > cw * 0.9) deg = Math.round((Math.atan2(cw < 0.01 ? -cx : cx, cw < 0.01 ? -cy : cy) * 180 / Math.PI + 360) % 360 / 3) * 3;
@@ -15662,6 +15672,7 @@ canvas{touch-action:none}`;
       extra.innerHTML = `<table><tr><td>mouse</td><td>aim</td></tr><tr><td>left button &middot; Space</td><td>beat your wings: climb, steer sharply</td></tr><tr><td>let go</td><td>glide</td></tr><tr><td>right button &middot; Shift</td><td>fold your wings and dive</td></tr></table>
 Fly close past a column of light to wake a butterfly. Bring your group into the ring of light under the oak: the bigger the group, the more it counts.<br>Kites hunt the last in line. Down in the grass and under the oak they cannot see you; a sharp turn at the last moment shakes them off.<div class="go">click, or press Enter, to fly</div>`;
       ov.style.opacity = 1;
+      ov.style.visibility = "";
       if (DEMO) go();
     }
   };
@@ -15674,6 +15685,7 @@ Fly close past a column of light to wake a butterfly. Bring your group into the 
     S[10] = 0;
     $2("keys").innerHTML = (STEP ? "step mode: time moves only while a key is held (hold G to let it pass) &nbsp;·&nbsp; " : DEMO ? "demo: the game is flying itself &nbsp;·&nbsp; " : "") + "<b>Space / W / left button</b> beat wings &nbsp;·&nbsp; <b>let go</b> glide &nbsp;·&nbsp; <b>Shift / S / right button</b> dive &nbsp;·&nbsp; <b>mouse, A D, arrows</b> steer &nbsp;·&nbsp; <b>P</b> pause";
     ov.style.opacity = 0;
+    ov.style.visibility = "hidden";
     hud.style.opacity = 1;
     C.sense = 0.4;
     if (!sfx && window.AudioContext) sfx = new AudioContext();
@@ -15701,6 +15713,7 @@ Fly close past a column of light to wake a butterfly. Bring your group into the 
       msg.innerHTML = "paused";
       extra.innerHTML = '<div class="go">click to fly on</div>';
       ov.style.opacity = 1;
+      ov.style.visibility = "";
     };
     bindInput(canvas, (code) => {
       if (S[6] || !window.BG.ready) return;

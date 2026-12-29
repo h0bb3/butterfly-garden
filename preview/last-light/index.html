@@ -15,7 +15,7 @@
 #barl{position:absolute;left:0;right:0;top:40px;text-align:center;font-size:12px;opacity:.85}
 #flash{position:absolute;left:0;right:0;top:27%;text-align:center;font:italic 30px Georgia,serif;opacity:0}
 #arrow{position:absolute;left:50%;top:50%;width:0;height:0;opacity:0}#arrow:after{content:"";position:absolute;left:-13px;top:-34vh;border:13px solid transparent;border-bottom:26px solid #ffe9a8;filter:drop-shadow(0 0 6px #000)}
-#keys{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:12.5px;opacity:.8}#keys b{color:#f3cf7a;font-weight:400}
+#keys{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;white-space:nowrap;font-size:12.5px;background:#0009;padding:5px 16px;border-radius:14px;text-shadow:none}#keys b{color:#f3cf7a;font-weight:400}
 #dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff9;box-shadow:0 0 4px #000}
 </style></head>
 <body><canvas id="c" tabindex="0"></canvas>
@@ -13703,8 +13703,8 @@ canvas{touch-action:none}`;
         yaw += ex * Math.abs(ex) * 2.8 * dt;
         pitch -= ey * Math.abs(ey) * 2.2 * dt;
       }
-      yaw += (IN[5] - IN[4]) * 2.3 * dt;
-      pitch += (IN[6] - IN[7]) * 1.7 * dt;
+      yaw += (IN[5] - IN[4]) * 1.6 * dt;
+      pitch += (IN[6] - IN[7]) * 1.2 * dt;
     }
     IN[0] = 0;
     IN[1] = 0;
@@ -14180,6 +14180,7 @@ canvas{touch-action:none}`;
     msg.innerHTML = `The light is gone.<br><i style="font-size:30px">${Math.round(S[2]).toLocaleString("en")}</i> points &middot; ${S[4]} rings &middot; longest chain ${S[5]} &middot; ${S[12]} perfect<br>best ${best.toLocaleString("en")}`;
     extra.innerHTML = '<div class="go">click to fly again</div>';
     ov.style.opacity = 1;
+    ov.style.visibility = "";
   }
   function orbit(cam, ctx) {
     const a = ctx.time * 0.06 + 0.9, x = Math.cos(a) * 38, z = Math.sin(a) * 38;
@@ -14294,6 +14295,7 @@ canvas{touch-action:none}`;
     extra.innerHTML = `<table><tr><td>mouse</td><td>aim</td></tr><tr><td>left button &middot; Space</td><td>beat your wings: climb, steer sharply</td></tr><tr><td>let go</td><td>glide: height turns into speed</td></tr><tr><td>right button &middot; Shift</td><td>fold your wings and dive</td></tr></table>
 Chain the rings for a tail wind, hit them in the middle, skim the grass. Miss one and the chain breaks.<div class="go">click, or press Enter, to fly</div>`;
     ov.style.opacity = 1;
+    ov.style.visibility = "";
   }
   function go() {
     if (S[0] === 0 || S[0] === 2) {
@@ -14304,6 +14306,7 @@ Chain the rings for a tail wind, hit them in the middle, skim the grass. Miss on
     S[10] = 0;
     $2("keys").innerHTML = (STEP ? "step mode: time moves only while a key is held (hold G to let it pass) &nbsp;·&nbsp; " : DEMO ? "demo: the game is flying itself &nbsp;·&nbsp; " : "") + "<b>Space / W / left button</b> beat wings &nbsp;·&nbsp; <b>let go</b> glide &nbsp;·&nbsp; <b>Shift / S / right button</b> dive &nbsp;·&nbsp; <b>mouse, A D, arrows</b> steer &nbsp;·&nbsp; <b>P</b> pause";
     ov.style.opacity = 0;
+    ov.style.visibility = "hidden";
     hud.style.opacity = 1;
     SENSE.sense = 0.4;
     if (!sfx && window.AudioContext) sfx = new AudioContext();
@@ -14341,6 +14344,7 @@ Chain the rings for a tail wind, hit them in the middle, skim the grass. Miss on
       msg.innerHTML = "paused";
       extra.innerHTML = '<div class="go">click to fly on</div>';
       ov.style.opacity = 1;
+      ov.style.visibility = "";
     };
     document.addEventListener("pointerlockchange", () => {
       if (document.pointerLockElement === canvas) everLocked = true;
