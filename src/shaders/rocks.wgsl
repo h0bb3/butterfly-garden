@@ -43,7 +43,7 @@ fn tri(p: vec3f, w: vec3f, s: f32) -> vec4f {
   alb = mix(alb, alb * vec3f(1.12, 0.97, 0.84), smoothstep(0.45, 0.75, m1.g) * 0.35);         // iron staining
   alb *= (0.55 + 0.45 * m2.a + 0.45 * m3.g) * (0.8 + 0.4 * m3.a) * (1.0 - 0.3 * smoothstep(0.66, 0.74, m2.r)) * (1.0 - 0.5 * crack) * (1.0 - 0.4 * pit) * (0.5 + 0.5 * smoothstep(0.1, 0.6, cav));
   alb = mix(alb, mix(vec3f(0.21, 0.225, 0.175), vec3f(0.24, 0.20, 0.09), smoothstep(0.62, 0.7, m1.a)) * (0.45 + 0.6 * m2.a + 0.4 * m3.r), li * 0.6);
-  let mossC = mix(vec3f(0.03, 0.062, 0.012), vec3f(0.085, 0.14, 0.024), m2.a * 0.3 + m3.g * 0.4 + m2.r * 0.3) * (0.6 + 0.6 * m1.a);
+  let mossC = mix(vec3f(0.045, 0.072, 0.02), vec3f(0.095, 0.14, 0.035), m2.a * 0.3 + m3.g * 0.4 + m2.r * 0.3) * (0.6 + 0.6 * m1.a);
   alb = mix(alb, mossC, mo);
   // damp, soil-stained band at the base
   let base = 1.0 - smoothstep(0.0, 0.32, hA + (m1.g - 0.5) * 0.25);

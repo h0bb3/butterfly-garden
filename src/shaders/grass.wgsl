@@ -146,7 +146,7 @@ fn fogOf(wp: vec3f) -> vec4f {
   else if (arch > 0.96) { lean = 0.9; bend = 0.6; }              // the odd bent, trampled blade
   if (head) { wid = 0.022 + 0.014 * r1.y; }
   if (stem) { wid = 0.0024; }
-  let ne = distance(xz, G.camPos.xz);                            // what stands right at the eye ducks: it would cut the view in two
+  let ne = distance(xz, G.camPos.xz) + max(G.camPos.y - root.y - len, 0.0);                            // what stands right at the eye ducks: it would cut the view in two
   len *= mix(0.4, 1.0, select(smoothstep(0.15, 0.7, ne), smoothstep(0.5, 1.4, ne), stalk));
   len *= sc;
   let ang = r1.x * TAU;
@@ -227,7 +227,7 @@ fn fogOf(wp: vec3f) -> vec4f {
   let sh = shadowGroundH(wp, hA) * cloudShadow(wp);
   let occ = sunOcc(xz, mn, mh, lod);
   o.lit = vec4f(sh * exp(-depth * top * 3.8 * td.g) * relief(hA, occ),
-                mix(0.8, 0.2, depth), saturate(1.4 - dist / 30.0), select(-1.0, t, head));
+                mix(0.8, 0.28, depth), saturate(1.4 - dist / 30.0), select(-1.0, t, head));
   o.fog = fogOf(wp);
   o.rnd = r1.x;
   // thinned-out blades show their shaded lower parts, which a dense canopy would hide: those take the canopy colour
@@ -342,7 +342,7 @@ const NMEAN = vec2f(0.48, 0.5);   // mean of noise channels b, a
   // near the camera: the floor of the meadow, straw litter on dark soil in deep shade. The canopy colour fades in as
   // the blades in front thin out (sooner at grazing angles, where only their lit tips show).
   let litter = max(smoothstep(0.6, 0.66, f1), smoothstep(0.62, 0.68, f2));
-  let floorC = mix(vec3f(0.035, 0.04, 0.02) * (0.5 + t0), vec3f(0.16, 0.13, 0.065), litter * 0.7) * (amb * 0.5 + G.sunColor.rgb * (sh * 0.03));
+  let floorC = mix(vec3f(0.035, 0.04, 0.02) * (0.5 + t0), vec3f(0.16, 0.13, 0.065), litter * 0.7) * (amb * 0.75 + G.sunColor.rgb * (sh * 0.03));
   c = mix(floorC, c, 1.0 - pow(min(9.0 / d, 1.0), mix(2.5, 1.15, saturate(V.y))));
   return cover(applyFog(c, in.wp), a, t0);
 }

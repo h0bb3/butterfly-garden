@@ -84,8 +84,9 @@ def main():
             f = tmp / f"seg{k}.mp4"
             if a.reuse and f.exists():
                 parts.append((f, n / a.fps)); continue
+            part = tmp / f"seg{k}.part.mp4"              # it gets its name when it is whole: --reuse takes what has the name
             ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", str(a.fps), "-c:v", "mjpeg", "-i", "-",
-                                   "-c:v", "libx264", "-crf", "12", "-preset", "veryfast" if a.gentle else "medium", *thr, "-pix_fmt", "yuv420p", str(f)], stdin=subprocess.PIPE)
+                                   "-c:v", "libx264", "-crf", "12", "-preset", "veryfast" if a.gentle else "medium", *thr, "-pix_fmt", "yuv420p", str(part)], stdin=subprocess.PIPE)
             t_start = time.time()
             try:
                 for i in range(n):
@@ -101,9 +102,10 @@ def main():
                     ff.stdin.close()
                 finally:
                     code = ff.wait()
-            if code:
-                f.unlink(missing_ok=True)            # (or --reuse would take it)
-                sys.exit(f"ffmpeg ended with code {code} on segment {k}")
+            lost = page.evaluate("BG.error")     # set when the GPU is lost, also in the middle: the frames are black then
+            if code or lost:
+                sys.exit(f"segment {k} failed: " + (lost or f"ffmpeg ended with code {code}"))
+            part.replace(f)
             parts.append((f, n / a.fps))
             print(f"segment {k} {a.seg[k]}: {n} frames in {time.time() - t_start:.0f}s")
         wav = None
@@ -126,11 +128,6 @@ def main():
             wav = tmp / "audio.wav"
             wav.write_bytes(base64.b64decode(page.evaluate("p => BG.audioRender(p)", path)))
             print(f"soundtrack {total:.1f}s in {time.time() - t_start:.0f}s")
-        lost = page.evaluate("BG.error")         # set when the GPU is lost, also in the middle: the frames are black then
-        if lost:
-            for f, _ in parts:
-                f.unlink(missing_ok=True)
-            sys.exit(f"the page lost the GPU: {lost}")
     if not a.out or not parts:
         return
     # cross-fade the segments, then titles

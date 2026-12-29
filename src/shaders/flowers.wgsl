@@ -535,7 +535,8 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   var a = 1.0; var ao = 1.0; var sheen = 0.0; var bump = 0.0; var su = 0.0; var cup = 0.0; var gi = 0.0;
   switch mt {
     case 0u {   // stem: ribbon shaded as a cylinder
-      N = normalize(normalize(in.n) * (u * 0.9) + V * sqrt(1.0 - u * u * 0.81));
+      let uc = clamp(u, -1.0, 1.0);      // (at an edge the pixel's centre lies outside the ribbon)
+      N = normalize(normalize(in.n) * (uc * 0.9) + V * sqrt(1.0 - uc * uc * 0.81));
       alb = green * select(vec3f(1.0), vec3f(0.5, 1.0, 1.3), sp == 5u);
       if (sp == 5u) { em = vec3f(0.004, 0.03, 0.036) * moonK(); }      // lit by its bells
       a = in.f.y;

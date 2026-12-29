@@ -23,11 +23,14 @@ URL options: `?hud` shows fps and GPU time, `?bench` starts the benchmark, `?fly
 
 ---
 
-## Status (parked 2026-12-02; butterflies that land and the night added 2026-12-06)
+## Status (parked 2026-12-02; butterflies that land and the night added 2026-12-06; visual critique 2026-12-29)
 
-All ten scene modules are built and integrated, and the page is deployed. Of three goals that were open in the original brief, the first two are **not met yet**:
+All ten scene modules are built and integrated, and the page is deployed. Of three goals that were open in the original brief, the second is **not verified yet**:
 
-1. **Blind visual critic gate: not run on the integrated scene.** Each module was built by a specialist agent. The per-module critique and refine loop was stopped early to save tokens, so some modules got a critique pass and some did not.
+1. **Blind visual critic gate: run on the whole scene, day and night; no critical or major finding is left, some moderate ones are** (2026-12-29). Four rounds of `tools/review.py` pictures, each judged by fresh agents of another model family that saw nothing but the images. Their scores went from 5.5 to 7.2 of 10 by day and from 4.5 to 7.5 by night.
+   - Fixed: the flight went through a limb of the oak; chopped and thorn-like branches; pitch-black leaves in the shade; a smooth green disc with a haze puddle seen from above; stair-stepped snow on the mountains; a screen-door pattern on thin things (alpha-to-coverage); boulders, foxgloves and moon-bells close up; scent threads that wound the trunk; butterflies that flew through limbs and boulders.
+   - Left, rated moderate: the far flowers are still flat sprites at 1:1 and the 3D grass ends before the horizon; close oak leaves are flat cards; the root flare is smoother than the trunk; sunlit boulders are blotchy; some clouds have odd shapes (box, open ring), and tiny crumbs float at their edges; the oak's secondary branches stand rather upright; a pheromone trail can fold into a sharp corner.
+   - Cost: +1 to 3 % GPU time in the same views (`tools/bench.py`, nine views, mean 10.6 → 11.3 ms; most of that is one flight view that used to stare into the limb), +4 KB.
 2. **Performance gate: unverified on the target hardware.** The target is an RTX 5070 Ti at 2560×1440 with at most 11 ms average and no frame over 16.7 ms. The dev machine has a GTX 1070, where the 60 s fly-through measured 17.45 ms average, 23.57 ms p99 and 23.91 ms max GPU time; the full result is in `tools/workflows/last_flight_bench.json`. The 5070 Ti is very roughly 3.5–4× faster (about 4.5–5 ms average), but that is an estimate. To measure: open the page on the target machine and press B.
 3. **Zero per-frame JS allocations: met for the scene; the sound still makes a few** (2026-12-29, `tools/alloccheck.py`, Chrome 159, Linux; estimates of a sampling profiler). Bytes per frame:
 
@@ -53,11 +56,11 @@ Added on 2026-12-07 (same caveat: dev machine only):
 ## Next steps, in order
 
 1. **Measure per-module cost** with `tools/bench.py` on each `build/<module>.html`, and trim the most expensive modules if the target-hardware numbers fail.
-2. **Run the visual critic loop:**
-   - Run `python tools/review.py meadow.html --out review/round1 --video 30`. It renders the six fixed poses, consecutive-frame bursts, storyboards, motion sheets and an mp4.
-   - Give `review/round1` to a fresh agent that sees only the images. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
-   - Fix everything above "minor", then repeat until the critic reports nothing above minor.
-3. **Rebuild, check, commit and push:** `python tools/build.py` → `meadow.html`, `python tools/check.py`, then commit and push. If the size changes (236 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
+2. **After a larger visual change, run the visual critic loop again:**
+   - `python tools/review.py meadow.html --out review/roundN` (and once more with `--query night`). It renders the six fixed poses, consecutive-frame bursts, storyboards and motion sheets; `--video 30` adds an mp4.
+   - Give the folder to a fresh agent that sees only the images, together with the round before. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
+   - The list of what is left is under Status, 1.
+3. **Rebuild, check, commit and push:** `python tools/build.py` → `meadow.html`, `python tools/check.py`, then commit and push. If the size changes (240 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
 
 ---
 
@@ -81,10 +84,10 @@ mkdir -p tools/bin && curl -sSL https://registry.npmjs.org/@esbuild/linux-x64/-/
 python3 tools/build.py
 ```
 
-`tools/check.py` and `tools/alloccheck.py` also run on Linux, with an installed Chrome or Chromium (or `CHROME=/path/to/it`):
+`tools/check.py`, `alloccheck.py`, `capture.py`, `review.py`, `bench.py` and `flightcheck.py` also run on Linux, with an installed Chrome or Chromium (or `CHROME=/path/to/it`):
 
 ```bash
-python3 -m venv .venv && .venv/bin/python -m pip install playwright
+python3 -m venv .venv && .venv/bin/python -m pip install playwright numpy pillow
 .venv/bin/python tools/check.py
 ```
 
@@ -109,7 +112,8 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 | `tools/bench.py <page> --flight [--gc]` | The real-time 60 s scripted fly-through: average / p99 / max GPU and frame time, CSV log, optional GC trace |
 | `tools/check.py` | Every automatic check in one command, headless, about 50 s: build, landing page, both pages without WebGPU, the meadow with it, the same pixels and sound as `origin/main`, allocations. `--live` checks the published site |
 | `tools/alloccheck.py <page> [--sound]` | Per-frame JS allocation sites (V8 sampling heap profiler), the page's own apart from the browser's |
-| `tools/review.py <page> --out review/N [--video 30]` | The blind critic's review package |
+| `tools/review.py <page> --out review/N [--query night] [--video 30]` | The blind critic's review package |
+| `tools/flightcheck.py` | How close the scripted flight comes to the oak's wood and leaves; run it after a change of either |
 | `tools/smoke.py <page>` | Opens the page the way a user does (headed Chrome, `file://`) |
 
 ### Code map

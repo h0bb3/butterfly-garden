@@ -25,12 +25,17 @@ def read_page():
         block_analytics(c)
         g = c.new_page()
         g.goto(out.as_uri() + "?capture")
-        g.wait_for_function("window.BG && BG.ready", timeout=60000)
+        g.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=60000)
         # segments: level (+10 for roots), x y z r at both ends
         segs = g.evaluate("""() => { const o = []; for (const b of BRANCHES) for (let k = 0; k + 7 < b.N.length; k += 7)
           o.push([b.lvl + (b.root ? 10 : 0), ...b.N.slice(k, k + 4), ...b.N.slice(k + 7, k + 11)]); return o; }""")
         path = g.evaluate("() => { const o = []; for (let t = 0; t <= 60; t += 0.1) o.push([t, ...BG.flightPos(t)]); return o; }")
-    return np.array(segs), np.array(path)
+        if g.evaluate("BG.error"):
+            sys.exit(f"the page failed: {g.evaluate('BG.error')}")
+        y0 = g.evaluate("BRANCHES[0].N[1]") - 3.2      # the ground under the oak: its leader starts 3.2 m up (tree.js)
+    # the trunk is a mesh of its own: a stout post around it, wider at the foot and under the limbs
+    trunk = [[0, 0, y0 - 1, 0, 1.75, 0, y0 + 1, 0, 1.35], [0, 0, y0 + 1, 0, 1.35, 0, y0 + 2.5, 0, 1.45], [0, 0, y0 + 2.5, 0, 1.45, 0, y0 + 4.9, 0, 1.75]]
+    return np.array(segs + trunk), np.array(path)
 
 
 def distance(p, s):
