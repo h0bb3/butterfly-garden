@@ -13,8 +13,8 @@ const BUCKET = new Int32Array([0, 1, 2, 2, 2, 3, 3, 3, 4, 6, 5, 5, 5, 5, 7]);
 export async function createGrass(ctx) {
   const mod = shader(ctx.device, grass, 'grass');
   const [shell, ...pipes] = await Promise.all([
-    ctx.mainPipeline({ label: 'grass-shell', module: mod, vs: 'vsShell', fs: 'fsShell', a2c: true }),
-    ...LODS.map(([LVL, NSEG, MORPH]) => ctx.mainPipeline({ label: 'grass' + LVL + '-' + NSEG, module: mod, topology: 'triangle-strip', a2c: true, constants: { LVL, NSEG, MORPH } })),
+    ctx.mainPipeline({ label: 'grass-shell', module: mod, vs: 'vsShell', fs: 'fsShell' }),
+    ...LODS.map(([LVL, NSEG, MORPH]) => ctx.mainPipeline({ label: 'grass' + LVL + '-' + NSEG, module: mod, topology: 'triangle-strip', constants: { LVL, NSEG, MORPH } })),
   ]);
   const NV = new Int32Array(LODS.map(l => l[1] * 2 + 2));
 

@@ -10,7 +10,7 @@ export async function createFauna(ctx) {
   const glassy = { blend: { color: over, alpha: over }, depthWrite: false };
   const mk = (vs, fs, o) => ctx.mainPipeline({ label: 'fauna-' + fs, module, vs, fs, ...o });
   const [wing, tube, bird, glass, gnat] = await Promise.all([
-    mk('vsWing', 'fsWing', { a2c: true }), mk('vsTube', 'fsTube', { a2c: true }), mk('vsBird', 'fsBird', { a2c: true }),
+    mk('vsWing', 'fsWing'), mk('vsTube', 'fsTube'), mk('vsBird', 'fsBird'),
     mk('vsGlass', 'fsGlass', glassy), mk('vsGnat', 'fsGnat', glassy),
   ]);
   // Tooling (the reel's chase camera, checks): where every butterfly is at n times from t0 on, dt apart, exactly as

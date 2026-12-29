@@ -401,7 +401,7 @@ export async function createTree(ctx) {
   const constants = { Y0 };
   const [pBake, pW, pL, sW, sL] = await Promise.all([
     device.createRenderPipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [ctx.bgl0] }), vertex: { module: mod, entryPoint: 'vsFSQ' }, fragment: { module: mod, entryPoint: 'fsBake', targets: [{ format: 'rgba8unorm' }] } }),
-    ctx.mainPipeline({ label: 'tree-wood', module: mod, vs: 'vsWood', fs: 'fsWood', buffers: woodBuf, layouts: [bgl], cull: 'back', a2c: true, constants }),
+    ctx.mainPipeline({ label: 'tree-wood', module: mod, vs: 'vsWood', fs: 'fsWood', buffers: woodBuf, layouts: [bgl], cull: 'back', constants }),
     ctx.mainPipeline({ label: 'tree-leaf', module: mod, vs: 'vsLeaf', fs: 'fsLeaf', buffers: leafBuf, topology: 'triangle-strip', constants }),
     ctx.shadowPipeline({ label: 'tree-wood-shadow', module: mod, vs: 'vsWood', buffers: woodBuf, cull: 'back', constants }),
     ctx.shadowPipeline({ label: 'tree-leaf-shadow', module: mod, vs: 'vsLeaf', fs: 'fsLeafShadow', buffers: leafBuf, topology: 'triangle-strip', constants }),

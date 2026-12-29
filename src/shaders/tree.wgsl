@@ -55,7 +55,7 @@ struct WOut {
 @vertex fn vsWood(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) a: vec4f, @location(4) s: vec4f) -> WOut {
   var o: WOut;
   var q = p + sway(p, s, a.w).xyz;
-  // keep thin twigs at least ~1.3 px wide; the lost coverage goes into alpha (alpha-to-coverage)
+  // keep thin twigs at least ~1.3 px wide; the lost coverage goes into cover()
   let rw = max(a.x, 0.65 * distance(q, G.camPos.xyz) * G.misc.x);
   q += n * (rw - a.x);
   o.pos = G.viewProj * vec4f(q, 1.0);
@@ -65,7 +65,7 @@ struct WOut {
   return o;
 }
 
-@fragment fn fsWood(in: WOut) -> @location(0) vec4f {
+@fragment fn fsWood(in: WOut) -> Cov {
   let N = normalize(in.n);
   let r = in.a.x;
   // cotangent frame from screen-space derivatives (u runs around the limb, v along it)
@@ -119,7 +119,7 @@ struct WOut {
   let fuzz = pow(1.0 - saturate(dot(n, V)), 3.0) * moss;                // velvety moss rim
   var col = alb * (sun * (1.0 + fuzz) + ambientIrr(n) * ao * (1.0 + 0.6 * fuzz));
   col = col * in.fog.a + in.fog.rgb;
-  return vec4f(col, in.a.w);
+  return cover(col, in.a.w, 0.5);
 }
 
 // ---------------------------------------------------------------- leaves
@@ -189,15 +189,13 @@ fn oak(p: vec2f, sd: f32) -> vec2f {
   return vec2f(d, max(mid, lat * 0.75));
 }
 
-struct LFrag { @location(0) col: vec4f, @builtin(sample_mask) mask: u32 };
-
-@fragment fn fsLeaf(in: LOut) -> LFrag {
+@fragment fn fsLeaf(in: LOut) -> Cov {
   let tex = textureSample(noiseTex, sampRepeat, in.uv * vec2f(1.7, 1.1) + in.k.w * 7.3);
   let dx = dpdx(in.uv); let dy = dpdy(in.uv);
   let pw = abs(dx.x) + abs(dy.x) + abs(dx.y) + abs(dy.y);
   let sh0 = oak(in.uv, in.k.w);
   // Coverage of the four MSAA samples from the silhouette distance and its screen gradient: 4x supersampled edges, and
-  // coverage that adds up correctly where many small leaves overlap (alpha-to-coverage masks would all coincide).
+  // coverage that adds up correctly where many small leaves overlap (masks from an opacity would coincide).
   let g = vec2f(dpdx(sh0.x), dpdy(sh0.x));
   let mask = u32(sh0.x - 0.125 * g.x - 0.375 * g.y > 0.0) | (u32(sh0.x + 0.375 * g.x - 0.125 * g.y > 0.0) << 1u)
            | (u32(sh0.x - 0.375 * g.x + 0.125 * g.y > 0.0) << 2u) | (u32(sh0.x + 0.125 * g.x + 0.375 * g.y > 0.0) << 3u);
@@ -239,7 +237,7 @@ struct LFrag { @location(0) col: vec4f, @builtin(sample_mask) mask: u32 };
     let fr = pow(1.0 - saturate(dot(nv, V)), 5.0);
     col += sun * ((pow(saturate(dot(nv, hv)), 70.0) * 0.3 * det + 0.008) * max(ndl, 0.0)) + ambF * in.k.x * (0.008 + 0.12 * fr);
   }
-  return LFrag(vec4f(col * in.fog.a + in.fog.rgb, 1.0), mask);
+  return Cov(vec4f(col * in.fog.a + in.fog.rgb, 1.0), mask);
 }
 
 @fragment fn fsLeafShadow(in: LOut) {

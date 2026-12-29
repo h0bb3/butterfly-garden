@@ -81,8 +81,8 @@ export async function createFlowers(ctx) {
   const ibs = idx.map(a => bufferFrom(device, a, BU.INDEX));
   const IC = new Int32Array(idx.map(a => a.length));
   const pipes = await Promise.all(LODS.map((constants, i) => ctx.mainPipeline(i < FARL
-    ? { label: 'flowers' + i, module: mod, layouts: [bgl], a2c: true, constants }
-    : { label: 'flowers-far', module: mod, vs: 'vsFar', fs: 'fsFar', layouts: [bgl], topology: 'triangle-strip', a2c: true, constants })));
+    ? { label: 'flowers' + i, module: mod, layouts: [bgl], constants }
+    : { label: 'flowers-far', module: mod, vs: 'vsFar', fs: 'fsFar', layouts: [bgl], topology: 'triangle-strip', constants })));
 
   // draw lists: [firstInstance, instanceCount] pairs per LOD, rebuilt in update()
   const DL = LODS.map(() => new Int32Array(512)), CNT = new Int32Array(NL);

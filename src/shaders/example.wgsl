@@ -1,4 +1,4 @@
-// EXAMPLE MODULE SHADER (template + shadow test). A lit mesh and instanced alpha-to-coverage leaf cards.
+// EXAMPLE MODULE SHADER (template + shadow test). A lit mesh and instanced cut-out leaf cards.
 #include "common.inc.wgsl"
 
 // ---------- mesh (static vertex buffer: position, normal) ----------
@@ -38,8 +38,8 @@ fn leaf(inst: vec4f, vi: u32) -> LOut {
   return o;
 }
 @vertex fn vsLeaf(@location(0) inst: vec4f, @builtin(vertex_index) vi: u32) -> LOut { return leaf(inst, vi); }
-@fragment fn fsLeaf(in: LOut, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
-  // soft-edged disc; alpha-to-coverage turns alpha into MSAA coverage. Sharpen alpha with fwidth for a ~1px edge.
+@fragment fn fsLeaf(in: LOut, @builtin(front_facing) ff: bool) -> Cov {
+  // soft-edged disc; cover() turns alpha into MSAA coverage. Sharpen alpha with fwidth for a ~1px edge.
   let d = length(in.uv);
   let a = saturate((0.95 - d) / max(fwidth(d), 1e-4) + 0.5);
   if (a < 0.02) { discard; }
@@ -51,7 +51,7 @@ fn leaf(inst: vec4f, vi: u32) -> LOut {
   let front = max(dot(n, L), 0.0);
   let back = max(dot(-n, L), 0.0) * 0.7;                    // light transmitted through the leaf
   let col = alb * (G.sunColor.rgb * sh * front + ambientIrr(n)) + alb * vec3f(1.3, 1.5, 0.4) * G.sunColor.rgb * sh * back;
-  return vec4f(applyFog(col, in.wp), a);
+  return cover(applyFog(col, in.wp), a, 0.5);
 }
 // shadow pass: alpha-tested
 @fragment fn fsLeafShadow(in: LOut) { if (length(in.uv) > 0.95) { discard; } }

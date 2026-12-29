@@ -28,13 +28,13 @@ def _candidates():
 
 
 @contextlib.contextmanager
-def chrome(p, args=(), gpu=True):
-    """A headless Chrome that is closed whatever happens in the with-block."""
+def chrome(p, args=(), gpu=True, headless=True):
+    """A Chrome (headless unless told otherwise) that is closed whatever happens in the with-block."""
     args = KEEP_AWAKE + (WEBGPU if gpu else []) + list(args)
     browser, why = None, []
     for how in _candidates():
         try:
-            browser = p.chromium.launch(headless=True, args=args, **how)
+            browser = p.chromium.launch(headless=headless, args=args, **how)
             break
         except Error as e:
             why.append(f"{how or 'bundled'}: {str(e).splitlines()[0]}")

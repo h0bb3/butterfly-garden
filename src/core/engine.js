@@ -9,7 +9,7 @@
 //   compute(enc, ctx)        Before the main pass: queue.writeBuffer of your preallocated arrays, compute passes,
 //                            off-screen passes (simulation, cloud dome slices, ...).
 //   drawShadow(pass, ctx)    Static sun shadow map, depth only, rendered ONCE at start-up in rest pose (G.wind.z = 0).
-//   draw(pass, ctx)          Main HDR pass: opaque + alpha-to-coverage geometry. 4x MSAA, rgba16float, reversed-Z depth32float.
+//   draw(pass, ctx)          Main HDR pass: opaque + cut-out geometry (cover() in common.inc.wgsl). 4x MSAA, rgba16float, reversed-Z depth32float.
 //   drawSky(pass, ctx)       Optional replacement for the core sky draw (fullscreen triangle at the far plane, depth
 //                            'greater-equal', no depth write). At most one module may provide it (the clouds module).
 //   drawTransparent(pass, ctx)  Same pass, after opaque + sky: blended geometry (particles); no depth write.
@@ -145,8 +145,8 @@ export async function start(factories) {
 
   // ---------------- pipeline helpers ----------------
   // Main pass pipeline. Pass `code` (WGSL source) or a prebuilt `module`. Entry points default to vs / fs.
-  //   a2c: alpha-to-coverage (fragment alpha -> MSAA coverage) for foliage; blend: GPUBlendState for transparents.
-  ctx.mainPipeline = ({ label, code, module, vs = 'vs', fs = 'fs', buffers = [], layouts = [], topology = 'triangle-list', stripIndexFormat, cull = 'none', a2c = false, blend, depthWrite = true, depthCompare = 'greater', constants }) => {
+  //   blend: GPUBlendState for transparents. Foliage returns cover(..): never alpha-to-coverage, which some GPUs dither.
+  ctx.mainPipeline = ({ label, code, module, vs = 'vs', fs = 'fs', buffers = [], layouts = [], topology = 'triangle-list', stripIndexFormat, cull = 'none', blend, depthWrite = true, depthCompare = 'greater', constants }) => {
     const mod = module || shader(device, code, label);
     return device.createRenderPipelineAsync({
       label, layout: device.createPipelineLayout({ bindGroupLayouts: [bgl0, ...layouts] }),
@@ -154,7 +154,7 @@ export async function start(factories) {
       fragment: { module: mod, entryPoint: fs, constants, targets: [blend ? { format: HDR, blend } : { format: HDR }] },
       primitive: { topology, cullMode: cull, stripIndexFormat },
       depthStencil: { format: DEPTH, depthWriteEnabled: depthWrite, depthCompare },
-      multisample: { count: SAMPLES, alphaToCoverageEnabled: a2c },
+      multisample: { count: SAMPLES },
     });
   };
   // Shadow-map pipeline (depth only, standard Z: compare 'less'). Give `fs` only if you need alpha-test `discard`.

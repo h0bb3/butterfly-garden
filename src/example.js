@@ -29,7 +29,7 @@ export async function createExample(ctx) {
   const leafLayout = [{ arrayStride: 16, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }];
   const [pMesh, pLeaf, sMesh, sLeaf] = await Promise.all([
     ctx.mainPipeline({ label: 'ex-mesh', code: example, vs: 'vsMesh', fs: 'fsMesh', buffers: meshLayout, cull: 'back' }),
-    ctx.mainPipeline({ label: 'ex-leaf', code: example, vs: 'vsLeaf', fs: 'fsLeaf', buffers: leafLayout, topology: 'triangle-strip', a2c: true }),
+    ctx.mainPipeline({ label: 'ex-leaf', code: example, vs: 'vsLeaf', fs: 'fsLeaf', buffers: leafLayout, topology: 'triangle-strip' }),
     ctx.shadowPipeline({ label: 'ex-mesh-shadow', code: example, vs: 'vsMesh', buffers: meshLayout }),
     ctx.shadowPipeline({ label: 'ex-leaf-shadow', code: example, vs: 'vsLeaf', fs: 'fsLeafShadow', buffers: leafLayout, topology: 'triangle-strip' }),
   ]);

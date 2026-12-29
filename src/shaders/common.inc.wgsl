@@ -182,6 +182,18 @@ fn domeDir(uv: vec2f) -> vec3f {
   return normalize(vec3f(t.x, 1.0 - abs(t.x) - abs(t.y), t.y));
 }
 
+// ---- coverage ----
+// Colour + which of the four MSAA samples a fragment covers, from its opacity `a`. (Alpha-to-coverage leaves that to the
+// GPU: AMD's dithers it over 2x2 pixels, which puts a screen-door pattern on everything thin.)
+// `r` = a random number 0..1 of the object: it rounds the coverage up or down and picks the samples, so that thin things
+// behind each other do not all cover the same ones. 0.5 for a plain outline.
+struct Cov { @location(0) c: vec4f, @builtin(sample_mask) m: u32 };
+fn cover(c: vec3f, a: f32, r: f32) -> Cov {
+  let q = ((1u << u32(saturate(a) * 4.0 + min(r, 0.999))) - 1u) << (u32(r * 64.0) & 3u);
+  let s = (q | (q >> 4u)) & 15u;
+  return Cov(vec4f(c, 1.0), (s & 1u) | ((s & 2u) << 2u) | ((s & 12u) >> 1u));     // (in the order 0, 3, 1, 2: opposite corners first)
+}
+
 // ---- night ----
 // By night the sun is the moon (G.sunColor is its light then) and the sky's light is nearly gone (G.night.rgb), so
 // what a butterfly sees beyond our light comes forward: whatever reflects ultraviolet glows (G.misc.w).

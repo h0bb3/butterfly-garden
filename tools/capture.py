@@ -15,14 +15,13 @@ Default size 2560x1440. --view WxH saves an extra downscaled copy (handy for qui
 import argparse, base64, io, pathlib, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from browser import LINUX_GPU  # noqa: E402
+from browser import BLOCK, block_analytics, chrome  # noqa: E402
 from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from PIL import Image  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CHROME_ARGS = ["--enable-unsafe-webgpu", "--enable-features=WebGPUDeveloperFeatures", "--ignore-gpu-blocklist",
-               "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--force-color-profile=srgb"] + LINUX_GPU
+CHROME_ARGS = ["--force-color-profile=srgb"]      # added to those of browser.chrome
 
 
 def save(data_url, path, crops=False, view=None):
@@ -64,12 +63,12 @@ def main():
     w, h = (int(v) for v in a.size.lower().split("x"))
     errors = []
 
-    with gpu_lock(), sync_playwright() as p:
-        browser = p.chromium.launch(channel="chrome", headless=not a.headed, args=CHROME_ARGS)
+    with gpu_lock(), sync_playwright() as p, chrome(p, CHROME_ARGS, headless=not a.headed) as browser:
         page = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=1)
+        block_analytics(page.context)
 
         def on_console(m):
-            if m.type in ("error", "warning"):
+            if m.type in ("error", "warning") and not any(h in m.location.get("url", "") for h in BLOCK):
                 txt = m.text
                 print(f"[console.{m.type}] {txt}", file=sys.stderr)
                 if m.type == "error":
@@ -83,12 +82,10 @@ def main():
             page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=120000)
         except Exception as e:
             print(f"[capture] page did not become ready: {e}", file=sys.stderr)
-            browser.close()
             sys.exit(3)
         err = page.evaluate("BG.error")
         if err:
             print(f"[capture] init error: {err}", file=sys.stderr)
-            browser.close()
             sys.exit(3)
         print(f"[capture] ready in {time.time() - t0:.1f}s  {page.evaluate('JSON.stringify(BG.info)')}")
 
@@ -130,7 +127,6 @@ def main():
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(out / f"f%05d.{ext}"),
                                 "-c:v", "libx264", "-crf", "15", "-preset", "slow", "-pix_fmt", "yuv420p", str(vid)], check=True)
                 print(f"[capture] video {vid}")
-        browser.close()
     if errors:
         print(f"[capture] {len(errors)} error(s) reported by the page", file=sys.stderr)
         sys.exit(2)

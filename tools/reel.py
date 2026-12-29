@@ -16,6 +16,7 @@ import argparse, base64, io, json, pathlib, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from gpulock import gpu_lock  # noqa: E402
+from browser import block_analytics, chrome  # noqa: E402
 from capture import CHROME_ARGS  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -43,9 +44,9 @@ def main():
     html = (ROOT / a.html).resolve()
     tmp = ROOT / "build" / "reel"
     tmp.mkdir(parents=True, exist_ok=True)
-    with gpu_lock(), sync_playwright() as p:
-        b = p.chromium.launch(channel="chrome", headless=True, args=CHROME_ARGS)
+    with gpu_lock(), sync_playwright() as p, chrome(p, CHROME_ARGS) as b:
         page = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
+        block_analytics(page.context)
         page.on("console", lambda m: m.type == "error" and print("[console.error]", m.text, file=sys.stderr))
         page.goto(html.as_uri() + f"?capture=1&w={W}&h={H}")
         page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=180000)
@@ -117,7 +118,6 @@ def main():
             wav = tmp / "audio.wav"
             wav.write_bytes(base64.b64decode(page.evaluate("p => BG.audioRender(p)", path)))
             print(f"soundtrack {total:.1f}s in {time.time() - t_start:.0f}s")
-        b.close()
     if not a.out or not parts:
         return
     # cross-fade the segments, then titles

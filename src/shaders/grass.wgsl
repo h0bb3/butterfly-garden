@@ -236,7 +236,7 @@ fn fogOf(wp: vec3f) -> vec4f {
   return o;
 }
 
-@fragment fn fs(in: VOut) -> @location(0) vec4f {
+@fragment fn fs(in: VOut) -> Cov {
   let V = normalize(G.camPos.xyz - in.wp);
   let L = G.sunDir.xyz;
   var N = normalize(in.nrm);
@@ -278,7 +278,7 @@ fn fogOf(wp: vec3f) -> vec4f {
         + alb * TRANS * tr * (sun * (max(0.25 - ndl, 0.0) * 0.75 + fwd * 0.5) + ambientIrr(-n) * (0.3 * in.lit.y))
         + (sun * spec + sheen * in.lit.y) * det;
   c = mix(c, in.far.rgb, in.far.a);
-  return vec4f(c * in.fog.a + in.fog.rgb, alpha);
+  return cover(c * in.fog.a + in.fog.rgb, alpha, in.rnd);
 }
 
 // ---------------- shell ----------------
@@ -308,7 +308,7 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) wp: vec3f, @location(1
 
 const NMEAN = vec2f(0.48, 0.5);   // mean of noise channels b, a
 
-@fragment fn fsShell(in: SOut) -> @location(0) vec4f {
+@fragment fn fsShell(in: SOut) -> Cov {
   let xz = in.wp.xz;
   let td = terrainData(xz);
   let d = distance(in.wp, G.camPos.xyz);
@@ -334,5 +334,5 @@ const NMEAN = vec2f(0.48, 0.5);   // mean of noise channels b, a
   let litter = max(smoothstep(0.6, 0.66, f1), smoothstep(0.62, 0.68, f2));
   let floorC = mix(vec3f(0.035, 0.04, 0.02) * (0.5 + t0), vec3f(0.16, 0.13, 0.065), litter * 0.7) * (amb * 0.3 + G.sunColor.rgb * (sh * 0.03));
   c = mix(floorC, c, 1.0 - pow(min(9.0 / d, 1.0), mix(2.5, 1.15, saturate(V.y))));
-  return vec4f(applyFog(c, in.wp), a);
+  return cover(applyFog(c, in.wp), a, t0);
 }

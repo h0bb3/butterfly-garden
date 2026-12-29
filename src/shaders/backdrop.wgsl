@@ -80,7 +80,7 @@ struct TOut {
   return o;
 }
 
-@fragment fn fsTree(in: TOut) -> @location(0) vec4f {
+@fragment fn fsTree(in: TOut) -> Cov {
   let V3 = G.camPos.xyz - in.wp; let dist = length(V3); let V = V3 / dist;
   let ng = normalize(in.n);
   let dx = dpdx(in.rp); let dy = dpdy(in.rp);
@@ -122,7 +122,7 @@ struct TOut {
     let back = pow(saturate(dot(-V, L)), 2.0) * pow(1.0 - saturate(rim), 1.5) * 2.2;
     col = alb * (sun * (saturate(ndl * 0.6 + 0.4) * (0.5 + 0.5 * leafy) + back * vec3f(1.6, 1.7, 0.4)) + ambientIrr(nl) * ao);
   }
-  return vec4f(aerial(col, in.wp), alpha);
+  return cover(aerial(col, in.wp), alpha, 0.5);
 }
 
 // ---------------------------------------------------------------- init-time bake of the forest light map

@@ -484,17 +484,17 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   return col + guide(bc * exp(-rho * rho * k)) * G.misc.z;
 }
 
-@fragment fn fsFar(in: VO) -> @location(0) vec4f {
+@fragment fn fsFar(in: VO) -> Cov {
   let F = farShape(in.id.y, in.id.z, in.rr, in.q.xy, fwidth(in.q.xy));
   let a = F.a * in.pp.w;
   if (a < 0.02) { discard; }
   // (lighting per fragment: in the vertex stage it would also be paid by every culled slot)
   let sun = G.sunColor.rgb * (shadowGroundH(in.wp, in.q.z) * cloudShadow(in.wp));
   let amb = ambientIrr(normalize(in.hx + vec3f(0.0, 0.6, 0.0)));
-  return vec4f(applyFog(farShade(in.id.y, in.id.z, in.rr, F, sun, amb, in.hx, normalize(G.camPos.xyz - in.wp)), in.wp), a);
+  return cover(applyFog(farShade(in.id.y, in.id.z, in.rr, F, sun, amb, in.hx, normalize(G.camPos.xyz - in.wp)), in.wp), a, in.rr.x);
 }
 
-@fragment fn fs(in: VO, @builtin(front_facing) ff: bool) -> @location(0) vec4f {
+@fragment fn fs(in: VO, @builtin(front_facing) ff: bool) -> Cov {
   let fw = fwidth(in.uv.xy);
   let fq = fwidth(in.q.xy);
   let nz = textureSample(noiseTex, sampRepeat, in.uv.zw);
@@ -702,5 +702,5 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   // steers by); leaves and stems are dark in it
   if (mt >= 2u) { col += uvGlow(max(alb.r, max(alb.g, alb.b)) * (0.04 + 0.96 * smoothstep(0.25, 0.85, v)) * (0.3 + 0.7 * ao) * 0.3); }
   if (m > 0.0) { col = mix(col, farShade(sp, in.id.z, in.rr, F, sun, ambientIrr(normalize(in.hx + vec3f(0.0, 0.6, 0.0))), in.hx, V), m); }
-  return vec4f(applyFog(col, in.wp), a);
+  return cover(applyFog(col, in.wp), a, in.rr.x);
 }

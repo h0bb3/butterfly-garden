@@ -242,7 +242,7 @@ fn wingArt(sp: u32, vr: u32, fore: bool, top: bool, s: f32, rho: f32, R: f32, r:
   return Art(c, m, uv, (1.0 - 2.0 * v) * saturate(1.0 - 3.0 * aa / arc) * smoothstep(cr, cr + 0.08, rho));
 }
 
-@fragment fn fsWing(in: WOut) -> @location(0) vec4f {
+@fragment fn fsWing(in: WOut) -> Cov {
   let q = in.q; let sp = in.id.x;
   let nz = textureSample(noiseTex, sampRepeat, q * 2.3);              // a = powdery scales, r = blotchy pigment (mip-faded)
   let aa = max(length(fwidth(q)) * 0.7, 1e-5);
@@ -288,7 +288,7 @@ fn wingArt(sp: u32, vr: u32, fore: bool, top: bool, s: f32, rho: f32, R: f32, r:
   col += P.m * ir * (sun * (0.35 * max(nl, 0.0) + 1.3 * pow(nh, 8.0) * step(0.0, nl)) + amb);
   col += vec3f(0.45, 0.2, 1.0) * (P.uv * G.misc.z * 1.2);                                  // ultraviolet signals (butterfly vision)
   col += uvGlow((luma(alb) * 0.5 + 0.012) * (0.5 + 0.5 * nz.a)) + P.m * ir * (0.25 * G.misc.w);   // by night the scales that reflect ultraviolet show
-  return vec4f(applyFog(col, in.wp), alpha);
+  return cover(applyFog(col, in.wp), alpha, 0.5);
 }
 
 // ============================================ bees, hoverflies, dragonflies =======================================
@@ -397,7 +397,7 @@ struct TOut {
 
 const BODY = array<vec3f, 5>(vec3f(0.02), vec3f(0.07, 0.05, 0.04), vec3f(0.42, 0.3, 0.04), vec3f(0.3, 0.3, 0.27), vec3f(0.14, 0.06, 0.03));
 const DRAGC = array<vec3f, 3>(vec3f(0.02, 0.25, 0.75), vec3f(0.03, 0.42, 0.12), vec3f(0.62, 0.05, 0.02));
-@fragment fn fsTube(in: TOut) -> @location(0) vec4f {
+@fragment fn fsTube(in: TOut) -> Cov {
   let kind = in.id.x; let vr = in.id.y;
   let u = in.uv.x; let a = abs(in.uv.y * 2.0 - 1.0);                  // a: 1 on the back, 0 on the belly
   let nz4 = textureSample(noiseTex, sampRepeat, in.uv * vec2f(3.0, 2.0)); let nz = nz4.a;
@@ -448,7 +448,7 @@ const DRAGC = array<vec3f, 3>(vec3f(0.02, 0.25, 0.75), vec3f(0.03, 0.42, 0.12), 
     let nh = saturate(dot(normalize(in.n), V));
     let al = in.lit.y * smoothstep(0.02, 0.4, nh) * (1.0 - smoothstep(0.5, 0.68, nh)) * aaStep(0.5, hair, 0.2);
     if (al < 0.02) { discard; }
-    return vec4f(applyFog((alb + fuzz * 0.5) * (sun * (0.5 + 2.0 * back) + ambientIrr(-V)), in.wp), al);
+    return cover(applyFog((alb + fuzz * 0.5) * (sun * (0.5 + 2.0 * back) + ambientIrr(-V)), in.wp), al, 0.5);
   }
   let n = normalize(in.n + (nz4.rgb - 0.5) * (1.0 - gloss) * 0.8);                        // fur roughens the shading
   let nv = saturate(dot(n, V));
@@ -456,7 +456,7 @@ const DRAGC = array<vec3f, 3>(vec3f(0.02, 0.25, 0.75), vec3f(0.03, 0.42, 0.12), 
   var col = alb * (sun * saturate(dot(n, L) * 0.75 + 0.25) + amb);
   col += fuzz * pow(1.0 - nv, 3.0) * (sun * (0.25 + 2.0 * back) + amb);                   // hair halo, bright when back-lit
   col += gloss * (sun * pow(saturate(dot(n, normalize(L + V))), 60.0) * 1.5 + skyColor(reflect(-V, n)) * (0.04 + 0.5 * pow(1.0 - nv, 4.0)));
-  return vec4f(applyFog(col, in.wp), in.lit.y);
+  return cover(applyFog(col, in.wp), in.lit.y, 0.5);
 }
 
 // Glassy wings (transparent pass, premultiplied): dragonfly wings (five motion-blur ghosts each) and the blurred wing
@@ -661,7 +661,7 @@ struct BOut {
   o.pos = G.viewProj * vec4f(o.wp, 1.0);
   return o;
 }
-@fragment fn fsBird(in: BOut) -> @location(0) vec4f {
+@fragment fn fsBird(in: BOut) -> Cov {
   let part = in.id.x; let sw = in.id.y == 1u;
   let x = in.uv.x; let c = in.uv.y;
   // feathered outlines: spread primaries at a kite's wing tip, forked tail
@@ -693,5 +693,5 @@ struct BOut {
   let sun = G.sunColor.rgb * in.lit.x;
   var col = alb * (sun * max(nl, 0.0) + ambientIrr(n)) + alb * sun * (max(-nl, 0.0) * thin);   // sun glowing through the feathers
   if (sw && !under) { col += sun * vec3f(0.3, 0.5, 1.0) * (pow(saturate(dot(n, normalize(L + V))), 40.0) * 0.06); }   // blue gloss
-  return vec4f(applyFog(col, in.wp), alpha);
+  return cover(applyFog(col, in.wp), alpha, 0.5);
 }

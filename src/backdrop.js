@@ -207,7 +207,7 @@ export async function createBackdrop(ctx) {
   const vbF = bufferFrom(device, new Float32Array(FV), BU.VERTEX), ibF = bufferFrom(device, new Uint32Array(FI), BU.INDEX), nFar = FI.length;
   const [pTree, pFar] = await Promise.all([
     ctx.mainPipeline({
-      label: 'trees', module: land.mod, vs: 'vsTree', fs: 'fsTree', layouts: [land.layout], cull: 'back', a2c: true,
+      label: 'trees', module: land.mod, vs: 'vsTree', fs: 'fsTree', layouts: [land.layout], cull: 'back',
       buffers: [
         { arrayStride: 24, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'unorm8x4' }, { shaderLocation: 3, offset: 20, format: 'unorm8x4' }] },
         { arrayStride: 32, stepMode: 'instance', attributes: [{ shaderLocation: 4, offset: 0, format: 'float32x4' }, { shaderLocation: 5, offset: 16, format: 'float32x4' }] }],
