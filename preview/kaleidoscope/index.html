@@ -15209,7 +15209,7 @@ canvas{touch-action:none}`;
   var NS2 = 14;
   var NH = 3;
   var RING_N = 8;
-  var HOME = [6.5, 2.4, 5.2, 2];
+  var HOME = [6.5, 2.6, 5.2, 2.6];
   var FL = new Float64Array(NF * 8);
   var SL = new Float64Array(NS2 * 4);
   var HK = new Float64Array(NH * 16);
@@ -15303,7 +15303,7 @@ canvas{touch-action:none}`;
     let nf = S[3] | 0;
     for (let i = 0; i < NS2; i++) {
       const o = i * 4, dx = SL[o] - x, dy = SL[o + 1] - y, dz = SL[o + 2] - z;
-      if (dx * dx + dy * dy + dz * dz < 2.9 && nf < NF) {
+      if (dx * dx + dz * dz < 5.3 && dy > -4 && dy < 1 && nf < NF) {
         const f = nf * 8;
         FL[f] = SL[o];
         FL[f + 1] = SL[o + 1];
@@ -15670,7 +15670,7 @@ canvas{touch-action:none}`;
       $2("nm").textContent = "Kaleidoscope";
       msg.innerHTML = "Butterflies sleep in the meadow. Wake them, and lead them home to the oak before night.";
       extra.innerHTML = `<table><tr><td>mouse</td><td>aim</td></tr><tr><td>left button &middot; Space</td><td>beat your wings: climb, steer sharply</td></tr><tr><td>let go</td><td>glide</td></tr><tr><td>right button &middot; Shift</td><td>fold your wings and dive</td></tr></table>
-Fly close past a column of light to wake a butterfly. Bring your group into the ring of light under the oak: the bigger the group, the more it counts.<br>Kites hunt the last in line. Down in the grass and under the oak they cannot see you; a sharp turn at the last moment shakes them off.<div class="go">click, or press Enter, to fly</div>`;
+Fly through a column of light to wake the butterfly under it. Bring your group into the ring of light under the oak: the bigger the group, the more it counts.<br>Kites hunt the last in line. Down in the grass and under the oak they cannot see you; a sharp turn at the last moment shakes them off.<div class="go">click, or press Enter, to fly</div>`;
       ov.style.opacity = 1;
       ov.style.visibility = "";
       if (DEMO) go();
