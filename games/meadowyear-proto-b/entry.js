@@ -159,12 +159,13 @@ function endGame() {
 const rules = async () => ({
   name: 'rules', order: 96,
   update(ctx) {
+    const h = garden.hover[0], dt = ctx.dt, O = garden.ov;          // the plot under the mouse: written here, a call would box the floats
+    if ((S.phase === 'play' && h >= 0) || ctx.warm) {             // (the warm-up passes here too: the menu's first frame clears it)
+      const col = SP_RGB[S.sel], c = h < 0 ? 0 : h, taken = species[c] !== 0, a = taken ? 0.6 : 0.5 + 0.12 * Math.sin(ctx.time * 5);
+      O[0] = CX[c]; O[1] = CZ[c]; O[2] = garden.size * 0.96; O[3] = taken ? 0.8 : 0;
+      O[4] = taken ? a : col[0] * a; O[5] = taken ? a : col[1] * a; O[6] = taken ? a : col[2] * a; O[7] = a;
+    } else { O[4] = 0; O[5] = 0; O[6] = 0; O[7] = 0; }
     if (ctx.warm) return;
-    const h = garden.hover[0], dt = ctx.dt;
-    if (S.phase === 'play' && h >= 0) {
-      const col = SP_RGB[S.sel];
-      if (species[h]) garden.hex(0, h, 0.8, 1, 1, 1, 0.6); else garden.hex(0, h, 0, col[0], col[1], col[2], 0.5 + 0.12 * Math.sin(ctx.time * 5));
-    } else garden.hex(0, 0, 0, 0, 0, 0, 0);
     if (T[1] > 0) { T[1] -= dt; if (T[1] <= 0) $('toast').style.opacity = 0; }
     if (S.phase !== 'play' || S.paused || !S.begun) return;        // the year begins with the first plot sown
     S.t += dt;

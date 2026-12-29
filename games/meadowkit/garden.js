@@ -110,7 +110,8 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
     sow(c, sp, d = 1) { species[c] = sp + 1; goal[c] = d; },          // sp 0..5; it grows in by itself
     clear(c) { goal[c] = 0; },                                        // it fades away; the species goes when it is gone
     set(c, sp, d) { species[c] = d > 0 ? sp + 1 : 0; dens[c] = goal[c] = d; paint(c); DR4[4] = 1; },
-    // overlay: hexagon i at plot c (or at x, z with c < 0), inner radius fraction (0 = filled), premultiplied colour
+    // overlay: hexagon i at plot c, inner radius fraction (0 = filled), premultiplied colour.  Not for per-frame code:
+    // a call with float arguments boxes them.  There, write the eight floats of api.ov yourself.
     hex(i, c, inner, r, g, b, a, scale = 0.96) {
       const o = i * 8, O = api.ov;
       O[o] = CX[c]; O[o + 1] = CZ[c]; O[o + 2] = size * scale; O[o + 3] = inner; O[o + 4] = r * a; O[o + 5] = g * a; O[o + 6] = b * a; O[o + 7] = a;

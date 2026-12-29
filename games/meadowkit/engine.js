@@ -263,6 +263,7 @@ export async function start(factories, game = {}) {
     const a = hf[k], b = hf[k + 1], c = hf[k + HN], d = hf[k + HN + 1];
     HQ[2] = a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
   }
+  ctx.HQ = HQ; ctx.hq = hq;       // for a game's per-frame code: HQ[0], HQ[1] in, hq(), HQ[2] out
   function constrain() {
     let x = cam[0], y = cam[1], z = cam[2];
     let r = Math.sqrt(x * x + z * z);

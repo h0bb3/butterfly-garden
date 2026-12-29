@@ -33,7 +33,8 @@ export function makeOrbit({ x = 0, z = 14, dist = 34, yaw = 0.6, rMax = 56, dMin
       for (let i = 4; i < 8; i++) C[i] += (C[i - 4] - C[i]) * k;
       let t = (C[6] - dMin) / (dMax - dMin); t = t * (2 - t);
       const pitch = -(0.16 + 0.78 * t), cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(C[7]), cy = Math.cos(C[7]);
-      const ty = ctx.heightAt(C[4], C[5]) + 1.1;
+      const HQ = ctx.HQ; HQ[0] = C[4]; HQ[1] = C[5]; ctx.hq();        // (heightAt would box its floats)
+      const ty = HQ[2] + 1.1;
       cam[0] = C[4] - cp * sy * C[6]; cam[1] = ty - sp * C[6]; cam[2] = C[5] + cp * cy * C[6];
       cam[3] = C[7]; cam[4] = pitch;
       t = (C[6] - 7) / 16; ctx.GX[3] = t < 0.12 ? 0.12 : t > 1 ? 1 : t;       // the overlay fades as the camera comes down into the flowers

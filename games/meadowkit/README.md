@@ -30,3 +30,10 @@ changed by it: `meadow.html` builds to the same bytes.
   (`G.game[0].w`, set by `orbit.js`) and by night.
 - A click may arrive before the frame that follows its `mousemove`: take the plot from `garden.pickAt(event)`, not from
   `garden.hover`.
+- `python games/meadowkit/alloc.py games/<game>/index.html` measures the garbage per frame as `tools/alloccheck.py`
+  does for the meadow (use a `--dev` build to read the names). Two things made 60 B a frame and are gone: a call with
+  float arguments (`garden.hex()`, `ctx.heightAt()`) boxes them, so per-frame code writes `garden.ov` itself and asks
+  the height with `ctx.HQ` and `ctx.hq()`; and an `update()` that returns at once during the warm-up is not optimized
+  when the game begins, so its arithmetic runs in the warm-up too and only its clocks wait for `!ctx.warm`.
+- `python games/meadowkit/nogpu.py games/<game>/index.html` opens the page without WebGPU (plain http on a host that is
+  not localhost) and checks that the fallback message shows.
