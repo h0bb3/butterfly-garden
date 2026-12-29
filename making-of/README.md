@@ -60,8 +60,8 @@ Times are Swedish time (CET).
 | 00:33 | The action builder on its own losing game: "that was the builder's convenience and not the player's pleasure, and the jury chose the other way." It starts on Kaleidoscope. |
 | 00:34 | The shared piece lands on the main branch: a game can take over the meadow's camera. The meadow itself is unchanged, to the pixel. |
 | 00:50 | Gemini has Meadow Lens 1.0 built, 20 minutes after the verdict, with the jury's first fix in it: the camera now checks, against the depth of the picture it actually drew, that the subject can be seen. A Claude Opus critic who has never seen the game starts playing. |
-| 01:05 | Kaleidoscope's first whole build goes to a Gemini critic. On the way the builder finds out why the Opus judge "never saw the danger": the kites have been invisible all evening (see Bloopers). |
-| 01:07 | Glimmer's first whole build goes to a Gemini critic, for three nights. Pairs now start talking when you arrive, and stand in a ring of light borrowed from Echo Light. |
+| 00:57 | Kaleidoscope's first whole build goes to a Gemini critic. On the way the builder finds out why the Opus judge "never saw the danger": the kites have been invisible all evening (see Bloopers). |
+| 00:58 | Glimmer's first whole build goes to a Gemini critic, for three nights. Pairs now start talking when you arrive, and stand in a ring of light borrowed from Echo Light. |
 
 ## The pitches
 
