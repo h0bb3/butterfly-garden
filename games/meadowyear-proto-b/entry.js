@@ -55,7 +55,11 @@ function suit(s, c) {
   return Math.min(1, 0.32 + 0.25 * v);
 }
 
-const S = { phase: 'load', t: 0, seeds: [0, 0, 0, 0, 0, 0], sel: 0, counts: [0, 0, 0, 0, 0, 0], score: 0, out: [0, 0, 0, 0, 0, 0], best: +(localStorage.getItem('my-b-best') || 0), month: -1 };
+// the best score: kept if the browser lets us (a page without storage plays all the same)
+const kept = k => { try { return +(localStorage.getItem(k) || 0) || 0; } catch { return 0; } };
+const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* no storage here */ } };
+const mown = new Uint8Array(n);       // plots that are fading because the player mowed them: the meadow's life leaves them alone
+const S = { phase: 'load', t: 0, seeds: [0, 0, 0, 0, 0, 0], sel: 0, counts: [0, 0, 0, 0, 0, 0], score: 0, out: [0, 0, 0, 0, 0, 0], best: kept('my-b-best'), month: -1 };
 const T = new Float64Array(6);        // 0 sim tick clock, 1 toast clock, 2 seed clock, 3 hud clock
 let ctxRef = null, bfNext = [0, 0, 0, 0, 0];
 
@@ -64,9 +68,10 @@ function newGame() {
   for (let c = 0; c < n; c++) garden.set(c, 0, 0);
   garden.paintAll(0);
   Object.assign(S, { paused: false, begun: false, phase: 'play', t: 0, seeds: [3, 3, 3, 3, 3, 1], sel: 0, score: 0, out: [0, 0, 0, 0, 0, 0], month: -1 });
-  bfNext = [0, 0, 0, 0, 0];
+  bfNext = [0, 0, 0, 0, 0]; mown.fill(0); T.fill(0);
   const c = ctxRef; c.homes.fill(0); c.GX[1] = 0; c.GX[2] = 0; c.NS[1] = 0; c.sense = 0; c.TI[c.MODE] = 0;
   orbit.reset(); orbit.locked = false; document.body.classList.remove('tour');
+  c.canvas.focus();              // (not the button just pressed: Space would press it again)
   $('o').className = 'off';
   tally(); hud(); overlay();
 }
@@ -83,7 +88,8 @@ function live(night) {
   const season = S.t < 2 * MONTH_S ? 1.15 : S.t < 4 * MONTH_S ? 0.85 : 0.45;
   for (let k = 0; k < n / 10; k++) {
     const c = rnd(n), s = species[c] - 1;
-    if (s < 0) continue;
+    if (s < 0) { mown[c] = 0; continue; }
+    if (mown[c]) continue;
     const su = suit(s, c);
     if (su < 0.3) { goal[c] -= 0.14; if (goal[c] <= 0) goal[c] = 0; continue; }
     goal[c] = Math.min(1, goal[c] + 0.1 * su);
@@ -92,10 +98,10 @@ function live(night) {
     const q = NB[c * 6 + rnd(6)];
     if (q < 0) continue;
     const t = species[q] - 1, sq = suit(s, q);
-    if (t < 0) { if (sq >= 0.35) garden.sow(q, s, 0.3); }
+    if (t < 0) { if (sq >= 0.35) { garden.sow(q, s, 0.3); mown[q] = 0; } }
     else if (t !== s && dens[q] > 0 && sq * VIGOR[s] > suit(t, q) * VIGOR[t] + 0.12) {
       goal[q] -= 0.3;
-      if (goal[q] <= 0) { garden.set(q, s, 0.0); garden.sow(q, s, 0.3); }
+      if (goal[q] <= 0) { garden.set(q, s, 0.0); garden.sow(q, s, 0.3); mown[q] = 0; }
     }
   }
 }
@@ -108,7 +114,8 @@ function visitors() {
     if (S.counts[s] >= 8 && !S.out[s]) {
       S.out[s] = 1;
       const mine = []; for (let q = 0; q < n; q++) if (species[q] === s + 1) mine.push(q);
-      for (let k = 0; k < 4; k++) {
+      const share = BF.indexOf(BF[s]) !== BF.lastIndexOf(BF[s]);      // two flowers share this butterfly's seven places: three each
+      for (let k = 0; k < (share ? 3 : 4); k++) {
         const b = BF[s], i = 5 + b + 5 * (bfNext[b]++ % 7), at = mine[rnd(mine.length)], h = c.homes;
         h[i * 4] = CX[at]; h[i * 4 + 1] = CZ[at]; h[i * 4 + 2] = 6 + 4 * Math.random(); h[i * 4 + 3] = 1;
       }
@@ -140,13 +147,13 @@ function overlay() {
 }
 function sowAt(c) {
   if (S.phase !== 'play' || c < 0 || species[c] || S.seeds[S.sel] <= 0) return;
-  garden.sow(c, S.sel, 0.6); S.seeds[S.sel]--; S.begun = true;
+  garden.sow(c, S.sel, 0.6); S.seeds[S.sel]--; S.begun = true; mown[c] = 0;
   hud(); overlay();
 }
-function mowAt(c) { if (S.phase === 'play' && c >= 0 && species[c]) { garden.clear(c); overlay(); } }
+function mowAt(c) { if (S.phase === 'play' && c >= 0 && species[c]) { garden.clear(c); mown[c] = species[c] ? 1 : 0; overlay(); } }
 function endGame() {
   S.phase = 'end'; tally();
-  const best = Math.max(S.best, S.score); localStorage.setItem('my-b-best', best);
+  const best = Math.max(S.best, S.score); keep('my-b-best', best);
   const rank = S.score >= 270 ? 'Meadow whisperer' : S.score >= 210 ? 'Master gardener' : S.score >= 150 ? 'Gardener' : 'Seedling';
   $('m').innerHTML = `<p>September. ${S.total} plots in bloom, ${S.counts.filter(v => v >= 8).length} of 6 flowers thriving, balance ${Math.round(S.even * 100)}%.</p><p style="font-size:30px">${S.score} points · ${rank}</p><p>${S.score > S.best ? 'A new best!' : 'Your best: ' + best}</p>`;
   S.best = best;
@@ -165,7 +172,7 @@ const rules = async () => ({
       O[0] = CX[c]; O[1] = CZ[c]; O[2] = garden.size * 0.96; O[3] = taken ? 0.8 : 0;
       O[4] = taken ? a : col[0] * a; O[5] = taken ? a : col[1] * a; O[6] = taken ? a : col[2] * a; O[7] = a;
     } else { O[4] = 0; O[5] = 0; O[6] = 0; O[7] = 0; }
-    if (ctx.warm) return;
+    if (ctx.warm || ctx.hold) return;
     if (T[1] > 0) { T[1] -= dt; if (T[1] <= 0) $('toast').style.opacity = 0; }
     if (S.phase !== 'play' || S.paused || !S.begun) return;        // the year begins with the first plot sown
     S.t += dt;
@@ -175,7 +182,7 @@ const rules = async () => ({
     T[0] += dt; T[2] += dt; T[3] += dt;
     if (T[0] >= 0.2) { T[0] = 0; live(night); }
     if (T[2] >= 9) {                               // pollination: a species in bloom gives a seed now and then
-      T[2] = 0;
+      T[2] = 0; tally();
       for (let s = 0; s < 6; s++) if (S.counts[s] >= 4 && S.seeds[s] < 5) S.seeds[s]++;
       for (let s = 0; s < 6; s++) if (!S.counts[s] && !S.seeds[s] && S.t > 30) S.seeds[s] = 1;      // (never stuck without a species)
     }
@@ -199,8 +206,8 @@ function ready(ctx) {
   $('hand').addEventListener('click', e => { const p = e.target.closest('.pk'); if (p) { S.sel = +p.dataset.i; hud(); overlay(); } });
   addEventListener('keydown', e => {
     if (/^Digit[1-6]$/.test(e.code)) { S.sel = +e.code.slice(5) - 1; hud(); overlay(); }
-    if (e.code === 'KeyX') mowAt(garden.hover[0]);
-    if (e.code === 'Space' && S.phase === 'play') { S.paused = !S.paused; toast(S.paused ? 'Paused: look around, sow, mow. Space to go on' : 'On it goes'); if (S.paused) T[1] = 1e9; e.preventDefault(); }
+    if (e.code === 'KeyX' && !e.repeat) mowAt(garden.pickNow());
+    if (e.code === 'Space' && S.phase === 'play' && !e.repeat) { S.paused = !S.paused; toast(S.paused ? 'Paused: look around, sow, mow. Space to go on' : 'On it goes'); if (S.paused) T[1] = 1e9; e.preventDefault(); }
     if (e.code === 'KeyV') ctx.sense = ctx.sense > 0.5 ? 0 : 1;
   });
   S.phase = 'menu';

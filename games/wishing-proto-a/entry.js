@@ -43,7 +43,7 @@ const W = {
   } }),
   rainbow: k => ({ text: `one plot with ${k} different flowers around it`, sp: [], test: () => {
     let best = 0, at = -1;
-    for (let c = 0; c < n; c++) if (species[c]) { let m = 0; for (let i = 0; i < 6; i++) { const q = NB[c * 6 + i]; if (q >= 0 && species[q] && species[q] !== species[c]) m |= 1 << species[q]; }
+    for (let c = 0; c < n; c++) if (species[c]) { let m = 0; for (let i = 0; i < 6; i++) { const q = NB[c * 6 + i]; if (q >= 0 && species[q]) m |= 1 << species[q]; }
       let v = 0; for (; m; m >>= 1) v += m & 1; if (v > best) { best = v; at = c; } }
     return [best, k, at];
   } }),
@@ -82,7 +82,10 @@ const VISITORS = [
 ];
 const BAG = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5];
 
-const S = { phase: 'load', day: 1, seeds: 0, score: 0, hand: [], sel: 0, bag: [], deck: [], open: [], residents: 0, planted: 0, best: +(localStorage.getItem('wm-a-best') || 0) };
+// the best score: kept if the browser lets us (a page without storage plays all the same)
+const kept = k => { try { return +(localStorage.getItem(k) || 0) || 0; } catch { return 0; } };
+const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* no storage here */ } };
+const S = { phase: 'load', day: 1, seeds: 0, score: 0, hand: [], sel: 0, bag: [], deck: [], open: [], residents: 0, planted: 0, best: kept('wm-a-best') };
 const T = new Float64Array(4);        // 0 night clock, 1 toast clock
 let ctxRef = null, bfNext = [0, 0, 0, 0, 0];
 
@@ -108,6 +111,7 @@ function newGame() {
   bfNext = [0, 0, 0, 0, 0];
   const c = ctxRef; c.homes.fill(0); c.GX[1] = 0; c.GX[2] = 0; c.NS[1] = 0; c.sense = 0; c.TI[c.MODE] = 0;
   orbit.reset(); orbit.locked = false; document.body.classList.remove('tour');
+  c.canvas.focus();              // (not the button just pressed: Enter or Space would press it again)
   $('o').className = 'off';
   check(); hud(); overlay();
 }
@@ -170,7 +174,7 @@ function overlay() {
 }
 function endGame() {
   S.phase = 'end';
-  const best = Math.max(S.best, S.score); localStorage.setItem('wm-a-best', best);
+  const best = Math.max(S.best, S.score); keep('wm-a-best', best);
   const rank = S.score >= 400 ? 'Meadow whisperer' : S.score >= 260 ? 'Master gardener' : S.score >= 150 ? 'Gardener' : 'Seedling';
   $('m').innerHTML = `<p>Five days on, <i>${S.residents}</i> of 12 visitors live in your meadow, among ${S.planted} plots of flowers.</p><p style="font-size:30px">${S.score} points · ${rank}</p><p>${S.score > S.best ? 'A new best!' : 'Your best: ' + best}</p>`;
   S.best = best;
@@ -189,7 +193,7 @@ const rules = async ctx => ({
       O[0] = CX[c]; O[1] = CZ[c]; O[2] = garden.size * 0.96; O[3] = taken ? 0.86 : 0;
       O[4] = taken ? a : col[0] * a; O[5] = taken ? a : col[1] * a; O[6] = taken ? a : col[2] * a; O[7] = a;
     } else { O[4] = 0; O[5] = 0; O[6] = 0; O[7] = 0; }
-    if (ctx.warm) return;
+    if (ctx.warm || ctx.hold) return;
     if (T[1] > 0) { T[1] -= ctx.dt; if (T[1] <= 0) $('toast').style.opacity = 0; }
     if (S.phase === 'night') {
       const t0 = T[0]; T[0] += ctx.dt;

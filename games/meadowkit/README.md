@@ -25,7 +25,8 @@ changed by it: `meadow.html` builds to the same bytes.
   A plant that the mask lets through later is one of those the bake allowed for; without this nothing sown would show.
 - The perch map (where a butterfly can land) is the game's: `gperch.wgsl` bakes it again after flowers come or go,
   with the slot counts of the potential (its own copy of the flowers' bake), so a butterfly lands on a plant that is drawn.
-- During the engine's JIT warm-up `ctx.warm` is 1: the game's `update()` and `control()` must not advance their state then.
+- During the engine's JIT warm-up `ctx.warm` is set, and during a capture (`BG.shot`) `ctx.hold`: the game's clocks stand
+  still then. In the warm-up its arithmetic runs all the same, on values it puts back (`orbit.js`, plot `n` of the garden).
 - The overlay (`overlay.wgsl`) is drawn with depth test `always`: it is interface, not scenery. It fades with the zoom
   (`G.game[0].w`, set by `orbit.js`) and by night.
 - A click may arrive before the frame that follows its `mousemove`: take the plot from `garden.pickAt(event)`, not from

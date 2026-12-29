@@ -46,7 +46,7 @@ export async function start(factories, game = {}) {
   const Q = new URLSearchParams(location.search);
   const canvas = $('c'), msg = $('m'), ov = $('o'), hud = $('h');
   const BG = window.BG = { ready: false, error: null, benchResult: null };
-  const fail = s => { msg.textContent = s; BG.error = s; if (window.gcEvent) gcEvent((game.name || 'game') + '-error', s); };   // analytics: how many cannot run it
+  const fail = s => { msg.textContent = s; ov.className = 'err'; BG.error = s; if (window.gcEvent) gcEvent((game.name || 'game') + '-error', s); };   // analytics: how many cannot run it
   // the scene cannot run here at all: say so, and lead on to what does work (the overlay itself lets clicks through, .nx does not)
   const unsupported = s => {
     fail(s); msg.className = 'no';
@@ -67,7 +67,7 @@ export async function start(factories, game = {}) {
   }
   const device = opened, hasTS = adapter.features.has('timestamp-query');
   device.addEventListener('uncapturederror', e => { console.error('GPU: ' + e.error.message); });
-  device.lost.then(i => fail('GPU device lost: ' + i.message));
+  device.lost.then(i => { fail('GPU device lost: ' + i.message); if (window.BG.ctx) window.BG.ctx.hold = 1; });       // (said over the game, and its clocks stop)
   const context = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
   context.configure({ device, format, alphaMode: 'opaque' });
@@ -327,7 +327,7 @@ export async function start(factories, game = {}) {
     } else if (TI[MODE] === 3) {                 // auto-fly: loop the scripted path, no timing
       S[7] = ctx.time % FLIGHT_SECONDS;
       flightCam();
-    } else if (ctl) { ctl(cam, ctx); constrain(); }
+    } else if (ctl) { if (ctx.warm !== 2) ctl(cam, ctx); constrain(); }       // (warm 2: the warm-up's own camera, into the trunk and the boulders)
     else { S[6] = dt; fly(); }
     prepare();
   }
@@ -481,7 +481,7 @@ export async function start(factories, game = {}) {
   queue.writeBuffer(gsBuf, 0, GS);
   await shadows.render(modules);
 
-  ctx.warm = 1;                       // (the game holds its own state still while this is set)
+  ctx.warm = 1; ctx.hold = 0;         // (the game holds its own state still while either is set: warm = the JIT warm-up, hold = a capture)
   // JIT warm-up: run the numeric per-frame path until V8 has optimized it, so real frames never box a double.
   for (let round = 0; round < 6; round++) {
     for (let i = 0; i < 2500; i++) {
@@ -489,6 +489,7 @@ export async function start(factories, game = {}) {
       TI[MODE] = k % 3 === 2 ? 3 : k % 3; S[1] = 0;
       keys[0] = k & 2; keys[3] = (k >> 2) & 1; keys[4] = (k >> 3) & 1; keys[6] = (k >> 4) & 1;
       TI[6] = (k >> 5) & 1; TI[3] = 1;
+      ctx.warm = k % 6 === 0 ? 2 : 1;
       if (k % 6 === 0) {                 // fly into everything there is to fly into: a branch V8 has not seen throws the optimized code away
         const at = k / 6 % 5, j = (k / 30 | 0) % ROCKS.length * 4;
         cam[0] = at === 0 ? 0 : at === 1 ? 0.4 : at === 2 ? RK[j] + 0.1 : at === 3 ? WORLD.R + 3 : 9; cam[2] = at === 0 ? 0 : at === 2 ? RK[j + 2] + 0.1 : 7 * (at === 3);
@@ -530,12 +531,12 @@ export async function start(factories, game = {}) {
     ctx.dt = dt;
     if (!o.keep) {
       const warm = o.warm ?? 150;
-      ctx.time = t - warm * dt;
+      ctx.time = t - warm * dt; ctx.hold = 1;         // (a picture does not move the game on)
       for (let i = 0; i < warm; i++) { ctx.time += dt; prepare(); frame(false); if ((i & 31) === 31) await queue.onSubmittedWorkDone(); }
       ctx.time = t; prepare(); frame(true);
       await queue.onSubmittedWorkDone();
     }
-    ctx.time = t; prepare(); frame(true);
+    ctx.time = t; ctx.hold = 1; prepare(); frame(true); ctx.hold = 0;
     return canvas.toDataURL(o.type || 'image/png', o.quality);
   };
   // Steady-state GPU time (ms, timestamp queries) of n frames at the current view.

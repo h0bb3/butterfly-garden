@@ -18,7 +18,11 @@ export function makeOrbit({ x = 0, z = 14, dist = 34, yaw = 0.6, rMax = 56, dMin
     },
     control(cam, ctx) {
       const dt = ctx.dt, K = ctx.keys;
-      if (!api.locked && !ctx.warm) {
+      if (ctx.warm) {                    // the warm-up passes every branch below (the edge, both ends of the zoom), and leaves no trace
+        const m = (C[10] = (C[10] + 1) % 4);
+        C[0] = m === 1 ? rMax * 2 : HOME[0]; C[2] = m === 2 ? dMin * 0.5 : m === 3 ? dMax * 2 : HOME[2]; C[8] = m * 30; C[9] = m * 5;
+      }
+      if (!api.locked || ctx.warm) {
         const v = (4 + 0.7 * C[2]) * (K[6] ? 2 : 1) * dt, sy = Math.sin(C[7]), cy = Math.cos(C[7]);
         const f = K[0] - K[1], s = K[3] - K[2];
         C[0] += (sy * f + cy * s) * v; C[1] += (-cy * f + sy * s) * v;
@@ -38,6 +42,7 @@ export function makeOrbit({ x = 0, z = 14, dist = 34, yaw = 0.6, rMax = 56, dMin
       cam[0] = C[4] - cp * sy * C[6]; cam[1] = ty - sp * C[6]; cam[2] = C[5] + cp * cy * C[6];
       cam[3] = C[7]; cam[4] = pitch;
       t = (C[6] - 7) / 16; ctx.GX[3] = t < 0.12 ? 0.12 : t > 1 ? 1 : t;       // the overlay fades as the camera comes down into the flowers
+      if (ctx.warm) reset();
     },
   };
   return api;

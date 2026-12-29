@@ -38,11 +38,15 @@ PATCHES = [
      r"\1  if (i >= 5u) { home = G.homes[i].xy; reach = G.homes[i].z; }\n"),
     ("fauna.inc.wgsl", r"(fn butterflyPath\(i: u32, t: f32\) -> BPath \{\n)",
      r"\1  if (G.homes[i].w < 0.5) { return BPath(vec3f(0.0, -500.0, 0.0), 0.0, vec2f(1.0, 0.0)); }\n"),
-    # bees and dragonflies: only as many as the game has let out
-    ("fauna.wgsl", r"mix\(0\.027, 0\.016, f32\(vr\)\) \* \(0\.85 \+ 0\.3 \* h\.x\)",
-     "mix(0.027, 0.016, f32(vr)) * (0.85 + 0.3 * h.x) * step(f32(i) + 0.5, G.game[0].y)"),
-    ("fauna.wgsl", r"0\.085 \* \(0\.9 \+ 0\.2 \* h\.y\), t \* 150\.0",
-     "0.085 * (0.9 + 0.2 * h.y) * step(f32(i) + 0.5, G.game[0].z), t * 150.0"),
+    # bees and dragonflies: only as many as the game has let out; the others fly a kilometre under the ground
+    # (not by a size of zero: the body's width is divided by it)
+    ("fauna.wgsl", r"  return Cr\(frame\(p, vec3f\(hv\.f\.x \* cos\(pitch\)",
+     "  return Cr(frame(p - vec3f(0.0, 1000.0 * step(G.game[0].y, f32(i) + 0.5), 0.0), vec3f(hv.f.x * cos(pitch)"),
+    ("fauna.wgsl", r"  return Cr\(frame\(p, vec3f\(hv\.f\.x, -0\.15",
+     "  return Cr(frame(p - vec3f(0.0, 1000.0 * step(G.game[0].z, f32(i) + 0.5), 0.0), vec3f(hv.f.x, -0.15"),
+    # a butterfly that is not out leaves no scent trail either (key 0 = a particle that is not drawn)
+    ("particles.wgsl", r"  p\.pos = q; p\.u = u; p\.vel = v; p\.key = 1u;\n",
+     "  p.pos = q; p.u = u; p.vel = v; p.key = u32(G.homes[b].w >= 0.5);\n"),
     # seen from above, what is sown has to read as colour: the ground's far flower tint, in the sown species' colour
     ("ground.wgsl", r"grass \+= flowerTint\(ns, sw\) \* \(d\.b \* FLOWER_FAR\);",
      "{ let sown = sownAt(xz);\n"
