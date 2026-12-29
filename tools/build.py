@@ -3,6 +3,10 @@
 
   python tools/build.py                        -> meadow.html (minified, entry src/entry.js)
   python tools/build.py --dev --entry src/dev_base.js --out build/base.html
+  python tools/build.py --entry games/x/main.js --shaders games/x/shaders --html games/x/page.html --out games/x/index.html
+
+A game (games/<name>/) has shaders of its own in a folder given with --shaders: they join the programs of src/shaders,
+may #include its files, and are exported the same way.  --html is its page: a file with __JS__ where the script goes.
 
 WGSL lives in src/shaders/*.wgsl.  `#include "x.inc.wgsl"` is resolved here (once per program).
 Every non-.inc file becomes a named export of the virtual module '@shaders'
@@ -37,12 +41,21 @@ HTML = """<!doctype html>
 """
 
 
+EXTRA = []      # more shader folders (--shaders); a file there hides one of the same name in src/shaders
+
+
+def shader_files():
+    """name -> path of every WGSL file, sorted by name."""
+    found = {f.name: f for d in [SH, *EXTRA] for f in sorted(d.glob("*.wgsl"))}
+    return dict(sorted(found.items()))
+
+
 def load_wgsl(name, seen):
     if name in seen:
         return ""
     seen.add(name)
-    path = SH / name
-    if not path.exists():
+    path = shader_files().get(name)
+    if not path:
         raise FileNotFoundError(f"shader include not found: {name}")
     txt = path.read_text(encoding="utf-8")
     return re.sub(r'^[ \t]*#include\s+"([^"]+)"[ \t]*$', lambda m: load_wgsl(m.group(1), seen), txt, flags=re.M)
@@ -85,7 +98,7 @@ def gen_shaders(dev, out_file, rename=True):
     """Dev: every program fully expanded and readable.
     Release: each file is minified once with ONE global rename map; include files become shared string constants that
     the programs concatenate (module-scope WGSL declarations are order independent, so includes are simply prepended)."""
-    files = sorted(SH.glob("*.wgsl"))
+    files = list(shader_files().values())
     lines = []
     if dev:
         for f in files:
@@ -132,7 +145,11 @@ def main():
     ap.add_argument("--out", default="meadow.html")
     ap.add_argument("--dev", action="store_true", help="no minification, readable WGSL line numbers")
     ap.add_argument("--no-rename", action="store_true", help="minify WGSL without renaming identifiers")
+    ap.add_argument("--shaders", action="append", default=[], help="a further folder of WGSL files (a game's own)")
+    ap.add_argument("--html", help="the page to put the script in, at __JS__ (default: the meadow's)")
     a = ap.parse_args()
+    EXTRA.extend((ROOT / d).resolve() for d in a.shaders)
+    page = (ROOT / a.html).read_text(encoding="utf-8") if a.html else HTML
 
     out = (ROOT / a.out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -154,7 +171,7 @@ def main():
     if r.stderr.strip():
         print(r.stderr, file=sys.stderr)
     code = js.read_text(encoding="utf-8").replace("</script", "<\\/script")
-    html = HTML.replace("__JS__", code)
+    html = page.replace("__JS__", code)
     if not a.dev:
         html = re.sub(r">\s*\n\s*<", "><", html)
     data = html.encode("utf-8")

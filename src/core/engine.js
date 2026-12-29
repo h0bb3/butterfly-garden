@@ -26,6 +26,14 @@
 //     that does arithmetic: one it never took makes V8 drop the optimized code when it is first taken.
 //   Check with:  python tools/alloccheck.py build/<your>.html   ("own" has to be 0)
 //
+// A GAME (games/<name>/) passes a second argument to start(): `game`, an object with
+//   control(cam, ctx)   every interactive frame in place of the meadow's free flight: reads the game's own input, moves
+//                        its world and writes the camera into cam (Float64Array: x, y, z, yaw, pitch). It is part of the
+//                        warmed-up per-frame arithmetic, so the rules for update() hold. ctx.dt is the step.
+//   begin(cam, ctx)     once, after the warm-up (which has called control thousands of times): put everything in order.
+// With a game the engine binds no keys, mouse or touch of its own and writes no text; the page is the game's.
+// ctx.NS (Float64Array: night now 0..1, where it is going) and ctx.terrain ({ half, hf, heightAt }) are there for it.
+//
 // Lower `order` draws first (default 50; terrain is 90 so it is mostly depth-rejected).
 // Group 0 is bound by the engine; never rebind it. Build pipelines with ctx.mainPipeline / ctx.shadowPipeline.
 // ----------------------------------------------------------------------------------------------------------------
@@ -43,7 +51,7 @@ export const HDR = 'rgba16float', DEPTH = 'depth32float', SAMPLES = 4;
 const FOVY = 62 * DEG, NEAR = 0.04, TU = GPUTextureUsage, BU = GPUBufferUsage, SS = GPUShaderStage;
 const $ = id => document.getElementById(id);
 
-export async function start(factories) {
+export async function start(factories, game) {
   const Q = new URLSearchParams(location.search);
   const canvas = $('c'), msg = $('m'), ov = $('o'), hud = $('h');
   const BG = window.BG = { ready: false, error: null, benchResult: null };
@@ -99,6 +107,7 @@ export async function start(factories) {
   ctx.tex.noise2 = noise.noise2; ctx.tex.noise3 = noise.noise3;
   const terr = createTerrainData();
   const heightAt = ctx.heightAt = terr.heightAt;
+  ctx.terrain = terr;
   ctx.heightField = terr.hf;      // Float32Array(HM_N^2) of heights, row-major in z, for allocation-free per-frame lookups
   ctx.tex.height = device.createTexture({ size: [WORLD.HM_N, WORLD.HM_N], format: 'rgba16float', usage: TU.TEXTURE_BINDING | TU.COPY_DST });
   queue.writeTexture({ texture: ctx.tex.height }, terr.half, { bytesPerRow: WORLD.HM_N * 8, rowsPerImage: WORLD.HM_N }, [WORLD.HM_N, WORLD.HM_N]);
@@ -221,7 +230,7 @@ export async function start(factories) {
   // (The senses are turned down a little as the eye opens up: on the screen they are about twice as bright as by day.)
   const NV = new Float64Array([0.025, 0.048, 0.12, 0.02, 0.04, 0.1, 2.6, 0.8, 3]);
   const SUN0 = new Float64Array(ctx.sunColor);
-  const NS = new Float64Array(2);             // night now 0..1, and where it is going
+  const NS = ctx.NS = new Float64Array(2);    // night now 0..1, and where it is going
   const RK = new Float64Array(ROCKS.length * 4);   // rock keep-out spheres: x, y, z, r
   for (let i = 0; i < ROCKS.length; i++) { const R = ROCKS[i]; RK[i * 4] = R[0]; RK[i * 4 + 1] = heightAt(R[0], R[1]) + R[2] * 0.25; RK[i * 4 + 2] = R[1]; RK[i * 4 + 3] = R[2] * 1.08 + 0.1; }
   const groundY0 = heightAt(0, 0);
@@ -324,7 +333,8 @@ export async function start(factories) {
     } else if (TI[MODE] === 3) {                 // auto-fly: loop the scripted path, no timing
       S[7] = ctx.time % FLIGHT_SECONDS;
       flightCam();
-    } else { S[6] = dt; fly(); }
+    } else if (game) game.control(cam, ctx);
+    else { S[6] = dt; fly(); }
     prepare();
   }
 
@@ -333,6 +343,7 @@ export async function start(factories) {
   const toggleNight = () => { NS[1] = NS[1] > 0.5 ? 0 : 1; if (NS[1] && !nights && window.gcEvent) gcEvent('meadow-night'); nights = 1; showState(); };
   const toggleSense = () => { ctx.sense = ctx.sense > 0.5 ? 0 : 1; showState(); };
   const onKey = (e, v) => {
+    if (game) return;
     switch (e.code) {
       case 'KeyW': case 'ArrowUp': keys[0] = v; break;
       case 'KeyS': case 'ArrowDown': keys[1] = v; break;
@@ -353,16 +364,16 @@ export async function start(factories) {
   addEventListener('keydown', e => onKey(e, 1));
   addEventListener('keyup', e => onKey(e, 0));
   addEventListener('blur', () => keys.fill(0));
-  canvas.addEventListener('click', () => { if (TOUCH) return; flew('mouse'); if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
-  if (TOUCH) showState = setupTouch({
+  canvas.addEventListener('click', () => { if (TOUCH || game) return; flew('mouse'); if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
+  if (TOUCH && !game) showState = setupTouch({
     cam, keys, JOY, toggleSense, toggleNight,
     onActivity() { flew('touch'); ov.style.opacity = 0; if (TI[MODE] === 3) { TI[MODE] = 0; showState(); } },
     toggleFly() { flew('touch, guided flight'); if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; showState(); },
     flying: () => TI[MODE] === 3, sensing: () => ctx.sense > 0.5, night: () => NS[1] > 0.5,
   });
-  document.addEventListener('pointerlockchange', () => { ov.style.opacity = document.pointerLockElement === canvas ? 0 : 1; });
+  document.addEventListener('pointerlockchange', () => { if (!game) ov.style.opacity = document.pointerLockElement === canvas ? 0 : 1; });
   document.addEventListener('mousemove', e => {
-    if (document.pointerLockElement !== canvas) return;
+    if (document.pointerLockElement !== canvas || game) return;
     cam[3] += e.movementX * 0.0021;
     const p = cam[4] - e.movementY * 0.0021;
     cam[4] = p > 1.5 ? 1.5 : p < -1.5 ? -1.5 : p;
@@ -524,7 +535,8 @@ export async function start(factories) {
   if (Q.has('pose')) setPose(+Q.get('pose') || 0);
   setCamera(); queue.writeBuffer(gBuf, 0, G);     // the globals are there before the first frame (tooling may ask a shader something)
   TI[5] = hudOn && hasTS ? 1 : 0;
-  msg.textContent = TOUCH ? 'left stick to fly  ·  drag to look  ·  ▲ ▼ rise / descend  ·  push the stick past its rim to speed up' : 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  N night  ·  M sound  ·  B benchmark';
+  if (game) game.begin(cam, ctx);
+  else msg.textContent = TOUCH ? 'left stick to fly  ·  drag to look  ·  ▲ ▼ rise / descend  ·  push the stick past its rim to speed up' : 'click to fly  ·  WASD move  ·  mouse look  ·  Q / E up / down  ·  Shift accelerate  ·  F auto-flight  ·  V senses  ·  N night  ·  M sound  ·  B benchmark';
 
   // ---------------- capture / automation API (tooling; allocation rules do not apply) ----------------
   BG.info = { adapter: adapter.info ? { vendor: adapter.info.vendor, architecture: adapter.info.architecture, description: adapter.info.description } : null, timestampQuery: hasTS, modules: modules.map(m => m.name) };
