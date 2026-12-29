@@ -6,7 +6,7 @@ import { forestEdge } from './core/world.js';
 import { ico, vnoise } from './rocks.js';
 import { backdrop } from '@shaders';
 
-const BU = GPUBufferUsage, TU = GPUTextureUsage, SS = GPUShaderStage, NS = 8, LAND_N = 1024, NA = 512;
+const BU = GPUBufferUsage, TU = GPUTextureUsage, SS = GPUShaderStage, NS = 8, LAND_N = 1024, NA = 512, NW = 16;   // NW: wedges of the far land
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lcg = s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 
@@ -198,14 +198,21 @@ export async function createBackdrop(ctx) {
   // far terrain: polar grid, rings growing with distance
   const R = [], FV = [], FI = [];
   for (let r = 236; r < 16000; r = r < 430 ? r + 3.2 : r * (1.012 + 0.034 * smooth(430, 3000, r))) R.push(r);
-  R.forEach((r, k) => {
-    for (let a = 0; a < NA; a++) {
-      const t = a / NA * 6.2831853, v = k * NA + a, w = k * NA + (a + 1) % NA;
-      FV.push(r * Math.cos(t), r * Math.sin(t));
-      if (k < R.length - 1) FI.push(v, w, v + NA, v + NA, w, w + NA);
+  for (const r of R) for (let a = 0; a < NA; a++) FV.push(r * Math.cos(a / NA * 6.2831853), r * Math.sin(a / NA * 6.2831853));
+  // the triangles wedge by wedge, so that only the wedges in view are drawn
+  for (let q = 0; q < NW; q++) for (let k = 0; k < R.length - 1; k++) for (let a = q * NA / NW; a < (q + 1) * NA / NW; a++) {
+    const v = k * NA + a, w = k * NA + (a + 1) % NA;
+    FI.push(v, w, v + NA, v + NA, w, w + NA);
+  }
+  // WP: six points per wedge whose hull, from HP[i] to HP[i + 1] in height, holds all of it (bounds of farH() + canopyH())
+  const WP = new Float32Array(NW * 12), HP = new Float32Array([-100, 200, -200, 2600, -250, 2600]), WV = new Int32Array(NW);
+  for (let q = 0; q < NW; q++) [236, 1500, 16400].forEach((r, i) => {
+    for (let e = 0; e < 2; e++) {
+      const t = (q + e) / NW * 6.2831853, l = i ? r / Math.cos(Math.PI / NW) : r;
+      WP[q * 12 + i * 4 + e * 2] = l * Math.cos(t); WP[q * 12 + i * 4 + e * 2 + 1] = l * Math.sin(t);
     }
   });
-  const vbF = bufferFrom(device, new Float32Array(FV), BU.VERTEX), ibF = bufferFrom(device, new Uint32Array(FI), BU.INDEX), nFar = FI.length;
+  const vbF = bufferFrom(device, new Float32Array(FV), BU.VERTEX), ibF = bufferFrom(device, new Uint32Array(FI), BU.INDEX), nWedge = FI.length / NW;
   const [pTree, pFar] = await Promise.all([
     ctx.mainPipeline({
       label: 'trees', module: land.mod, vs: 'vsTree', fs: 'fsTree', layouts: [land.layout], cull: 'back',
@@ -218,7 +225,7 @@ export async function createBackdrop(ctx) {
   return {
     name: 'backdrop',
     order: 85,
-    update() {                                       // which forest sectors are in view
+    update() {                                       // which forest sectors and which wedges of the far land are in view
       for (let s = 0; s < NS; s++) {
         const x0 = SB[s * 4], z0 = SB[s * 4 + 1], x1 = SB[s * 4 + 2], z1 = SB[s * 4 + 3];
         let v = 1;
@@ -228,12 +235,26 @@ export async function createBackdrop(ctx) {
         }
         VIS[s] = v;
       }
+      for (let q = 0; q < NW; q++) {
+        let v = 1;
+        for (let k = 0; k < 20; k += 4) {
+          const a = P[k], b = P[k + 1], c = P[k + 2], d = P[k + 3];
+          let out = 1;
+          for (let i = 0; i < 3; i++) {
+            const o = q * 12 + i * 4, h = d + b * HP[b > 0 ? i * 2 + 1 : i * 2];
+            if (a * WP[o] + c * WP[o + 1] + h >= 0 || a * WP[o + 2] + c * WP[o + 3] + h >= 0) out = 0;
+          }
+          if (out) v = 0;
+        }
+        WV[q] = v;
+      }
     },
     draw(pass) {
       pass.setBindGroup(1, land.bg);
       pass.setPipeline(pTree); pass.setVertexBuffer(0, vbT); pass.setVertexBuffer(1, land.instBuf); pass.setIndexBuffer(ibT, 'uint16');
       for (let o = 0; o < NG * 6; o += 6) if (VIS[GI[o + 5]]) pass.drawIndexed(GI[o], GI[o + 1], GI[o + 2], GI[o + 3], GI[o + 4]);
-      pass.setPipeline(pFar); pass.setVertexBuffer(0, vbF); pass.setIndexBuffer(ibF, 'uint32'); pass.drawIndexed(nFar);
+      pass.setPipeline(pFar); pass.setVertexBuffer(0, vbF); pass.setIndexBuffer(ibF, 'uint32');
+      for (let q = 0; q < NW; q++) if (WV[q]) pass.drawIndexed(nWedge, 1, q * nWedge);
     },
   };
 }

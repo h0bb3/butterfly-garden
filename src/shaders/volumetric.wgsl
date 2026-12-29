@@ -146,12 +146,15 @@ fn stepsFor(L: f32, len: f32) -> i32 { return clamp(i32(L * len * 1.25) + 1, 12,
       let on = saturate(zr / (3.46 * sqrt(max(oc.b / n - mu * mu, 0.0)) + 0.12) + 0.5);
       let dz = max(zr, 0.0) * 24.0;
       let shade = oc.a * on;
-      // the shafts sway with the leaves exactly as the baked ground shadow does (shadowGroundH): the same noise, looked
-      // up where this sun ray lands, displaces the shadow test in proportion to the distance from the canopy
-      let wob = textureSampleLevel(noiseTex, sampRepeat, (p.xz - G.sunDir.xz * (h / G.sunDir.y)) * 0.11 + tw * vec2f(0.21, 0.16), 0.0).rg - 0.5;
-      let o = vec2f(wob.y, -wob.x * G.sunDir.y) * (dz * G.wind.z * (0.02 / 144.0));
-      let w = max(max(PEN * dz + 0.03, wp), ws);
-      let vis = 1.0 - (1.0 - textureSampleLevel(gapTex, sampClamp, uv + o, log2(w * (TN / 48.0))).r) * on;
+      var vis = 1.0;
+      if (on > 0.0) {      // (in front of the leaves all is lit)
+        // the shafts sway with the leaves exactly as the baked ground shadow does (shadowGroundH): the same noise, looked
+        // up where this sun ray lands, displaces the shadow test in proportion to the distance from the canopy
+        let wob = textureSampleLevel(noiseTex, sampRepeat, (p.xz - G.sunDir.xz * (h / G.sunDir.y)) * 0.11 + tw * vec2f(0.21, 0.16), 0.0).rg - 0.5;
+        let o = vec2f(wob.y, -wob.x * G.sunDir.y) * (dz * G.wind.z * (0.02 / 144.0));
+        let w = max(max(PEN * dz + 0.03, wp), ws);
+        vis = 1.0 - (1.0 - textureSampleLevel(gapTex, sampClamp, uv + o, log2(w * (TN / 48.0))).r) * on;
+      }
       let nz = dot(textureSampleLevel(noise3Tex, sampRepeat, p * vec3f(0.043, 0.075, 0.043) - drift, 0.0).rgb, wk) * (1.0 / 1.5);
       // density: the haze hangs in the still air of the shade; the lit air around it stays almost clear
       let rho = env * (0.25 + 1.9 * smoothstep(0.36, 0.64, nz)) * (0.16 + shade * shade * 1.7);
