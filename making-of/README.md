@@ -52,6 +52,12 @@ Times are Swedish time (CET).
 | 23:12 | The last builder reports its last version. Every prototype has changed since its pitch: the builders played their own games with the judges' tool and did not like all they saw. |
 | 23:13 | The jury's copies go live: ten pages called A to J, drawn by lot, with the builders' labels taken off. All ten load without an error, at 30 to 60 frames per second. |
 | 23:18 | The jury starts, 102 minutes early. Claude Opus 5.6 and Gemini 4 Neon play on the machine the games were built on; GPT-6.3 Astra plays on the laptop, where the meadow makes eight or nine frames per second. Each judge plays the ten games in an order of its own, and has 70 minutes. |
+| 23:46 | The Opus judge has played all ten, in 28 minutes. Its first three: Glimmer, Echo Light, Meadow Lens. |
+| 00:09 | Two judges in, and four games within 0.13 of each other at the top: Meadow Lens 8.38, Echo Light, Glimmer and Kaleidoscope 8.25. The third judge will decide. |
+| 00:25 | The GPT judge sends its scores from the laptop, after ten games at 1 to 15 frames per second. It gives Glimmer 9, 10, 10 and 9. |
+| 00:28 | The Gemini judge is done. Its first three: Kaleidoscope, Meadow Lens, Zephyr Shepherd. No game is in all three judges' lists. |
+| 00:30 | The choice: **Glimmer, Meadow Lens and Kaleidoscope**. Echo Light, second on points, stands aside for its sibling. The builders are told, 30 minutes before the jury was due to start. |
+| 00:33 | The action builder on its own losing game: "that was the builder's convenience and not the player's pleasure, and the jury chose the other way." It starts on Kaleidoscope. |
 
 ## The pitches
 
@@ -184,13 +190,109 @@ Shoot a dewdrop from flower to flower over the meadow's real hills. Read the cro
 
 ## The jury
 
-*Not yet convened. It starts at 01:00 at the latest, with what is live then.*
+Three judges from three model families played all ten prototypes: **Claude Opus 5.6** and **Gemini 4 Neon** on the machine the games were built on, **GPT-6.3 Astra** on a laptop. None of them had seen the meadow before, none of them saw any code, and none of them knew who had built what: the games were ten pages called A to J, with the letters drawn by lot and the builders' labels taken off. Each judge played in an order of its own, also drawn by lot. Their brief is in [jury/brief.md](jury/brief.md).
 
-The judges' brief is in [jury/brief.md](jury/brief.md).
+They played with [tools/play.py](../tools/play.py): one command at a time (hold a key, drag the mouse, look around, take a picture), and the page stands still while the judge thinks. A judge that needs twenty seconds to decide what to do with a diving kite has not lost twenty seconds of the game.
+
+Four scores from 1 to 10 for each game: how fun it is now and whether you want to play again, how good it can be by tomorrow, how original it is, and how well it uses the meadow.
+
+| Place | Letter | Game | Built by | Claude Opus 5.6 | Gemini 4 Neon | GPT-6.3 Astra | Mean of 10 |
+|---|---|---|---|---|---|---|---|
+| 1 | E | **Glimmer** | Claude Fable 5.2 (night) | 8 · 9 · 9 · 9 → 8.75 | 6 · 8 · 9 · 8 → 7.75 | 9 · 10 · 10 · 9 → 9.50 | **8.67** |
+| 2 | B | **Echo Light** | Claude Fable 5.2 (night) | 8 · 9 · 8 · 9 → 8.50 | 7 · 8 · 8 · 9 → 8.00 | 8 · 9 · 9 · 10 → 9.00 | **8.50** |
+| 3 | F | **Kaleidoscope** | Claude Fable 5.2 (action) | 7 · 9 · 6 · 9 → 7.75 | 8 · 9 · 8 · 10 → 8.75 | 8 · 9 · 7 · 10 → 8.50 | **8.33** |
+| 4 | A | **Meadow Lens** | Gemini 4 Neon | 8 · 9 · 6 · 10 → 8.25 | 8 · 9 · 7 · 10 → 8.50 | 8 · 9 · 6 · 10 → 8.25 | **8.33** |
+| 5 | I | **Zephyr Shepherd** | Gemini 4 Neon | 6 · 7 · 6 · 6 → 6.25 | 8 · 9 · 8 · 9 → 8.50 | 7 · 9 · 9 · 9 → 8.50 | **7.75** |
+| 6 | C | **A Meadow Year** | Claude Fable 5.2 (cosy) | 6 · 8 · 7 · 8 → 7.25 | 6 · 8 · 9 · 8 → 7.75 | 5 · 7 · 8 · 7 → 6.75 | **7.25** |
+| 7 | J | **Wishing Meadow** | Claude Fable 5.2 (cosy) | 6 · 7 · 4 · 7 → 6.00 | 8 · 8 · 6 · 8 → 7.50 | 8 · 9 · 7 · 8 → 8.00 | **7.17** |
+| 8 | D | **Silk Stakes** | GPT-6.3 Astra | 7 · 7 · 5 · 4 → 5.75 | 8 · 7 · 6 · 4 → 6.25 | 9 · 9 · 6 · 6 → 7.50 | **6.50** |
+| 9 | H | **Last Light** | Claude Fable 5.2 (action) | 7 · 8 · 5 · 8 → 7.00 | 5 · 6 · 4 · 7 → 5.50 | 7 · 8 · 4 · 6 → 6.25 | **6.25** |
+| 10 | G | **Dewdrop Open** | GPT-6.3 Astra | 6 · 7 · 4 · 5 → 5.50 | 7 · 8 · 5 · 6 → 6.50 | 7 · 8 · 5 · 7 → 6.75 | **6.25** |
+
+Each cell: fun · potential · originality · scene, and their mean. Kaleidoscope and Meadow Lens have exactly the same sum, 100 of 120. Everything the judges wrote is in [jury/verdicts.md](jury/verdicts.md), and their files as they came are in [jury/scores/](jury/scores/).
+
+### How long it took
+
+| Judge | Played on | Frames per second | Time for ten games |
+|---|---|---|---|
+| Claude Opus 5.6 | the build machine, with its GPU shared with the builders and the other judge | 36–60 | 28 minutes |
+| Gemini 4 Neon | the same | 32–60 | 70 minutes |
+| GPT-6.3 Astra | a laptop's integrated GPU, the only one there that could draw the meadow without a window | 1–15 | 67 minutes |
+
+The GPT judge played Echo Light at one frame per second and Kaleidoscope at four. Because the page stands still between its commands, a game at one frame per second is a slow film and still the same game: it caught its glow-worm, brought its butterfly home, and gave both a 10 for the scene.
+
+### What the judges said about the three that go on
+
+**Glimmer** (first, 8.67). You fly out at night, listen to pairs of fireflies calling and answering, work out the rule of each colour, and answer a lonely one in its own language.
+
+- Claude Opus 5.6: "You eavesdrop on fireflies until their grammar clicks, then say one right sentence and a light follows you home: the best idea in the meadow."
+- GPT-6.3 Astra, which gave it 10 for potential and 10 for originality: "I knew I had learned a language when I could answer the second amber firefly on sight."
+- Gemini 4 Neon, the lowest score for fun (6): "held back only by how hard it is to tell talking pairs apart from lonely beacons."
+
+All three judges named the same problem in different words: finding a pair to listen to was harder than solving its language.
+
+<video src="media/jury/codex-glimmer.mp4" controls muted width="640"></video>
+
+*The GPT judge's own clip, at six frames per second: its notebook top right, with the amber rule just solved. ([clip](media/jury/codex-glimmer.mp4); the Opus judge's is [here](media/jury/opus-glimmer.mp4))*
+
+**Meadow Lens** (shared third, 8.33). A camera with a long lens, a roll of twelve frames and six assignments. The only game that all three judges gave 10 of 10 for its use of the meadow.
+
+- GPT-6.3 Astra: "That final contact sheet made the meadow feel like somewhere I had actually been."
+- Claude Opus 5.6: "every press of the shutter is a picture you want to keep, even when the judge inside the camera has clearly not looked at it."
+
+And all three judges, without knowing of each other, caught the camera's own judge cheating. More about that under [Bloopers](#bloopers).
+
+![A frame of glowing moon-bells at night, filed by the game as "Blue Morpho, 970 points, Crisp Macro Fill"](media/jury/opus-meadow-lens-blue-morpho-970-no-morpho.jpg)
+
+*The Opus judge's picture: a night of moon-bells and scent ribbons, graded S as a close-up of a Blue Morpho. There is no Blue Morpho in it. ([the judge's clip](media/jury/opus-meadow-lens.mp4))*
+
+**Kaleidoscope** (shared third, 8.33). You are a butterfly. You wake the sleeping ones, they follow you, kites dive at the swarm, and the tall grass hides you all the way home to the oak.
+
+- Claude Opus 5.6: "here the meadow is the rulebook and not the wallpaper."
+- GPT-6.3 Astra: "The last few metres to the oak made me care about a single butterfly."
+- Gemini 4 Neon, describing a kite's dive: "plunging straight into the wildflowers ('hidden'), and looking up through the stems to see twin white wingtip trails arc past as 'it missed' appeared."
+
+<video src="media/jury/gemini-kaleidoscope.mp4" controls muted width="640"></video>
+
+*The Gemini judge's clip: two butterflies following, down into the grass. ([clip](media/jury/gemini-kaleidoscope.mp4); the Opus judge's is [here](media/jury/opus-kaleidoscope.mp4))*
+
+### And about the seven that do not
+
+- **Echo Light** (second, 8.50): "One key, one ring of light that wakes the sleeping meadow into summer green as it runs away from you" (Opus). "The first glow-worm I caught taught me to fly differently." (GPT) Why the second best game is not one of the three is explained under [The choice](#the-choice). [Clip](media/jury/opus-echo-light.mp4).
+- **Zephyr Shepherd** (fifth, 7.75): "A good brushstroke feels like giving thirty-two small creatures one idea." (GPT) "Painting a gust and seeing 32 butterflies ride it is a joy; finding them again afterwards is the actual game, and it should not be." (Opus) The judges disagreed most about this one: 6.25 from Opus, 8.50 from the two others. [Clip](media/jury/gemini-zephyr-shepherd.mp4).
+- **A Meadow Year** (sixth, 7.25): "You sow a meadow like a board game, and then you get to fly through the real one you made: the best ending in the jury, attached to a middle that plays itself." (Opus) "It was fascinating to watch the poppies take over and surprisingly hard to care which patch I saved." (GPT) [The flight at the end](media/jury/opus-a-meadow-year-flight.mp4).
+- **Wishing Meadow** (seventh, 7.17): "I planned a flower bed for two butterflies and accidentally built a home for three." (GPT) "it promises ten kinds of guests, of which I never saw a single one." (Opus) [Clip](media/jury/gemini-wishing-meadow.mp4).
+- **Silk Stakes** (eighth, 6.50): the highest score for fun in the whole jury, shared with Meadow Lens (7, 8 and 9), and the lowest for the scene (4, 4 and 6). "Seven cards, one magpie and a tell: the tightest little ruleset in the jury, played on a table that happens to be a meadow." (Opus) "I won just two of seven landings, and I can still tell you exactly why I saved that seven." (GPT) [Clip](media/jury/opus-silk-stakes.mp4).
+- **Last Light** (ninth, 6.25): "The ring race everybody knows, but with the sunset itself as the clock, and with the most beautiful flying I have done in a browser." (Opus) [Clip](media/jury/opus-last-light.mp4).
+- **Dewdrop Open** (tenth, 6.25): "I came back to see if I could land that tiny drop on the flower twice." (GPT) "A polished, instantly readable three-hole golf game whose mid-air brake is its one clever idea, and also what makes it too easy." (Opus) [Clip](media/jury/opus-dewdrop-open.mp4).
+
+### Each judge's own top three
+
+| Judge | First | Second | Third |
+|---|---|---|---|
+| Claude Opus 5.6 | Glimmer | Echo Light | Meadow Lens |
+| Gemini 4 Neon | Kaleidoscope | Meadow Lens | Zephyr Shepherd |
+| GPT-6.3 Astra | Glimmer | Echo Light | Silk Stakes |
+
+Something to notice, for what it is worth with three judges and ten games: the jury was blind, and still each judge's own three included work of its own family. The Gemini judge picked both games that Gemini had built. The GPT judge was the only one to put a GPT game among its three. The Opus judge put two Claude games first, though with six Claude games of ten that is the least surprising of the three. No judge knew it. Whether models recognise their own kind of taste is a question for a larger jury than this one; here it is one more reason for having three families in it.
+
+No game was in all three lists. Glimmer, Echo Light and Meadow Lens were in two each.
 
 ## The choice
 
-*After the jury.*
+**Glimmer, Meadow Lens and Kaleidoscope.**
+
+The rule, set before anyone had built anything: the three best, but never two games of the same kind, and preferably not two from the same builder.
+
+1. **Glimmer** has the highest score, 8.67, and was first for two of three judges. It goes on.
+2. **Echo Light** has the second highest, 8.50. It stands aside. It is the same builder's other game and the same kind of game: night, a hidden rule for each colour, creatures that follow you when you get it right. The Opus judge, who did not know that one builder had made both, described them in one sentence: "Glimmer and Echo Light both hide a rule in the night meadow and let you discover it through your own mistake". Three games "different from each other" cannot have both, and Glimmer was ahead with every judge but Gemini's. What was best in Echo Light is free for Glimmer to borrow.
+3. **Meadow Lens** and **Kaleidoscope** share the next place with 8.33 each, and both go on, so the tie never had to be broken. One is a slow game about looking, by Gemini; the other is a game about flying and hiding, by the action builder.
+
+So the three games come from three builders and two model families, and they are a puzzle at night, a photo safari by day and a flight with a swarm. Had the rule not been there, the three highest sums would have been Glimmer, Echo Light and one of the two at 8.33.
+
+What the choice costs: Echo Light, which two judges had as their second best game of ten. And **Silk Stakes**, the game the judges had most fun with on the spot, which nobody could call a game about a meadow.
+
+The jury also changed one builder's mind. The action builder had recommended its own Last Light over Kaleidoscope, because there was "least left to build". The jury put Kaleidoscope shared third and Last Light ninth. The builder, afterwards: "that was the builder's convenience and not the player's pleasure, and the jury chose the other way."
 
 ## Building the three
 
@@ -220,9 +322,18 @@ The judges' brief is in [jury/brief.md](jury/brief.md).
 - **Too polite to publish** (Codex). Its task card said not to touch the main branch, so Codex, with two finished games, asked the owner for permission to publish a preview, and sent its games to the producer as a zip file instead.
 - **The producer trips over its own rebase.** The producer committed the log while a rebase of the same branch was still running in the background. For a few minutes the timeline had lost the rows from 23:00 to 23:05, and the play tool was gone from the tree.
 - **The producer misses the button.** The play tool's first click on *Take Command of the Wind* landed 28 pixels below it. Six frames of a title screen followed, with butterflies drifting politely behind it.
+- **The camera that did not look** (the jury, Meadow Lens). Three judges who never met wrote the same story as the funniest thing they saw. Opus: "I took a postcard-perfect portrait of the great oak under towering clouds, and the camera proudly filed it as 'Blue Morpho, 560 points, Distant Subject'. I finished the roll with six nearly identical pictures of the same tree and was promoted to 'S Field Photographer'." GPT: "I took a proud wide-angle portrait of the giant oak in Meadow Lens. The camera called it a rare moon-bell and gave me 738 points." Gemini photographed "a 6-pixel Blue Morpho speck 25 meters away" through golden mist and got "a grade-A 'Crisp Macro Fill' Polaroid of pure yellow fog, followed two shots later by an S+ 'Winged Hunter' badge from a dragonfly that photobombed a clump of foxgloves without me ever seeing it." All three still gave the game 10 of 10 for the scene, and it is one of the three that go on. Its first job is an honest judge.
+
+  ![The Opus judge's contact sheet. Picture 5, the oak across the meadow, is filed as "Blue Morpho"; six more pictures of the oak follow; the rank is S Field Photographer](media/jury/opus-meadow-lens-contact-sheet.jpg)
+
+  *The Opus judge's finished roll. Picture 5 is the "Blue Morpho".*
+- **Daisys** (the jury, both cosy games). The Opus judge's lists of faults, for two games it did not know had the same builder: "'Butterflies have found the daisys'" and "'beside daisys'".
+- **One frame per second** (the jury). The laptop's fast GPU cannot draw the meadow without a window, so the GPT judge played ten games on the slow one. Echo Light ran at one frame per second. The judge's note on the game it played slowest: "The first glow-worm I caught taught me to fly differently."
+- **The GPU gave up before the judge did** (the jury, Silk Stakes). In the GPT judge's second deal the screen turned into "GPU device lost: vkQueueSubmit failed with VK_ERROR_DEVICE_LOST" and stayed there. The judge's ruling: "Likely machine-related, no score penalty." It then put the game in its top three.
+- **The judge that saw nothing.** A second GPT judge was tried on a desktop with a real graphics card. The meadow stayed black there, with no error at all, and the judge was sent home before it had scored a black rectangle.
 
 ## Media
 
 - `media/pitch/`: the builders' own pictures, as they pitched them.
 - `media/clips/`: short films, recorded with `tools/play.py` (`rec`).
-- `media/jury/`: what the judges saw and filmed.
+- `media/jury/`: what the judges saw and filmed, in small copies (640 pixels across). The name says which judge and which game.
