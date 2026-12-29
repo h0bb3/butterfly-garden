@@ -65,7 +65,7 @@ const GATE = 0.945;          // position of the small clouds in the sun lane
 // q = field position / CL (tiles), hn = height fraction in the layer.
 fn shape(q0: vec2f, hn: f32) -> f32 {
   // the heaps lean, bulge and overhang: without this every footprint would be drawn straight up into a column
-  let wv = textureSampleLevel(noise3, smpR, vec3f(q0 * CL, hn * CTH * 1.3) / 3000.0, 0.0).rgb - 0.5;
+  let wv = textureSampleLevel(noise3, smpR, vec3f(q0 * CL, hn * CTH * 1.3) / 3000.0 + vec3f(0.31, 0.62, 0.17), 0.0).rgb - 0.5;
   let q = q0 + wv.xy * (900.0 / CL);
   let n1 = textureSampleLevel(noise2, smpR, q, 0.0);                           // r: 6 km weather, g: 3 km
   let n2 = textureSampleLevel(noise2, smpR, q * 2.0 + vec2f(0.37, 0.71), 0.0); // b: 1.5 km convection cells

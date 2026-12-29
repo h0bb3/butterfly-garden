@@ -197,7 +197,12 @@ fn flowerTint(n: vec4f, w: f32) -> vec3f {
   sl = mix(sl, in.g.xy, in.g.z);
   let nT = normalize(vec3f(-sl.x, 1.0, -sl.y));
   let L = G.sunDir.xyz;
-  let kL = smoothstep(144.0, 166.0, rr + (n1.r - 0.5) * 18.0);     // meadow -> land beyond
+  // meadow -> land beyond, along the forest's edge (forestEdge() in core/world.js)
+  var kL = 0.0;
+  if (rr > 120.0) {
+    let a = atan2(xz.y, xz.x);
+    kL = smoothstep(-8.0, 12.0, rr - 157.0 - 7.0 * sin(3.0 * a + 1.0) - 5.0 * sin(7.0 * a + 2.3) - 3.0 * sin(13.0 * a) + (n1.r - 0.5) * 14.0);
+  }
   var col = vec3f(0.0);
   if (kL < 1.0) {
     let sh = shadowGroundH(wp, 0.0) * cloudShadow(wp);

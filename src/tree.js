@@ -40,7 +40,7 @@ export async function createTree(ctx) {
     let az = atan2(d[2], d[0]), cv = 0, i = 0, was = false;
     for (; i <= n; i++) {
       const t = i / n, s = t * len;
-      N.push(x, y, z, r0 * (lvl ? 1 - 0.8 * t : 1 - 0.87 * pow(t, 1.3)),
+      N.push(x, y, z, r0 * (lvl ? 1 - 0.8 * t : 1 - 0.95 * pow(t, 1.3)),
         lvl ? w0 : 0.011 * len * pow(t, 1.7),
         lvl > 1 ? w1 + 0.008 * s : lvl ? 0.012 * len * pow(t, 1.5) : 0,
         lvl > 1 ? w2 + 0.3 * s : 0);
@@ -60,12 +60,12 @@ export async function createTree(ctx) {
       x += d[0] * st; y += d[1] * st; z += d[2] * st;
       if (lvl) {
         const q = blobQ(x, y, z, bl), ins = q < 0.93;
-        if (!inside(x, y - Y0, z) || (was && !ins) || (q > 1.25 && i > 2)) { N[N.length - 4] *= 0.35; break; }
+        if (!inside(x, y - Y0, z) || (was && !ins) || (q > 1.25 && i > 2)) break;
         was = ins;
       }
     }
     const m = N.length / 7 - 1, la = m * st;
-    if (lvl) { const k = min(1, la / (32 * N[3])); for (let i = 3; i < N.length; i += 7) N[i] *= k; }   // cut short by the crown's edge: a twig, not a horn
+    if (lvl) { const k = min(1, la / (32 * N[3])); for (let i = 0; i <= m; i++) N[i * 7 + 3] = r0 * k * (1 - (m < n ? 0.9 : 0.8) * i / m); }   // cut short by the crown's edge: a twig that tapers all the way, not a horn
     BR.push({ N, lvl, st, p0, p1, ci, jr });
     if (lvl > 1 || m < 1) return;
     if (!lvl) BL[ci] = bl = pr[4].map(s => { const k = round(m * s[0]) * 7, a = R() * 7; return [N[k] + cos(a) * s[4], N[k + 1] + s[1], N[k + 2] + sin(a) * s[4], s[2], s[3], R() * 6]; });
@@ -133,7 +133,7 @@ export async function createTree(ctx) {
         const r3 = min(ar * 0.8, 0.011 + 0.003 * nt), N3 = [], w2 = A[bk + 6];
         for (let k = 0; k <= 3; k++) {
           const t = k / 3 * 0.82, ar2 = sin(t * 3.8) * el * 0.14;
-          N3.push(sx0 + (cx - sx0) * t + (k ? RS() * 0.1 : 0), sy0 + (cy - sy0) * t + ar2, sz0 + (cz - sz0) * t + (k ? RS() * 0.1 : 0), r3 * (1 - 0.18 * k), A[bk + 4], A[bk + 5], w2 + 0.1 * el * k);
+          N3.push(sx0 + (cx - sx0) * t + (k ? RS() * (0.05 + 0.08 * el) : 0), sy0 + (cy - sy0) * t + ar2, sz0 + (cz - sz0) * t + (k ? RS() * (0.05 + 0.08 * el) : 0), r3 * (1 - 0.18 * k), A[bk + 4], A[bk + 5], w2 + 0.1 * el * k);
         }
         BR.push({ N: N3, lvl: 3, st: el * 0.27, p0: bb.p0, p1: bb.p1, ci, jr: 0 });
         for (let k = 0; k < nt; k++) {
@@ -193,7 +193,7 @@ export async function createTree(ctx) {
     for (let k = 0; k < c.length; k += 4) br = max(br, sqrt((c[k] - bx) ** 2 + (c[k + 1] - by) ** 2 + (c[k + 2] - bz) ** 2) + c[k + 3] + SK);
     CH.push({ c, x: bx, y: by, z: bz, r2: br * br });
   }
-  const trunkR = (th, h) => (1.06 + 0.5 * exp(-max(h, -0.7) / 0.4) + 0.2 * sm(2.2, 3.6, h))
+  const trunkR = (th, h) => (1.06 + 0.34 * exp(-max(h, -0.7) / 0.4) + 0.2 * sm(2.2, 3.6, h))
     * (h > 3.7 ? sqrt(max(1 - ((h - 3.7) / 1.25) ** 2, 0)) : 1)
     * (1 + 0.035 * cos(4 * th + 1.3 + 0.5 * h) + 0.03 * cos(7 * th - 0.35 * h) + 0.16 * exp(-((th - 2.2) ** 2 * 2.5 + (h - 1.7) ** 2 * 3.5)));
   const body = (x, y, z) => { const h = y - Y0, px = x - LX * lean(h), pz = z - LZ * lean(h); return sqrt(px * px + pz * pz) - trunkR(atan2(pz, px), h); };
@@ -256,7 +256,7 @@ export async function createTree(ctx) {
         VB[o + 6] = per;
         const bd = max(body(x, y, z), 0);
         VB[o + 7] = (5 - h + bd) / 1.44;                             // along: down the trunk, then out along the buttress
-        VB[o + 8] = 1; VB[o + 9] = 1; VB[o + 10] = 0.3 * sm(0.05, 0.5, bd);
+        VB[o + 8] = 1; VB[o + 9] = 1; VB[o + 10] = max(0.3 * sm(0.05, 0.5, bd), sm(3.8, 4.5, h));     // (the crotch between the limbs: moss)
       }
       for (let j = 0; j <= NA; j++) VB[(nv - W + j) * 16 + 6] *= TK / per;
       if (i) for (let j = 0; j < NA; j++) quad(nv - W + j, nv - 2 * W + j);
@@ -268,7 +268,9 @@ export async function createTree(ctx) {
   // tubes
   function tube(b) {
     const N = b.N, m = N.length / 7, lv = b.lvl, sd = b.root ? (N[3] > 0.25 ? 12 : 8) : SIDES[lv], W = sd + 1, v0 = nv, i0 = ni;
-    const K = max(1, round(N[3] * 8.7)), l1 = R() * 6, l2 = R() * 6, lump = b.root ? 0.1 : lv < 2 ? 0.07 : 0;
+    let rm = N[3];
+    if (b.root) for (let i = 10; i < N.length; i += 7) rm = max(rm, N[i]);         // (a root is thickest where it leaves the trunk, not at its hidden start)
+    const K = max(1, round(rm * 8.7)), l1 = R() * 6, l2 = R() * 6, lump = b.root ? 0.15 : lv < 2 ? 0.07 : 0;
     let fx = 0.31, fy = 0.2, fz = 0.93, v = R() * 7;
     for (let i = 0; i < m; i++) {
       const a = i * 7, p = max(0, a - 7), q = min(m * 7 - 7, a + 7);

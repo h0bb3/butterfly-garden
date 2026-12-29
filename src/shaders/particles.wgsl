@@ -252,7 +252,7 @@ fn phero(i: u32, pin: Particle) -> Particle {
     var out = n1 * cos(ang) + cross(ax, n1) * sin(ang);
     if (loose) { out = rnd3(i * 3u + 2u) * 2.4 - 1.2; }
     q = bp + out * 0.05;
-    v = bv * 0.3 + out * 0.22;
+    v = bv * 0.3 + out * 0.13;
     back = u * T;
     grid = 0.1;
   }
@@ -357,6 +357,21 @@ fn scentEnd(i: u32, k: u32, P: Particle, th: Thread, se: f32) -> vec3f {
                select(mix(0.004, 0.008, u), mix(0.03, 0.06, sqrt(u)), th.far) * wide * graze,
                10.0 * pow(h, 12.0) * (0.6 + 0.4 * sin(G.camPos.w * (1.5 + 3.0 * h) + h * 400.0)));
 }
+// Where a ribbon is drawn at particle k of its ring (b = the ring's first particle): the average of five neighbours.
+// The eddies fold a thread into corners that its straight segments would show.
+fn ribbonPos(b: u32, k: u32, K: u32, reach: f32) -> vec3f {
+  let p = PR[b + k]; let y1 = PR[b + (k + K - 1u) % K]; let y2 = PR[b + (k + K - 2u) % K];
+  let o1 = PR[b + (k + 1u) % K]; let o2 = PR[b + (k + 2u) % K];
+  if (y2.u > p.u || o2.u < p.u || distance(y2.pos, o2.pos) > 4.0 * reach) { return p.pos; }     // (the ring's seam, a torn thread)
+  return (6.0 * p.pos + 4.0 * (y1.pos + o1.pos) + y2.pos + o2.pos) / 16.0;
+}
+// Threads pressed against the trunk would wind it in glowing bands, and threads on the ground run through the roots: they fade there.
+fn offBark(p: vec3f) -> f32 {
+  let r2 = dot(p.xz, p.xz);
+  if (r2 > 36.0) { return 1.0; }
+  let hh = p.y - OAK_Y;
+  return mix(1.0, smoothstep(0.1, 1.2, sqrt(r2) - trunkR(hh) + 0.25), trunkK(hh)) * mix(smoothstep(0.1, 0.6, p.y - terrainH(p.xz)), 1.0, smoothstep(16.0, 36.0, r2));
+}
 fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
 
 @vertex fn vs(@builtin(instance_index) i: u32, @builtin(vertex_index) vi: u32) -> VOut {
@@ -388,12 +403,12 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
       let j = i - th.k + k;
       let B = PR[j];
       if (B.u < A.u) { return o; }
-      pb = B.pos;
+      reach = select(0.5, 1.3, th.far);
+      pa = ribbonPos(i - th.k, th.k, th.K, reach); pb = ribbonPos(i - th.k, k, th.K, reach);
       kind = 0.0;
       let se = rnd(th.e + 23u);
       let ea = scentEnd(i, th.k, A, th, se); let eb = scentEnd(j, k, B, th, se);
       let c4 = vec4f(col * select(2.0, 1.5, th.far), 0.35 * f);
-      reach = select(0.5, 1.3, th.far);
       glow = select(2.0, 0.0, th.far);
       ca = c4 * ea.x; cb = c4 * eb.x;
       ra = ea.y; rb = eb.y; ma = ea.z; mb = eb.z;
@@ -409,10 +424,10 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
       let j = i - k + (k + 1u) % KP;
       let B = PR[j];
       if (B.u < A.u) { return o; }
-      pb = B.pos;
+      reach = 0.7;
+      pa = ribbonPos(i - k, k, KP, reach); pb = ribbonPos(i - k, (k + 1u) % KP, KP, reach);
       kind = 0.0;
       let hb = rnd3(j * 7u + 3u);
-      reach = 0.7;
       ca = vec4f(col * (1.6 * smoothstep(0.015, 0.09, A.u) * pow(1.0 - A.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k) * 0.4 + f32(i / KP)), 2.0))), 0.0);
       cb = vec4f(col * (1.6 * smoothstep(0.015, 0.09, B.u) * pow(1.0 - B.u, 1.7) * (0.3 + 0.7 * pow(0.5 + 0.5 * sin(f32(k + 1u) * 0.4 + f32(i / KP)), 2.0))), 0.0);
       ra = mix(0.004, 0.016, A.u); rb = mix(0.004, 0.016, B.u);
@@ -428,7 +443,7 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
         let j = i - k + (k + 1u) % KO;
         let B = PR[j];
         if (B.u < A.u) { return o; }
-        pb = B.pos;
+        pa = ribbonPos(i - k, k, KO, reach); pb = ribbonPos(i - k, (k + 1u) % KO, KO, reach);
         kind = 0.0;
         ca = vec4f(col * (0.7 * light * smoothstep(0.0, 0.05, A.u) * pow(1.0 - A.u, 1.2)), 0.0);
         cb = vec4f(col * (0.7 * (bitcast<f32>(B.key) - 1.0) * smoothstep(0.0, 0.05, B.u) * pow(1.0 - B.u, 1.2)), 0.0);
@@ -472,7 +487,7 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
   if (kind > 0.5) { ga *= (ha0 + 0.5 * l0) / (ha + 0.5 * l0); gb = ga; }
   else { ga *= 1.0 - 0.75 * smoothstep(2.5, 14.0, ha0); gb *= 1.0 - 0.75 * smoothstep(2.5, 14.0, hb0); }   // ribbons right at the eye thin to a veil
   // (a thread caught on the trunk or torn apart by an eddy is drawn out thin: it fades instead of spanning the gap)
-  if (kind < 0.5) { ga *= 1.0 - smoothstep(reach, 2.0 * reach, distance(pa, pb)); gb *= 1.0 - smoothstep(reach, 2.0 * reach, distance(pa, pb)); }
+  if (kind < 0.5) { let whole = 1.0 - smoothstep(reach, 2.0 * reach, distance(pa, pb)); ga *= whole * offBark(pa); gb *= whole * offBark(pb); }
   ca *= ga; cb *= gb;
   if (max(max(ca.r, max(ca.g, ca.b)), max(cb.r, max(cb.g, cb.b))) < 2e-4) { return o; }
   let wa = 1.0 + glow * smoothstep(0.2, 1.4, ha0); let wb = 1.0 + glow * smoothstep(0.2, 1.4, hb0);

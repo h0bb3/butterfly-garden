@@ -19,6 +19,7 @@ fn farY(p: vec2f, sp: f32) -> f32 { let h = landH(p, sp); return h + canopyH(p, 
   o.pos = G.viewProj * vec4f(o.wp, 1.0);
   return o;
 }
+fn relief(t: vec4f) -> f32 { return abs(t.g - 0.5) * 240.0 + t.r * 130.0; }
 @fragment fn fsFar(in: FOut) -> @location(0) vec4f {
   let wp = in.wp; let xz = wp.xz;
   let dpx = dpdx(wp); let dpy = dpdy(wp);
@@ -28,8 +29,16 @@ fn farY(p: vec2f, sp: f32) -> f32 { let h = landH(p, sp); return h + canopyH(p, 
   let c2 = textureSampleBias(noiseTex, sampRepeat, xz / 21.0 + 0.4, 1.0);   // leaf clumps: cells 2.6 m
   let t = textureSampleBias(noiseTex, sampRepeat, xz / 2300.0, 2.0);  // mountain relief: gullies and spurs
   // per-pixel relief on top of the mesh (surface-gradient bump mapping; dissolves with the noise mips at distance)
-  let h = far * (c.b * 18.0 + c2.b * 1.5) + (abs(t.g - 0.5) * 240.0 + t.r * 130.0) * smoothstep(900.0, 2600.0, length(xz));
-  let ng = normalize(in.n);
+  let h = far * (c.b * 18.0 + c2.b * 1.5);
+  var ng = normalize(in.n);
+  // the mountains' relief is differenced on the ground, not on the screen: per 2x2 pixels their snow line came out in steps
+  let mk = smoothstep(900.0, 2600.0, length(xz));
+  if (mk > 0.0) {
+    let e = max(fw * 3.0, 18.0); let gx = dpx.xz * (4.0 / 2300.0); let gy = dpy.xz * (4.0 / 2300.0);
+    let a = relief(textureSampleGrad(noiseTex, sampRepeat, (xz - vec2f(e, 0.0)) / 2300.0, gx, gy)) - relief(textureSampleGrad(noiseTex, sampRepeat, (xz + vec2f(e, 0.0)) / 2300.0, gx, gy));
+    let b = relief(textureSampleGrad(noiseTex, sampRepeat, (xz - vec2f(0.0, e)) / 2300.0, gx, gy)) - relief(textureSampleGrad(noiseTex, sampRepeat, (xz + vec2f(0.0, e)) / 2300.0, gx, gy));
+    ng = normalize(ng + vec3f(a, 0.0, b) * (mk * ng.y / (2.0 * e)));
+  }
   let r1 = cross(dpy, ng); let r2 = cross(ng, dpx);
   let det = dot(dpx, r1);
   let face = smoothstep(0.06, 0.32, abs(dot(ng, normalize(G.camPos.xyz - wp))));     // no bump where the surface is seen edge-on: there the derivatives jump from quad to quad

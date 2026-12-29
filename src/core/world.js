@@ -42,6 +42,9 @@ function fbm(x, z, oct, s) {
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+// The edge of the forest (m from the oak) in direction a = atan2(z, x). The meadow runs up to it: no bare ring between them.
+export const forestEdge = a => 157 + 7 * Math.sin(3 * a + 1) + 5 * Math.sin(7 * a + 2.3) + 3 * Math.sin(13 * a);
+
 function height(x, z) {
   const r = Math.hypot(x, z);
   let h = 1.5 * Math.exp(-(r * r) / (2 * 13 * 13));                  // knoll under the oak
@@ -76,7 +79,7 @@ export function createTerrainData() {
         const clear = smooth(2.0, 8.0, r + (fbm(x / 4, z / 4, 3, 61) - 0.5) * 3.5);
         const shade = 0.72 + 0.28 * smooth(8, 16, r);
         const patch = 0.72 + 0.28 * smooth(0.25, 0.6, fbm(x / 9, z / 9, 3, 71));
-        const edge = 1 - smooth(150, 168, r + (fbm(x / 15, z / 15, 3, 81) - 0.5) * 14);
+        const edge = 1 - smooth(-6, 9, r - forestEdge(Math.atan2(z, x)) + (fbm(x / 15, z / 15, 3, 81) - 0.5) * 14);
         g = clear * shade * patch * rocks * edge;
         f = smooth(0.5, 0.66, fbm(x / 26, z / 26, 4, 91) + 0.12 * fbm(x / 6, z / 6, 2, 95)) * smooth(3.5, 9, r) * rocks * edge;
         v = fbm(x / 40, z / 40, 4, 101);

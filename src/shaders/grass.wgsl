@@ -186,7 +186,7 @@ fn fogOf(wp: vec3f) -> vec4f {
   let dv = length(tv);
   let px = dv * G.misc.x;                                        // size of a pixel here (m)
   wid *= smoothstep(0.02, 0.5, dv);                              // (nothing hangs like a tape right in front of the eye)
-  let wtrue = select(max(wid, select(1.3, 2.4, head) * px), wid, stem) * prof * mix(0.35, 1.0, sc);
+  let wtrue = select(max(wid, select(1.3, 2.4, head) * px), max(wid, 1.5 * px * smoothstep(9.0, 3.0, dv)), stem) * prof * mix(0.35, 1.0, sc);
   let hw = 0.5 * max(wtrue, 1.2 * px);
   // side vector: random facing, twisted along the blade, then turned partly toward the camera so no blade is edge-on
   let sa = (r1.z - 0.5) * 1.8;
@@ -224,7 +224,7 @@ fn fogOf(wp: vec3f) -> vec4f {
   let sh = shadowGroundH(wp, hA) * cloudShadow(wp);
   let occ = sunOcc(xz, mn, mh, lod);
   o.lit = vec4f(sh * exp(-depth * top * 3.8 * td.g) * relief(hA, occ),
-                mix(0.8, 0.12, depth), saturate(1.4 - dist / 30.0), select(-1.0, t, head));
+                mix(0.8, 0.2, depth), saturate(1.4 - dist / 30.0), select(-1.0, t, head));
   o.fog = fogOf(wp);
   o.rnd = r1.x;
   // thinned-out blades show their shaded lower parts, which a dense canopy would hide: those take the canopy colour
@@ -335,11 +335,11 @@ const NMEAN = vec2f(0.48, 0.5);   // mean of noise channels b, a
   let mn = meadowNoise(xz);
   var c = canopyColor(V, meadowTint(mn, td), mh * canopyRel(xz, mn, lod) * 0.92, sunOcc(xz, mn, mh, lod), sh, length(grassWind(in.wp)) / max(G.wind.z, 0.01))
         * max(1.0 + (0.5 * (t0 + t2 - 2.0 * NMEAN.x) + t0 - t1 + 1.3 * (f1 - NMEAN.y) + 0.8 * (f2 - NMEAN.y)) * smoothstep(120.0, 50.0, d)
-                  + (1.2 * (t3 - t4) + 0.6 * (t3 - NMEAN.x)) * smoothstep(12.0, 45.0, d) * smoothstep(0.04, 0.3, V.y), 0.15);
+                  + (1.2 * (t3 - t4) + 0.6 * (t3 - NMEAN.x)) * smoothstep(12.0, 45.0, d) * smoothstep(0.02, 0.2, V.y), 0.15);
   // near the camera: the floor of the meadow, straw litter on dark soil in deep shade. The canopy colour fades in as
   // the blades in front thin out (sooner at grazing angles, where only their lit tips show).
   let litter = max(smoothstep(0.6, 0.66, f1), smoothstep(0.62, 0.68, f2));
-  let floorC = mix(vec3f(0.035, 0.04, 0.02) * (0.5 + t0), vec3f(0.16, 0.13, 0.065), litter * 0.7) * (amb * 0.3 + G.sunColor.rgb * (sh * 0.03));
+  let floorC = mix(vec3f(0.035, 0.04, 0.02) * (0.5 + t0), vec3f(0.16, 0.13, 0.065), litter * 0.7) * (amb * 0.5 + G.sunColor.rgb * (sh * 0.03));
   c = mix(floorC, c, 1.0 - pow(min(9.0 / d, 1.0), mix(2.5, 1.15, saturate(V.y))));
   return cover(applyFog(c, in.wp), a, t0);
 }

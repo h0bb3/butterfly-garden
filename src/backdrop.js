@@ -2,6 +2,7 @@
 // self-shadowing), the far hills and mountains (polar mesh), and the forest light map that shades them and the ground
 // module's outer ring (baked once on the GPU: canopy heights -> sweep toward the sun).
 import { bufferFrom, shader } from './core/gpu.js';
+import { forestEdge } from './core/world.js';
 import { ico, vnoise } from './rocks.js';
 import { backdrop } from '@shaders';
 
@@ -13,12 +14,11 @@ const lcg = s => () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 429496
 // kinds: 0 round, 1 wide, 2 tall, 3 conifer, 4 shrub. meshes: 0-3 detailed kinds, 4 shrub, 5 round / 6 tall / 7 conifer (coarse).
 function forest() {
   const rnd = lcg(4711), T = [];
-  const edge = a => 157 + 7 * Math.sin(3 * a + 1) + 5 * Math.sin(7 * a + 2.3) + 3 * Math.sin(13 * a);
   const scan = (cell, rmax, f) => {
     const n = Math.ceil(rmax / cell);
     for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) {
       const x = (i + rnd()) * cell, z = (j + rnd()) * cell, r = Math.hypot(x, z), u = rnd(), v = rnd(), w = rnd();
-      if (r < rmax && r > 140) f(x, z, r, r - edge(Math.atan2(z, x)), u, v, w);
+      if (r < rmax && r > 140) f(x, z, r, r - forestEdge(Math.atan2(z, x)), u, v, w);
     }
   };
   const add = (x, z, r, kind, mesh, sy, sxz, u) => T.push({

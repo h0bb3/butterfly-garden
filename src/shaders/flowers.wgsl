@@ -101,6 +101,13 @@ fn inst(ii: u32) -> Inst {
   o.w = b.z;
   o.bend = bendAngle(b);
   o.bd = normalize(b.xy);
+  // a tall plant right at the eye ducks out of the way: its stem would cut the view in two
+  if (o.sp >= 4u && o.d < 4.0) {
+    var n = 9.0;
+    for (var i = 1; i < 6; i++) { n = min(n, distance(stemArc(o.base, o.bd, o.bend, o.h, 0.2 * f32(i)).p, G.camPos.xyz)); }
+    let k = smoothstep(0.3, 1.0, n);
+    o.h *= mix(0.35, 1.0, k); o.R *= mix(0.6, 1.0, k);
+  }
   return o;
 }
 
@@ -219,7 +226,7 @@ fn patchOf(I: Inst, H: Head, j: u32) -> Pa {
       } else if (j < 11u) {
         p.k = fj - 9.0;
         p.mt = 6u; p.a = vec4f(0.12 + 0.3 * p.k, 0.3 + 0.45 * p.k, 0.62 - 0.1 * p.k, 0.03 + 0.07 * p.k); p.y0 = 0.12;
-      } else if (j == 11u) { p.mt = 7u; p.a = vec4f(1.5708, -0.3, 0.6, 0.03); p.y0 = -0.3; p.nf = 0.5; }
+      } else if (j == 11u) { p.mt = 7u; p.a = vec4f(1.5708, -0.3, 0.74, 0.03); p.y0 = -0.3; p.nf = 0.5; }
     }
     case 2u {   // ---- ox-eye daisy: 8 patches of 3 rays in two layers, a domed disc, a green involucre
       p.sn = vec2f(fj, 10.0);
@@ -308,12 +315,12 @@ fn snap(i: u32, n: u32, m: f32) -> f32 { return (f32(i) - f32(i & 1u) * m) / f32
       let t = (s - NECK) / (1.0 - NECK);
       st = St(mix(mix(st.p, H.c, t), mix(H.c, H.o, t), t), normalize(mix(H.c - st.p, H.o - H.c, t)));
     } else { st = stemAt(I, s); }
-    let w0 = SP_STEM[I.sp] * (1.0 - select(0.45 * s, 0.35 * s + 0.6 * smoothstep(0.6, 1.0, s), I.sp == 4u)) * (0.6 + 0.7 * I.h) * nearK(st.p);
+    let w0 = SP_STEM[I.sp] * (1.0 - select(0.45 * s, 0.35 * s + 0.35 * smoothstep(0.6, 1.0, s), I.sp == 4u)) * (0.6 + 0.7 * I.h) * nearK(st.p);
     let wr = max(w0, 0.6 * px);
     n = normalize(cross(st.t, st.p - G.camPos.xyz));
     wp = st.p + n * (side * wr);
     o.uv = vec4f(side, s, s * I.h * 3.0, I.r.x * 9.0);
-    o.f.y = w0 / wr * I.fade * (1.0 - fm);
+    o.f.y = min(w0 / wr * mix(1.8, 1.0, smoothstep(8.0, 20.0, I.d)), 1.0) * I.fade * (1.0 - fm);
   } else if (vi < nStem + 3u * nLeaf) {
     // ---- leaves: arching blades with a folded midrib
     let li = vi - nStem; let l = li / nLeaf; let lv = li % nLeaf;
@@ -489,7 +496,7 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
   let e = k / 14.0;
   let bc = (0.5 * e + 8.0 * pow(rnd(seed + 9u), 6.0) * sqrt(e)) * (0.8 + 0.2 * sin(G.camPos.w * (1.2 + r.x) + r.z * 50.0)) * saturate(0.6 + dot(A, V)) * select(1.0, 0.4, sp == 4u);
   // seen from above and afar a flower stands down among the blades, not on top of them
-  col *= 1.0 - 0.4 * smoothstep(0.15, 0.6, V.y) * smoothstep(20.0, 60.0, d);
+  col *= 1.0 - mix(0.4, 0.6, G.night.w) * smoothstep(0.15, 0.6, V.y) * smoothstep(20.0, 60.0, d);
   return col + guide(bc * exp(-rho * rho * k)) * (G.misc.z * (1.0 - 0.6 * smoothstep(0.15, 0.6, V.y) * smoothstep(20.0, 60.0, d)));
 }
 
@@ -648,7 +655,7 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
       a = edge(1.0 - 0.05 * (1.0 - tri(u * 2.5)) * (1.0 - bud) - v, fw.y + fw.x * 0.3);
       let sc = vec2f(u * 8.0, v * 7.0 + in.pp.x * 7.0);
       let o = hash22(floor(sc) + in.pp.y * 31.0);
-      let dd = length(fract(sc) - 0.5 - (o - 0.5) * 0.5) / (0.45 + 0.75 * o.x);
+      let dd = length(fract(sc) - 0.5 - (o - 0.5) * 0.3) / (0.32 + 0.25 * o.x);     // (halo and all inside its cell)
       let zone = (1.0 - smoothstep(0.2, 0.42, au)) * smoothstep(0.25, 0.45, v) * (1.0 - bud) * lf(25.0, fw.x + fw.y);
       let spot = (1.0 - smoothstep(0.24, 0.34, dd)) * zone;
       let halo = (1.0 - smoothstep(0.4, 0.62, dd)) * zone;
@@ -665,7 +672,7 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
       gi = (spot * 1.3 + 0.2 * zone + 0.5 * band(v - ringv, 0.05, fw.y) * ring * (1.0 - bud)) * (0.25 + 0.75 * fi);
     }
     case 16u {  // moon-bell: thin glassy bell lit from within, on a hair-fine pedicel
-      let ped = 1.0 - smoothstep(0.22, 0.26, v - 0.12 * pow(tri(u * 2.5), 2.0));      // (and a five-toothed calyx)
+      let ped = 1.0 - smoothstep(0.26, 0.3, v - 0.12 * pow(tri(u * 2.5), 2.0));      // (and a five-toothed calyx)
       a = edge(1.0 - 0.13 * sq(1.0 - tri(u * 3.0)) - v, fw.y + fw.x * 0.5);
       let vein = pow(tri(u * 6.0), 4.0) * lf(38.0, fw.x);
       alb = mix(pc * mix(vec3f(0.42, 0.3, 0.55), vec3f(0.5), smoothstep(0.2, 0.9, v)) * (0.75 + 0.5 * nz.g) * (1.0 - 0.25 * vein), green * vec3f(0.6, 1.0, 0.9), ped);

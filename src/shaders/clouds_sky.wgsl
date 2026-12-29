@@ -34,10 +34,12 @@ fn domeCubic(t: texture_2d<f32>, uv: vec2f) -> vec4f {
   let i = 1.0 / 2048.0;
   let t0 = (tc - 1.0) * i; let t3 = (tc + 2.0) * i;
   let t12 = (tc + f * (0.5 + f * (2.0 - 1.5 * f)) / w12) * i;
+  let c = textureSampleLevel(t, sampClamp, t12, 0.0);
   let r = textureSampleLevel(t, sampClamp, vec2f(t12.x, t0.y), 0.0) * (w12.x * w0.y) + textureSampleLevel(t, sampClamp, vec2f(t0.x, t12.y), 0.0) * (w0.x * w12.y)
-        + textureSampleLevel(t, sampClamp, t12, 0.0) * (w12.x * w12.y)
+        + c * (w12.x * w12.y)
         + textureSampleLevel(t, sampClamp, vec2f(t3.x, t12.y), 0.0) * (w3.x * w12.y) + textureSampleLevel(t, sampClamp, vec2f(t12.x, t3.y), 0.0) * (w12.x * w3.y);
-  return r / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y);
+  // (never far under the middle: beside a sunlit edge the filter would undershoot into a dark blue seam)
+  return max(r / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y), 0.7 * c);
 }
 
 @fragment fn fs(in: FSQ) -> @location(0) vec4f {

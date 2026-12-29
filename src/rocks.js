@@ -91,7 +91,7 @@ export function rockData(ctx) {
       const det = fbm(px * 3.3 + ox, py * 3.3, pz * 3.3 + oy, 4, seed + 1) - 0.5;
       const fis = Math.max(0, 1 - Math.abs(fbm(px * 1.7, py * 1.7 + ox, pz * 1.7 + oy, 3, seed + 2) - 0.5) * 14);   // fissures along a noise iso-surface
       const bed = py * 5.5 + det * 2.5, f = bed - Math.floor(bed);                                                   // bedding ledges
-      r += det * 0.085 - fis * fis * 0.045 + 0.022 * (Math.min(f * 5, 1) - 0.5) + 0.03 * (fbm(px * 8.1, py * 8.1 + oy, pz * 8.1 + ox, 2, seed + 3) - 0.5);
+      r += det * 0.11 - fis * fis * 0.045 + 0.022 * (Math.min(f * 5, 1) - 0.5) + 0.05 * (fbm(px * 8.1, py * 8.1 + oy, pz * 8.1 + ox, 2, seed + 3) - 0.5);
       const lx = dx * r * sx * rad, lz = dz * r * sz * rad, o = (vo + i) * 8;
       const wx = V[o] = x + lx * cy + lz * sn, wy = V[o + 1] = y0 + dy * r * sy * rad, wz = V[o + 2] = z - lx * sn + lz * cy;
       V[o + 6] = Math.min(1, Math.max(0, 0.5 + det * 2.2 - fis * 0.6));

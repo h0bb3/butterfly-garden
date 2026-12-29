@@ -164,7 +164,10 @@ fn stepsFor(L: f32, len: f32) -> i32 { return clamp(i32(L * len * 1.25) + 1, 12,
   S *= mix(1.0, 0.3, smoothstep(3.0, 11.0, G.camPos.y - terrainH(G.camPos.xz)) * smoothstep(0.08, -0.1, r.d.y / len));
   let c = min(dot(r.d, G.sunDir.xyz) / len, 0.97);
   let ph = 0.51 / pow(1.49 - 1.4 * c, 1.5) + 1.6;
-  let A = 1.0 - exp(-tau * dtm * 0.012);
+  // ... and from across the meadow it must not stand around the oak like a dome
+  let away = mix(1.0, mix(0.75, 0.42, G.night.w), smoothstep(22.0, 60.0, length(G.camPos.xz)));
+  S *= away;
+  let A = 1.0 - exp(-tau * dtm * 0.012 * away);
   // the eye sees the scattering points through, on average, about half of the haze
   return vec4f(S * (dtm * vec2f(ph, 1.0) * (1.0 - 0.5 * A)), A, L);
 }
