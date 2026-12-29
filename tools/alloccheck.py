@@ -12,8 +12,8 @@ whose the bytes are.  Therefore the same frames are measured with and without th
   own, day     the per-frame WebGPU calls replaced by stubs that create nothing: what is left is the page's own code
   own, night   the same by night
 
-Each covers the whole 60 s flight in 600 frames: the page's clock runs six times as fast (with --sound it does not, and
-each covers the same 360 frames of free flight, into the oak and past it).  Last a control: one object is added to every frame, and the profiler has to see
+Each covers the whole 60 s flight in 600 frames: the page's clock goes 0.1 s per frame (with --sound 1/60 s,
+and each covers the same 360 frames of free flight, into the oak and past it).  Last a control: one object is added to every frame, and the profiler has to see
 it.  Exit code 1 if either own figure is above --budget, or if the measurement itself failed: an error on the page, a
 frame loop that stands still, a control that was not seen.  Use a --dev build to read the function names.
 """
@@ -33,10 +33,12 @@ STUBS = """() => {
   GPUCanvasContext.prototype.getCurrentTexture = () => tex;
   GPUQueue.prototype.submit = GPUQueue.prototype.writeBuffer = no;
 }"""
-# The page has one animation loop.  This passes it a clock that can run faster, and holds the control.
-CLOCK = """{ let loop = null, held = [null]; const ask = window.requestAnimationFrame.bind(window), set = window.allocCheck = { speed: 1, control: false };
+# The page has one animation loop.  This passes it a clock that goes a fixed step per frame (ms; 0: real time), however long
+# the frame took, so that every measurement flies the same way, and holds the control.
+CLOCK = """{ let loop = null, held = [null]; const ask = window.requestAnimationFrame.bind(window), set = window.allocCheck = { step: 0, control: false };
+  let now = 0;
   const allocCheckControl = () => { held[0] = { a: held.length }; };
-  const allocCheckClock = t => { if (set.control) allocCheckControl(); loop(t * set.speed); };
+  const allocCheckClock = t => { if (set.control) allocCheckControl(); now = set.step ? now + set.step : t; loop(now); };
   window.requestAnimationFrame = f => { loop = f; return ask(allocCheckClock); }; }"""
 
 
@@ -44,12 +46,14 @@ def sample(page, cdp, frames, interval, errors):
     """-> frames, {site: bytes} over at least that many frames; the browser's own, outside any script, is under "(browser)"."""
     f0 = page.evaluate("BG.frameCount()")
     cdp.send("HeapProfiler.startSampling", {"samplingInterval": interval, "includeObjectsCollectedByMajorGC": True, "includeObjectsCollectedByMinorGC": True})
-    last = f0
+    last, start, moved = f0, time.time(), time.time()
     while last - f0 < frames:
         time.sleep(min(3, max(0.5, (frames - last + f0) / 60)))
         now = page.evaluate("BG.frameCount()")
-        if now - last < 5:
-            sys.exit(f"the frame loop stands still: {now - f0} of {frames} frames came. " + "; ".join(sorted(set(errors))))
+        if now > last:
+            moved = time.time()
+        if time.time() - moved > 3 or time.time() - start > 60:
+            sys.exit(f"the frame loop stands still or is far too slow: {now - f0} of {frames} frames came. " + "; ".join(sorted(set(errors))))
         last = now
     prof = cdp.send("HeapProfiler.stopSampling")["profile"]
     frames = page.evaluate("BG.frameCount()") - f0
@@ -107,8 +111,7 @@ def main():
             page.keyboard.down("ShiftLeft")       # fast, and straight into the oak
             page.keyboard.down("KeyW")
             page.wait_for_function("BG.audio().ac && BG.audio().ac.state === 'running'", timeout=10000, polling=100)
-        else:
-            page.evaluate("allocCheck.speed = 6")
+        page.evaluate(f"allocCheck.step = {1000 / 60 if a.sound else 100}")
         time.sleep(3)  # let the frame loop itself tier up
         cdp.send("HeapProfiler.enable")
 

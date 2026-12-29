@@ -144,14 +144,19 @@ def play(folder, url, base):
         page.context.close()
 
         # keys pressed while it loads wake the sound; the engine's warm-up must not play into it
-        page, errors = open_page(b, url + "meadow.html", 640, 360, init="""window.early = window.late = 0; { const o = AudioParam.prototype.setTargetAtTime;
-            AudioParam.prototype.setTargetAtTime = function (...a) { window.BG && BG.ready ? late++ : early++; return o.apply(this, a); }; }""")
-        while not page.evaluate(READY):
+        page, errors = open_page(b, url + "meadow.html", 640, 360, init="""window.early = 0; window.late = []; { const o = AudioParam.prototype.setTargetAtTime;
+            AudioParam.prototype.setTargetAtTime = function (...a) { window.BG && BG.ready ? late.push(a[0]) : early++; return o.apply(this, a); }; }
+            // the audio clock 3 s ahead, as on a slow machine: a speed left over from the warm-up then shows (over 40 m/s counts as a jump)
+            { const c = BaseAudioContext.prototype, d = Object.getOwnPropertyDescriptor(c, 'currentTime'); Object.defineProperty(c, 'currentTime', { get() { return d.get.call(this) + 3; } }); }""")
+        end = time.time() + 30
+        while not page.evaluate(READY) and time.time() < end:
             page.keyboard.press("x")
-        woke = page.evaluate("!!BG.audio().ac")
         page.wait_for_timeout(1500)
         early, late = page.evaluate("[early, late]")
-        ok(woke and early <= 1 and late > 50, "a key press while it loads: silent until it is ready, then sound", [woke, early, late])
+        # one call as the sound is built, so it did wake early; then nothing until the page is ready
+        ok(early == 1 and len(late) > 50, "a key press while it loads: silent until it is ready, then sound", [early, len(late)])
+        # the second value of the mix, the pitch of the wind: 260 + 300 x gust (at most 1.03) + 900 x speed / 12 m/s
+        ok(len(late) > 1 and late[1] < 570, "a key press while it loads: the sound starts at rest", late[:2])
         alive(page, errors, "a key press while it loads")
         page.context.close()
 

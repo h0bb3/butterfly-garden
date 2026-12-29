@@ -274,7 +274,7 @@ export function createAudio(ctx) {
       const off = ac === null || !window.BG.ready;      // no sound yet, or the engine is still warming up
       if (!off && ac.state !== 'running') return;
       if (!due(c)) return;
-      if (off) { mix(c); T[2] = 0; return; }            // only so that V8 has mix() optimized when the sound starts; nothing of it is kept
+      if (off) { mix(c); T[1] = -0.1; T[2] = 0; return; }   // only so that V8 has mix() optimized when the sound starts; nothing of it is kept
       if (T[1] < 0) P0.set(c.camPos);                   // the first mix: at rest where the camera is
       const now = T[3] = ac.currentTime;
       mix(c);
