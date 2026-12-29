@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Butterfly Meadow — a real-time WebGPU meadow seen through a butterfly's senses</title>
-<meta name="description" content="Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 234 KB file.">
+<meta name="description" content="Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 235 KB file.">
 <meta property="og:title" content="Butterfly Meadow">
 <meta property="og:description" content="A real-time fantasy meadow, seen through the senses of a butterfly. WebGPU, fully procedural.">
 <meta property="og:image" content="https://h0bb3.github.io/butterfly-garden/assets/hero.jpg">
@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "WebApplication", "name": "Butterfly Meadow", "url": "https://h0bb3.github.io/butterfly-garden/",
- "description": "Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 234 KB file.",
+ "description": "Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 235 KB file.",
  "image": "https://h0bb3.github.io/butterfly-garden/assets/hero.jpg", "applicationCategory": "GameApplication", "operatingSystem": "Any, in a web browser with WebGPU",
  "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}
 </script>
@@ -71,6 +71,12 @@ h1 span{display:block;font-size:.38em;font-style:normal;font-weight:600;letter-s
 .gpu b{width:8px;height:8px;border-radius:50%;background:var(--dim)}
 .gpu.ok b{background:#8ff0a4;box-shadow:0 0 10px #8ff0a4}
 .gpu.no b{background:#ffb070;box-shadow:0 0 10px #ffb070}
+.film{display:none;margin:0 .6em;padding:12px 0;font:600 14.5px/1.4 var(--sans);color:var(--gold);text-underline-offset:4px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.nogpu .film{display:inline-block}
+.direct{margin:1.1em 0 0;font:400 16px/1.5 var(--sans);color:var(--muted);text-shadow:0 1px 8px rgba(0,0,0,.7)}
+.direct a{display:inline-block;padding:10px 0;color:var(--ink);text-decoration-color:rgba(243,207,122,.6);text-underline-offset:4px}
+.direct a:hover{color:var(--gold)}
+.nogpu .direct{display:none}
 .scroll{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);width:26px;height:42px;border-radius:14px;border:1.5px solid rgba(246,239,221,.5)}
 .scroll::after{content:"";position:absolute;left:50%;top:8px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--ink);animation:wheel 2.2s infinite}
 @keyframes wheel{0%{opacity:0;transform:translateY(0)}30%{opacity:1}100%{opacity:0;transform:translateY(14px)}}
@@ -113,7 +119,7 @@ h2 em{color:var(--gold)}
 .reel{display:grid;grid-template-columns:auto 1fr;gap:clamp(40px,7vw,100px);align-items:center}
 .phone{position:relative;width:min(340px,78vw);aspect-ratio:9/16;border-radius:38px;padding:10px;background:linear-gradient(160deg,#3a3f33,#15190f);
   box-shadow:0 40px 90px -30px rgba(255,180,70,.45),0 0 0 1px rgba(255,255,255,.1) inset}
-.phone{display:block}
+.phone{display:block;scroll-margin-top:64px}
 .phone img,.phone iframe{width:100%;height:100%;object-fit:cover;border:0;border-radius:30px;background:#141a12;display:block}
 .play{position:absolute;left:50%;top:50%;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;display:grid;place-items:center;color:#1d1405;
   background:linear-gradient(135deg,#ffe7a6,var(--gold) 45%,var(--gold2));box-shadow:0 10px 40px -6px rgba(255,180,70,.8);transition:transform .25s}
@@ -140,7 +146,7 @@ kbd.w{min-width:78px}
 .finale::before{content:"";position:absolute;inset:0;z-index:-1;background:url(assets/flowers.jpg) center/cover;opacity:.32;filter:blur(2px) saturate(1.1);transform:scale(1.05)}
 .finale::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(var(--bg),rgba(11,16,10,.55) 35%,rgba(11,16,10,.55) 65%,var(--bg))}
 .finale h2{font-size:clamp(40px,6vw,76px);font-style:italic}
-.finale p{color:var(--muted);margin:0 auto 2.2em;max-width:520px}
+.finale p:not(.direct){color:var(--muted);margin:0 auto 2.2em;max-width:520px}
 footer{padding:36px 24px 50px;text-align:center;color:var(--dim);font-size:14px}
 footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-underline-offset:3px}
 
@@ -175,7 +181,9 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn btn--ghost" href="https://github.com/h0bb3/butterfly-garden">View the source</a>
     </div>
+    <p class="direct">Or try a <a href="meadow.html?fly" data-goatcounter-click="landing: guided flight (top)">guided flight</a> or a <a href="meadow.html?night" data-goatcounter-click="landing: moonlit night (top)">moonlit night</a></p>
     <div class="gpu" id="gpu"><b></b><span>Checking for WebGPU…</span></div>
+    <a class="film" href="#reel" data-goatcounter-click="landing: no WebGPU, to the film">Watch the 40-second film instead</a>
   </div>
   <a class="scroll" href="#senses" aria-label="Scroll down"></a>
 </header>
@@ -253,7 +261,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
       </div>
       <div class="stats">
         <div class="stat r"><b>1</b><span>self-contained HTML file</span></div>
-        <div class="stat r"><b>234&nbsp;KB</b><span>the entire world, minified</span></div>
+        <div class="stat r"><b>235&nbsp;KB</b><span>the entire world, minified</span></div>
         <div class="stat r"><b>0</b><span>textures, models or engines</span></div>
         <div class="stat r"><b>425k</b><span>leaves on a single procedural oak</span></div>
       </div>
@@ -266,6 +274,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
       <p class="r">Best in a recent desktop Chrome or Edge with a dedicated GPU. Go full screen and let the wind take you.</p>
       <a class="btn r" href="meadow.html" data-goatcounter-click="landing: enter the meadow (bottom)">Enter the meadow
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <p class="direct r">Or try a <a href="meadow.html?fly" data-goatcounter-click="landing: guided flight (bottom)">guided flight</a> or a <a href="meadow.html?night" data-goatcounter-click="landing: moonlit night (bottom)">moonlit night</a></p>
     </div>
   </section>
 </main>
@@ -279,6 +288,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
   let ok = false;
   try { ok = !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) {}
   el.classList.add(ok ? 'ok' : 'no');
+  document.documentElement.classList.toggle('nogpu', !ok);
   t.textContent = ok ? 'WebGPU ready: your browser can run the meadow' : 'WebGPU not available here. Open in desktop Chrome or Edge';
 })();
 
@@ -291,7 +301,7 @@ document.querySelectorAll('.r').forEach((el, i) => { el.style.transitionDelay = 
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.getElementById('motes'), g = c.getContext('2d');
   const hues = ['121,234,223', '243,139,214', '169,139,255', '243,207,122', '255,240,200'];
-  let W, H, dpr, P = [], vis = true;
+  let W, H, dpr, P = [], vis = false, raf = 0;
   const N = innerWidth < 700 ? 45 : 90;
   const spawn = (p, any) => {
     p.x = any ? Math.random() * W : -20 * dpr; p.y = (0.25 + Math.random() * 0.75) * H;
@@ -301,11 +311,17 @@ document.querySelectorAll('.r').forEach((el, i) => { el.style.transitionDelay = 
   const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = c.width = c.offsetWidth * dpr; H = c.height = c.offsetHeight * dpr; };
   size(); addEventListener('resize', size);
   for (let i = 0; i < N; i++) { const p = {}; spawn(p, true); p.life = Math.random() * p.max; P.push(p); }
-  new IntersectionObserver(e => vis = e[0].isIntersecting).observe(c);
+  // no frames are asked for while the hero is out of view or the tab is hidden; -1px, or a hero that only touches the edge counts as in view
+  const sync = () => {
+    const run = vis && !document.hidden;
+    if (run && !raf) raf = requestAnimationFrame(loop);
+    if (!run && raf) { cancelAnimationFrame(raf); raf = 0; }
+  };
+  new IntersectionObserver(e => { vis = e[e.length - 1].isIntersecting; sync(); }, { rootMargin: '-1px' }).observe(c);
+  document.addEventListener('visibilitychange', sync);
   let t = 0;
-  (function loop() {
-    requestAnimationFrame(loop);
-    if (!vis || document.hidden) return;
+  function loop() {
+    raf = requestAnimationFrame(loop);
     t += 0.016;
     g.clearRect(0, 0, W, H);
     g.globalCompositeOperation = 'lighter';
@@ -321,7 +337,7 @@ document.querySelectorAll('.r').forEach((el, i) => { el.style.transitionDelay = 
       grd.addColorStop(0, `rgba(${p.c},${0.85 * f * tw})`); grd.addColorStop(0.18, `rgba(${p.c},${0.35 * f * tw})`); grd.addColorStop(1, `rgba(${p.c},0)`);
       g.fillStyle = grd; g.beginPath(); g.arc(p.x, p.y, R, 0, 6.2832); g.fill();
     }
-  })();
+  }
 })();
 </script>
 <script>

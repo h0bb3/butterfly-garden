@@ -1,14 +1,14 @@
 #!/usr/bin/env python
 """Build a single self-contained HTML file from src/.
 
-  python tools/build.py                        -> index.html (minified, entry src/entry.js)
+  python tools/build.py                        -> meadow.html (minified, entry src/entry.js)
   python tools/build.py --dev --entry src/dev_base.js --out build/base.html
 
 WGSL lives in src/shaders/*.wgsl.  `#include "x.inc.wgsl"` is resolved here (once per program).
 Every non-.inc file becomes a named export of the virtual module '@shaders'
 (file grass.wgsl -> `import { grass } from '@shaders'`).  Unused exports are tree-shaken.
 """
-import argparse, gzip, pathlib, re, subprocess, sys, time
+import argparse, gzip, os, pathlib, re, shutil, subprocess, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import wgslmin  # noqa: E402
@@ -16,13 +16,22 @@ import wgslmin  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
 SH = SRC / "shaders"
-ESBUILD = ROOT / "tools" / "bin" / "esbuild.exe"
+
+
+def find_esbuild():
+    """tools/bin/esbuild.exe on Windows, tools/bin/esbuild elsewhere; else whatever esbuild is on PATH."""
+    local = ROOT / "tools" / "bin" / ("esbuild.exe" if os.name == "nt" else "esbuild")
+    found = str(local) if local.is_file() else shutil.which("esbuild")
+    if not found:
+        sys.exit(f"[build] esbuild not found: put it at {local} (see README, One-time setup) or on PATH")
+    return found
+
 
 HTML = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Butterfly Meadow</title><meta name="description" content="Fly through a golden-hour fantasy meadow as a butterfly, in real time: WebGPU, fully procedural, one file."><link rel="canonical" href="https://h0bb3.github.io/butterfly-garden/meadow.html"><meta property="og:type" content="website"><meta property="og:site_name" content="Butterfly Meadow"><meta property="og:url" content="https://h0bb3.github.io/butterfly-garden/meadow.html"><meta property="og:title" content="Butterfly Meadow: fly it"><meta property="og:description" content="A real-time fantasy meadow, seen through the senses of a butterfly. WebGPU, fully procedural."><meta property="og:image" content="https://h0bb3.github.io/butterfly-garden/assets/hero.jpg"><meta name="twitter:card" content="summary_large_image">
 <script>window.gcEvent=function(p,t){var f=function(){var g=window.goatcounter;return g&&g.count?(g.count({path:p,title:t||p,event:true}),1):0};if(!f()&&document.readyState!=='complete')addEventListener('load',f,{once:true})}</script><script data-goatcounter="https://h0bb3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
-<style>html,body{margin:0;height:100%;background:#0b0f0a;overflow:hidden}canvas{width:100vw;height:100vh;display:block;outline:0}#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f6efdc;font:300 15px/1.7 Georgia,serif;letter-spacing:.08em;text-align:center;pointer-events:none;transition:opacity .9s;text-shadow:0 1px 14px #000c}#o b{font:italic 400 46px/1.2 Georgia,serif;letter-spacing:.02em;display:block;margin-bottom:.35em}#h{position:fixed;left:10px;top:8px;color:#fffd;font:12px/1.45 monospace;white-space:pre;pointer-events:none;text-shadow:0 0 4px #000}</style></head>
+<style>html,body{margin:0;height:100%;background:#0b0f0a;overflow:hidden}canvas{width:100vw;height:100vh;display:block;outline:0}#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f6efdc;font:300 15px/1.7 Georgia,serif;letter-spacing:.08em;text-align:center;pointer-events:none;transition:opacity .9s;text-shadow:0 1px 14px #000c}#o b{font:italic 400 46px/1.2 Georgia,serif;letter-spacing:.02em;display:block;margin-bottom:.35em}#m{padding:0 24px}.nx{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;padding:14px 24px 0;pointer-events:auto}.nx a{padding:10px 0;color:#f3cf7a;text-underline-offset:5px}#h{position:fixed;left:10px;top:8px;color:#fffd;font:12px/1.45 monospace;white-space:pre;pointer-events:none;text-shadow:0 0 4px #000}</style></head>
 <body><canvas id="c" tabindex="0"></canvas><div id="o"><b>Butterfly Meadow</b><span id="m">waking the meadow&hellip;</span></div><div id="h"></div>
 <script>__JS__</script></body></html>
 """
@@ -133,7 +142,7 @@ def main():
     js = tmp / "app.js"
     t0 = time.time()
     gen_shaders(a.dev, gen, not a.no_rename)
-    cmd = [str(ESBUILD), str((ROOT / a.entry).resolve()), "--bundle", "--format=iife", "--target=es2022",
+    cmd = [find_esbuild(), str((ROOT / a.entry).resolve()), "--bundle", "--format=iife", "--target=es2022",
            f"--alias:@shaders={gen}", f"--outfile={js}", f"--define:DEV={'true' if a.dev else 'false'}",
            "--log-level=warning", "--charset=utf8"]
     if not a.dev:

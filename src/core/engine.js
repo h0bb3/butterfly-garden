@@ -28,6 +28,7 @@
 // Lower `order` draws first (default 50; terrain is 90 so it is mostly depth-rejected).
 // Group 0 is bound by the engine; never rebind it. Build pipelines with ctx.mainPipeline / ctx.shadowPipeline.
 // ----------------------------------------------------------------------------------------------------------------
+import './nogpu.js';
 import { mul, invert, perspRevZ, frustumPlanes, aabbVisible, DEG } from './math.js';
 import { WORLD, SUN_DIR, ROCKS, POSES, FLIGHT_SECONDS, flightEval, createTerrainData } from './world.js';
 import { shader, createNoise } from './gpu.js';
@@ -46,13 +47,19 @@ export async function start(factories) {
   const canvas = $('c'), msg = $('m'), ov = $('o'), hud = $('h');
   const BG = window.BG = { ready: false, error: null, benchResult: null };
   const fail = s => { msg.textContent = s; BG.error = s; if (window.gcEvent) gcEvent('meadow-error', s); };   // analytics: how many cannot run it
-  if (!navigator.gpu) return fail('This scene needs WebGPU. Please open it in a recent Chrome or Edge.');
+  // the scene cannot run here at all: say so, and lead on to what does work (the overlay itself lets clicks through, .nx does not)
+  const unsupported = s => {
+    fail(s);
+    msg.insertAdjacentHTML('afterend', '<nav class="nx"><a href="https://youtube.com/shorts/vNM59NTJwj4">Watch the 40-second film</a><a href="./">About the meadow, with pictures</a></nav>');
+    msg.parentNode.querySelectorAll('.nx a').forEach((a, i) => a.addEventListener('click', () => window.gcEvent && gcEvent('meadow-fallback', i ? 'landing page' : 'film')));
+  };
+  if (!navigator.gpu) return unsupported('This scene needs WebGPU. Please open it in a recent Chrome or Edge.');
   let adapter = null;
   for (let i = 0; i < 8 && !adapter; i++) {
     adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) await new Promise(r => setTimeout(r, 200));
   }
-  if (!adapter) return fail('No WebGPU adapter available.');
+  if (!adapter) return unsupported('No WebGPU adapter available.');
   const hasTS = adapter.features.has('timestamp-query');
   const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
   device.addEventListener('uncapturederror', e => { console.error('GPU: ' + e.error.message); });
