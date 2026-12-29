@@ -8,8 +8,9 @@ You are one of three judges on a blind jury. The other two are other AI models; 
 
 - Do not read the page's source, do not fetch the HTML, do not use developer tools or run scripts in the page.
 - Play with `play.py` (below). It starts a real Chrome on the GPU and gives you a picture after every call.
-- Give each game at least 25 calls and about three to five minutes of game time. Read the instructions on the screen, find out what the goal is, try to reach it. If a round is short, play it twice: "would I play it again?" is the question that counts most.
-- Record one clip of 10–20 seconds of the best moment in each game (`rec <letter>-best` … `recstop`). The clips go into a film about this process.
+- Give each game at least 12 calls, better 15 to 20, and two to four minutes of game time; put several commands in one call where you can. Read the instructions on the screen, find out what the goal is, try to reach it. If a round is short, play it twice: "would I play it again?" is the question that counts most.
+- You have 70 minutes for all the games: about six minutes each, with a few to spare. Keep to it. Write a game's scores into `scores.json` as soon as you have played it, so that nothing is lost if time runs out.
+- Record one clip of 10–20 seconds in each game, of a moment that shows what the game is (`rec <letter>-best` … `recstop`). The clips go into a film about this process.
 - If a game does not load, or cannot be started, or breaks, say exactly what you did and what you saw, and score what you could play.
 
 **The play tool.** `play` below stands for the command you were given with this brief (it runs `play.py`); `play --help` lists everything.

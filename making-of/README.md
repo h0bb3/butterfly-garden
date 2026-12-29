@@ -49,6 +49,9 @@ Times are Swedish time (CET).
 | 23:07 | Codex, in its own log: "Magpie's tell was 2, 6 or 7 … Playing the one stole five nectar from the seven just as a brimstone settled on a flower." |
 | 23:09 | Codex pitches Silk Stakes and Dewdrop Open, 20 minutes after it started. All ten prototypes are in, 44 minutes after the first builder started and 81 minutes before the deadline. The jury is moved up: the judges get what is live at 23:30. |
 | 23:10 | The night builder plays its own two games blind, gives both 5 of 10 for fun and 4 for "again" ("that was fair"), and ships a second version of each before the jury's snapshot. |
+| 23:12 | The last builder reports its last version. Every prototype has changed since its pitch: the builders played their own games with the judges' tool and did not like all they saw. |
+| 23:13 | The jury's copies go live: ten pages called A to J, drawn by lot, with the builders' labels taken off. All ten load without an error, at 30 to 60 frames per second. |
+| 23:18 | The jury starts, 102 minutes early. Claude Opus 5.6 and Gemini 4 Neon play on the machine the games were built on; GPT-6.3 Astra plays on the laptop, where the meadow makes eight or nine frames per second. Each judge plays the ten games in an order of its own, and has 70 minutes. |
 
 ## The pitches
 
