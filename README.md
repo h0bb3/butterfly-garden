@@ -28,7 +28,7 @@ URL options: `?hud` shows fps and GPU time, `?bench` starts the benchmark, `?fly
 All ten scene modules are built and integrated, and the page is deployed. Of three goals that were open in the original brief, the second is **not verified yet**:
 
 1. **Blind visual critic gate: run on the whole scene, day and night; no critical or major finding is left, some moderate ones are** (2026-12-29). Four rounds of `tools/review.py` pictures, each judged by fresh agents of another model family that saw nothing but the images. Their scores went from 5.5 to 7.2 of 10 by day and from 4.5 to 7.5 by night.
-   - Fixed: the flight went through a limb of the oak; chopped and thorn-like branches; pitch-black leaves in the shade; a smooth green disc with a haze puddle seen from above; stair-stepped snow on the mountains; a screen-door pattern on thin things (alpha-to-coverage); boulders, foxgloves and moon-bells close up; scent threads that wound the trunk; butterflies that flew through limbs and boulders.
+   - Fixed: the flight went through a limb of the oak; chopped and thorn-like branches; pitch-black leaves in the shade; a smooth green disc with a haze puddle seen from above; stair-stepped snow on the mountains; a screen-door pattern on thin things (alpha-to-coverage); boulders, foxgloves and moon-bells close up; scent threads that wound the trunk; the oak's butterflies flew through limbs and boulders.
    - Left, rated moderate: the far flowers are still flat sprites at 1:1 and the 3D grass ends before the horizon; close oak leaves are flat cards; the root flare is smoother than the trunk; sunlit boulders are blotchy; some clouds have odd shapes (box, open ring), and tiny crumbs float at their edges; the oak's secondary branches stand rather upright; a pheromone trail can fold into a sharp corner.
    - Cost: +1 to 3 % GPU time in the same views (`tools/bench.py`, nine views, mean 10.6 → 11.3 ms; most of that is one flight view that used to stare into the limb); the page is four kilobytes larger.
 2. **Performance gate: unverified on the target hardware.** The target is an RTX 5070 Ti at 2560×1440 with at most 11 ms average and no frame over 16.7 ms. The dev machine has a GTX 1070, where the 60 s fly-through measured 17.45 ms average, 23.57 ms p99 and 23.91 ms max GPU time; the full result is in `tools/workflows/last_flight_bench.json`. The 5070 Ti is very roughly 3.5–4× faster (about 4.5–5 ms average), but that is an estimate. To measure: open the page on the target machine and press B.
@@ -57,7 +57,7 @@ Added on 2026-12-07 (same caveat: dev machine only):
 
 1. **Measure per-module cost** with `tools/bench.py` on each `build/<module>.html`, and trim the most expensive modules if the target-hardware numbers fail.
 2. **After a larger visual change, run the visual critic loop again:**
-   - `python tools/review.py meadow.html --out review/roundN` (and once more with `--query night`). It renders the six fixed poses, consecutive-frame bursts, storyboards and motion sheets; `--video 30` adds an mp4.
+   - `python tools/review.py meadow.html --out review/roundN/day`, and `--query night --out review/roundN/night`. It renders the six fixed poses, consecutive-frame bursts, storyboards and motion sheets; `--video 30` adds an mp4.
    - Give the folder to a fresh agent that sees only the images, together with the round before. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
    - The list of what is left is under Status, 1.
 3. **Rebuild, check, commit and push:** `python tools/build.py` → `meadow.html`, `python tools/check.py`, then commit and push. If the size changes (240 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
@@ -84,7 +84,7 @@ mkdir -p tools/bin && curl -sSL https://registry.npmjs.org/@esbuild/linux-x64/-/
 python3 tools/build.py
 ```
 
-`tools/check.py`, `alloccheck.py`, `capture.py`, `review.py`, `bench.py` and `flightcheck.py` also run on Linux, with an installed Chrome or Chromium (or `CHROME=/path/to/it`):
+`tools/check.py`, `alloccheck.py`, `capture.py`, `review.py` and `flightcheck.py` also run on Linux, with an installed Chrome or Chromium (or `CHROME=/path/to/it`); `bench.py` takes only an installed Chrome:
 
 ```bash
 python3 -m venv .venv && .venv/bin/python -m pip install playwright numpy pillow

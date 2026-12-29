@@ -26,6 +26,8 @@ def read_page():
         g = c.new_page()
         g.goto(out.as_uri() + "?capture")
         g.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=60000)
+        if g.evaluate("BG.error"):
+            sys.exit(f"the page failed: {g.evaluate('BG.error')}")
         # segments: level (+10 for roots), x y z r at both ends
         segs = g.evaluate("""() => { const o = []; for (const b of BRANCHES) for (let k = 0; k + 7 < b.N.length; k += 7)
           o.push([b.lvl + (b.root ? 10 : 0), ...b.N.slice(k, k + 4), ...b.N.slice(k + 7, k + 11)]); return o; }""")
@@ -41,7 +43,7 @@ def read_page():
 def distance(p, s):
     a, d = s[:, 1:4], s[:, 5:8] - s[:, 1:4]
     t = np.clip(((p - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
-    return (np.linalg.norm(p - a - d * t[:, None], axis=1) - s[:, 4]).min()
+    return (np.linalg.norm(p - a - d * t[:, None], axis=1) - np.maximum(s[:, 4], s[:, 8])).min()     # (the thicker end counts)
 
 
 def main():

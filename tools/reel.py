@@ -55,6 +55,8 @@ def main():
             th = []
             for t in range(0, 60, 2):
                 th.append(Image.open(io.BytesIO(base64.b64decode(shot({"flight": t, "time": t, "warm": 60}).split(",", 1)[1]))).convert("RGB").resize((216, 384)))
+            if page.evaluate("BG.error"):          # the GPU was lost: the frames are black
+                sys.exit(f"no sheet: {page.evaluate('BG.error')}")
             s = Image.new("RGB", (216 * 10 + 18, 384 * 3 + 4), (0, 0, 0))
             for i, im in enumerate(th):
                 s.paste(im, ((i % 10) * 218, (i // 10) * 386))
