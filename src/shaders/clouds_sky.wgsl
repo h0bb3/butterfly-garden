@@ -82,6 +82,8 @@ fn domeCubic(t: texture_2d<f32>, uv: vec2f) -> vec4f {
   let pr = d * (shellT(mu, 2.0) * 1000.0);
   let cu = max(mix(domeCubic(domeA, domeUV(normalize(pr - vec3f(S.drift.x, 0.0, S.drift.y)))),
                    domeCubic(domeB, domeUV(normalize(pr - vec3f(S.drift.z, 0.0, S.drift.w)))), S.misc.x), vec4f(0.0));
-  col = col * min(cu.a, 1.0) + cu.rgb * S.lit.rgb;
+  // by night the thin edges of a cloud near the moon carry a silver lining (the domes hold the day's broader light)
+  let rim = 1.0 + nt * (0.35 + 1.6 * exp(-th * 2.5) * cu.a * (1.0 - min(cu.a, 1.0)) * 4.0);
+  col = col * min(cu.a, 1.0) + cu.rgb * S.lit.rgb * rim;
   return vec4f(col, 1.0);
 }

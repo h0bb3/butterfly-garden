@@ -146,6 +146,8 @@ fn fogOf(wp: vec3f) -> vec4f {
   else if (arch > 0.96) { lean = 0.9; bend = 0.6; }              // the odd bent, trampled blade
   if (head) { wid = 0.022 + 0.014 * r1.y; }
   if (stem) { wid = 0.0024; }
+  let ne = distance(xz, G.camPos.xz);                            // what stands right at the eye ducks: it would cut the view in two
+  len *= mix(0.4, 1.0, select(smoothstep(0.15, 0.7, ne), smoothstep(0.5, 1.4, ne), stalk));
   len *= sc;
   let ang = r1.x * TAU;
   let fdir = normalize(vec2f(cos(ang), sin(ang)) - cc * 1.6);    // rest lean: away from the tuft centre
@@ -197,9 +199,10 @@ fn fogOf(wp: vec3f) -> vec4f {
   S = normalize(S - T * dot(S, T));
   var Pf = cross(T, tv / dv);
   let pl = length(Pf);
-  Pf *= select(-1.0, 1.0, stalk || dot(Pf, S) >= 0.0) / max(pl, 1e-4);     // (a stalk faces the eye all along: a change of side would fold it)
+  let sd = select(-1.0, 1.0, dot(Pf, S) >= 0.0);
+  Pf *= select(sd, 1.0, stalk) / max(pl, 1e-4);                  // (a stalk faces the eye all along: a change of side would fold it)
   let face = mix(select(0.3, 1.0, stalk), 1.0, smoothstep(4.0, 30.0, dist)) * saturate(pl * 4.0);
-  let Sg = normalize(mix(S, Pf, face));
+  let Sg = normalize(mix(S * select(1.0, sd, stalk), Pf, face));
   if (stem) { S = Sg; }
   let wp = wc + Sg * (hw * (f32(vi & 1u) * 2.0 - 1.0));
   // ---- shading inputs ----

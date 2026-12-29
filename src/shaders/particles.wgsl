@@ -378,7 +378,7 @@ fn px(c: vec4f) -> vec2f { return c.xy / c.w * 0.5 * G.screen.xy; }
   var o: VOut;
   o.pos = vec4f(0.0, 0.0, 0.0, 1.0);          // culled: all four corners coincide
   let A = PR[i];
-  if (A.key == 0u) { return o; }
+  if (A.key == 0u || (i < I_M && G.misc.z == 0.0)) { return o; }     // (the senses are off)
   let t = G.camPos.w;
   let h = rnd3(i * 7u + 3u);
   let tw = 0.6 + 0.4 * sin(t * (2.0 + 4.0 * h.z) + h.x * 40.0);

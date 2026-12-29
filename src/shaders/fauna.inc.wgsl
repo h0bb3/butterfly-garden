@@ -20,7 +20,7 @@ fn wanderAt(i: u32, h: vec3f, tw: f32) -> vec3f {
     p = vec2f(cos(a), sin(a)) * (2.6 + reach * (0.5 + 0.34 * sin(tt * 0.51 + h.y * 5.0) + 0.16 * sin(tt * 1.13 + h.x * 3.0)));
   }
   p += vec2f(sin(tt * 5.3 + h.z * 11.0), cos(tt * 4.7 + h.x * 13.0)) * 0.4;
-  let lift = 0.9 + 0.55 * sin(tt * 0.9 + h.y * 17.0) + 0.3 * sin(tt * 2.3 + h.x * 5.0) + select(0.0, 2.5 + 2.0 * sin(tt * 0.4), i < 5u);
+  let lift = 0.9 + 0.55 * sin(tt * 0.9 + h.y * 17.0) + 0.3 * sin(tt * 2.3 + h.x * 5.0) + select(0.0, 1.2 + sin(tt * 0.4), i < 5u);     // (under the oak's limbs)
   return vec3f(p.x, max(lift, 0.35), p.y);
 }
 

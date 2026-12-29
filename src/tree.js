@@ -65,9 +65,10 @@ export async function createTree(ctx) {
       }
     }
     const m = N.length / 7 - 1, la = m * st;
+    if (m < 1) return;
     if (lvl) { const k = min(1, la / (32 * N[3])); for (let i = 0; i <= m; i++) N[i * 7 + 3] = r0 * k * (1 - (m < n ? 0.9 : 0.8) * i / m); }   // cut short by the crown's edge: a twig that tapers all the way, not a horn
     BR.push({ N, lvl, st, p0, p1, ci, jr });
-    if (lvl > 1 || m < 1) return;
+    if (lvl > 1) return;
     if (!lvl) BL[ci] = bl = pr[4].map(s => { const k = round(m * s[0]) * 7, a = R() * 7; return [N[k] + cos(a) * s[4], N[k + 1] + s[1], N[k + 2] + sin(a) * s[4], s[2], s[3], R() * 6]; });
     for (let k = 0, nc = NC[lvl]; k <= nc; k++) {
       const last = k === nc;
@@ -267,7 +268,17 @@ export async function createTree(ctx) {
 
   // tubes
   function tube(b) {
-    const N = b.N, m = N.length / 7, lv = b.lvl, sd = b.root ? (N[3] > 0.25 ? 12 : 8) : SIDES[lv], W = sd + 1, v0 = nv, i0 = ni;
+    // a branch widens into a collar where it leaves its parent: four short steps in place of the first one, or the rings would miss it
+    const S = [];
+    let N = b.N;
+    if (b.jr && b.lvl < 3) {
+      N = [];
+      for (let k = 0; k < 4; k++) { const u = k * k / 16; S.push(u * b.st); for (let q = 0; q < 7; q++) N.push(b.N[q] + (b.N[7 + q] - b.N[q]) * u); }
+      N.push(...b.N.slice(7));
+    }
+    const m = N.length / 7, lv = b.lvl, f0 = S.length ? 3 : 0;
+    for (let i = S.length; i < m; i++) S.push((i - f0) * b.st);
+    const sd = b.root ? (N[3] > 0.25 ? 12 : 8) : SIDES[lv], W = sd + 1, v0 = nv, i0 = ni;
     let rm = N[3];
     if (b.root) for (let i = 10; i < N.length; i += 7) rm = max(rm, N[i]);         // (a root is thickest where it leaves the trunk, not at its hidden start)
     const K = max(1, round(rm * 8.7)), l1 = R() * 6, l2 = R() * 6, lump = b.root ? 0.15 : lv < 2 ? 0.07 : 0;
@@ -279,7 +290,7 @@ export async function createTree(ctx) {
       const dn = fx * tx + fy * ty + fz * tz; fx -= tx * dn; fy -= ty * dn; fz -= tz * dn;
       const fl = 1 / sqrt(fx * fx + fy * fy + fz * fz); fx *= fl; fy *= fl; fz *= fl;
       const bx = ty * fz - tz * fy, by = tz * fx - tx * fz, bz = tx * fy - ty * fx;
-      const r = max(N[a + 3], 0.003), s = i * b.st, col = b.jr ? 1 + 0.45 * exp(-s / (0.9 * b.jr)) : 1;
+      const r = max(N[a + 3], 0.003), s = S[i], col = b.jr ? 1 + min(0.7, max(0, 0.95 * b.jr / r - 1)) * exp(-s / (0.6 * b.jr)) : 1;
       const jn = b.jr ? exp(-s / b.jr) : 0;
       for (let j = 0; j <= sd; j++) {
         const an = j / sd * 2 * PI, c = cos(an), sn = sin(an), o = nv++ * 16;
@@ -292,7 +303,7 @@ export async function createTree(ctx) {
         VB[o + 12] = N[a + 4]; VB[o + 13] = b.p0; VB[o + 14] = N[a + 5]; VB[o + 15] = b.p1;
       }
       if (i) for (let j = 0; j < sd; j++) quad(nv - 2 * W + j, nv - W + j);
-      v += b.st * K / (4 * PI * r);
+      if (i < m - 1) v += (S[i + 1] - s) * K / (4 * PI * r);
     }
     if (lv > 2) return;
     for (let i = i0; i < ni; i += 3) {                               // smooth normals from the faces

@@ -89,7 +89,7 @@ struct WOut {
   // lichen: pale crusts on the ridges
   let lich = smoothstep(0.7, 0.78, ws.a * 0.7 + wf.g * 0.4 + b0.b * 0.14) * (1.0 - moss) * rough;
 
-  let fine = 1.0 - jn * 0.5;
+  let fine = 1.0 - jn * 0.2;
   let h = mix(b0.b, b0.b * (0.6 + 0.4 * b1.b) + 0.1 * b1.b, 0.7);
   var nt = (b0.rg - 0.5) * 2.6 * fine + (b1.rg - 0.5) * 1.2;
   nt *= rough * (1.0 - 0.8 * moss);
@@ -106,7 +106,7 @@ struct WOut {
   let mcol = mix(vec3f(0.024, 0.046, 0.011), vec3f(0.075, 0.105, 0.02), wf.b * wf.b) * (0.7 + 0.6 * ws.b);
   alb = mix(alb, mcol, moss);
 
-  var ao = in.a.y * mix(1.0, 0.42 + 0.58 * cav, rough * (1.0 - moss)) * (1.0 - 0.35 * jn);
+  var ao = in.a.y * mix(1.0, 0.42 + 0.58 * cav, rough * (1.0 - moss)) * (1.0 - 0.2 * jn);
   // soil line: roots darken and pick up earth where they dive into the ground
   if (hg < 2.2) {
     let hs = in.wp.y - terrainH(in.wp.xz);
@@ -203,7 +203,7 @@ fn oak(p: vec2f, sd: f32) -> vec2f {
   let mask = u32(sh0.x - 0.125 * g.x - 0.375 * g.y > 0.0) | (u32(sh0.x + 0.375 * g.x - 0.125 * g.y > 0.0) << 1u)
            | (u32(sh0.x - 0.375 * g.x + 0.125 * g.y > 0.0) << 2u) | (u32(sh0.x + 0.125 * g.x + 0.375 * g.y > 0.0) << 3u);
   if (mask == 0u) { discard; }
-  let det = saturate(1.3 - pw * 45.0);            // fine detail fades out when the leaf gets small on screen
+  let det = saturate(1.6 - pw * 45.0);            // fine detail fades out when the leaf gets small on screen
   let vein = sh0.y * det;
   let L = G.sunDir.xyz;
   let V = normalize(G.camPos.xyz - in.wp);
@@ -228,7 +228,7 @@ fn oak(p: vec2f, sd: f32) -> vec2f {
   // light that passed through the blade: saturated yellow-green, darker along the veins and thick midrib
   var tr = mix(vec3f(0.085, 0.27, 0.006), vec3f(0.26, 0.36, 0.01), v * v) * (0.7 + 0.6 * tex.b);
   tr = mix(tr, vec3f(0.5, 0.34, 0.012), smoothstep(0.8, 1.0, v) * 0.6);
-  tr *= 1.0 - 0.45 * vein;
+  tr *= 1.0 - 0.6 * vein;
   let ambF = select(in.ambB, in.ambT, vs > 0.0); let ambK = select(in.ambT, in.ambB, vs > 0.0);
   var col = alb * sun * max(ndl, 0.0)
           + tr * sun * (max(-ndl, 0.0) * 1.5)

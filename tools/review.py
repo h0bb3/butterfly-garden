@@ -111,8 +111,12 @@ def main():
                     if k % 30 == 0:
                         print(f"[review] video {k}/{n}  {time.time() - t0:.0f}s", flush=True)
             finally:
-                ff.stdin.close()
-                ff.wait()
+                try:
+                    ff.stdin.close()
+                finally:
+                    code = ff.wait()
+            if code:
+                errors.append(f"ffmpeg ended with code {code}: flythrough.mp4 is not whole")
         err = page.evaluate("BG.error")          # set when the GPU is lost, also in the middle: the pictures are black then
         if err:
             errors.append(err)

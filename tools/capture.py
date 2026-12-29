@@ -127,6 +127,9 @@ def main():
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(out / f"f%05d.{ext}"),
                                 "-c:v", "libx264", "-crf", "15", "-preset", "slow", "-pix_fmt", "yuv420p", str(vid)], check=True)
                 print(f"[capture] video {vid}")
+        lost = page.evaluate("BG.error")         # set when the GPU is lost, also in the middle: the pictures are black then
+        if lost:
+            errors.append(lost)
     if errors:
         print(f"[capture] {len(errors)} error(s) reported by the page", file=sys.stderr)
         sys.exit(2)

@@ -251,7 +251,7 @@ fn patchOf(I: Inst, H: Head, j: u32) -> Pa {
     case 4u {   // ---- foxglove: a one-sided spike of hanging, spotted bells grading into buds
       p.sn = vec2f(0.0, 1.0); p.fb = j;
       let k = 1.0 - pow(1.0 - fj / 11.0, 1.25);     // closer together toward the tip
-      let st = stemAt(I, 1.0 - (1.0 - k) * min(SPIKE * I.R / (I.sc * I.h), 0.62));     // a spike of fixed bell spacing
+      let st = stemAt(I, 1.0 - (1.0 - k) * min(SPIKE * I.R / (I.sc * I.h), 0.62));     // a spike as long as its bells are large
       let az = tw + (p.h.x - 0.5) * 4.0;
       let hz = vec3f(cos(az), 0.0, sin(az));
       let od = normalize(hz - st.t * dot(hz, st.t));
@@ -280,7 +280,7 @@ fn patchOf(I: Inst, H: Head, j: u32) -> Pa {
       }
     }
   }
-  p.R *= nearK(p.o);
+  if (I.sp >= 4u) { p.R *= nearK(p.o); }     // (not what a butterfly stands on: perchTop knows the full size)
   return p;
 }
 
@@ -315,12 +315,12 @@ fn snap(i: u32, n: u32, m: f32) -> f32 { return (f32(i) - f32(i & 1u) * m) / f32
       let t = (s - NECK) / (1.0 - NECK);
       st = St(mix(mix(st.p, H.c, t), mix(H.c, H.o, t), t), normalize(mix(H.c - st.p, H.o - H.c, t)));
     } else { st = stemAt(I, s); }
-    let w0 = SP_STEM[I.sp] * (1.0 - select(0.45 * s, 0.35 * s + 0.35 * smoothstep(0.6, 1.0, s), I.sp == 4u)) * (0.6 + 0.7 * I.h) * nearK(st.p);
-    let wr = max(w0, 0.6 * px);
+    let w0 = SP_STEM[I.sp] * (1.0 - select(0.45 * s, 0.35 * s + 0.35 * smoothstep(0.6, 1.0, s), I.sp == 4u)) * (0.6 + 0.7 * I.h) * select(1.0, nearK(st.p), I.sp >= 4u);
+    let wr = max(w0, select(0.6, 0.8, I.sp == 5u) * px);
     n = normalize(cross(st.t, st.p - G.camPos.xyz));
     wp = st.p + n * (side * wr);
     o.uv = vec4f(side, s, s * I.h * 3.0, I.r.x * 9.0);
-    o.f.y = min(w0 / wr * mix(1.8, 1.0, smoothstep(8.0, 20.0, I.d)), 1.0) * I.fade * (1.0 - fm);
+    o.f.y = min(w0 / wr * mix(select(1.8, 3.0, I.sp == 5u), 1.0, smoothstep(8.0, 30.0, I.d)), 1.0) * I.fade * (1.0 - fm);
   } else if (vi < nStem + 3u * nLeaf) {
     // ---- leaves: arching blades with a folded midrib
     let li = vi - nStem; let l = li / nLeaf; let lv = li % nLeaf;
@@ -502,7 +502,8 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
 
 @fragment fn fsFar(in: VO) -> Cov {
   let F = farShape(in.id.y, in.id.z, in.rr, in.q.xy, fwidth(in.q.xy));
-  let a = F.a * in.pp.w;
+  // (from the air a flower is half hidden among the blades: a hint of colour, not a dot)
+  let a = F.a * in.pp.w * (1.0 - 0.45 * smoothstep(0.1, 0.45, (G.camPos.y - in.wp.y) / in.f.z) * smoothstep(25.0, 70.0, in.f.z));
   if (a < 0.02) { discard; }
   // (lighting per fragment: in the vertex stage it would also be paid by every culled slot)
   let sun = G.sunColor.rgb * (shadowGroundH(in.wp, in.q.z) * cloudShadow(in.wp));
@@ -536,6 +537,7 @@ fn farShade(sp: u32, seed: u32, r: vec4f, F: Far, sun: vec3f, amb: vec3f, A: vec
     case 0u {   // stem: ribbon shaded as a cylinder
       N = normalize(normalize(in.n) * (u * 0.9) + V * sqrt(1.0 - u * u * 0.81));
       alb = green * select(vec3f(1.0), vec3f(0.5, 1.0, 1.3), sp == 5u);
+      if (sp == 5u) { em = vec3f(0.004, 0.03, 0.036) * moonK(); }      // lit by its bells
       a = in.f.y;
     }
     case 1u {   // leaf: lance-shaped blade, toothed or lobed by species, midrib and side veins
