@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Butterfly Meadow — a real-time WebGPU meadow seen through a butterfly's senses</title>
-<meta name="description" content="Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 235 KB file.">
+<meta name="description" content="Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 236 KB file.">
 <meta property="og:title" content="Butterfly Meadow">
 <meta property="og:description" content="A real-time fantasy meadow, seen through the senses of a butterfly. WebGPU, fully procedural.">
 <meta property="og:image" content="https://h0bb3.github.io/butterfly-garden/assets/hero.jpg">
@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@type": "WebApplication", "name": "Butterfly Meadow", "url": "https://h0bb3.github.io/butterfly-garden/",
- "description": "Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 235 KB file.",
+ "description": "Fly through a golden-hour fantasy meadow as a butterfly. Scent, pheromones and ultraviolet vision made visible. Real-time WebGPU, fully procedural, one 236 KB file.",
  "image": "https://h0bb3.github.io/butterfly-garden/assets/hero.jpg", "applicationCategory": "GameApplication", "operatingSystem": "Any, in a web browser with WebGPU",
  "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}
 </script>
@@ -162,6 +162,10 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
   .gallery{grid-template-columns:1fr 1fr;grid-auto-rows:44vw}
   .gallery figure:nth-child(n){grid-column:span 2;grid-row:span 1}
 }
+@media (max-width:359px){   /* the number cards side by side need 351px */
+  .stat{padding:22px 14px}
+  .stat b{font-size:34px}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
   .r{opacity:1;transform:none}
@@ -263,7 +267,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
       </div>
       <div class="stats">
         <div class="stat r"><b>1</b><span>self-contained HTML file</span></div>
-        <div class="stat r"><b>235&nbsp;KB</b><span>the entire world, minified</span></div>
+        <div class="stat r"><b>236&nbsp;KB</b><span>the entire world, minified</span></div>
         <div class="stat r"><b>0</b><span>textures, models or engines</span></div>
         <div class="stat r"><b>425k</b><span>leaves on a single procedural oak</span></div>
       </div>

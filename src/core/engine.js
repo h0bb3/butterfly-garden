@@ -23,7 +23,7 @@
 //     with handles and small integers (< 2^30, e.g. read from Int32Array/Uint32Array). Do the math in update().
 //   * in update(): no Math.hypot (use Math.sqrt), no helper calls that pass/return floats through non-trivial
 //     functions, keep state in typed arrays (not in closure `let` doubles).
-//   Check with:  python tools/alloccheck.py build/<your>.html
+//   Check with:  python tools/alloccheck.py build/<your>.html   ("own" has to be 0)
 //
 // Lower `order` draws first (default 50; terrain is 90 so it is mostly depth-rejected).
 // Group 0 is bound by the engine; never rebind it. Build pipelines with ctx.mainPipeline / ctx.shadowPipeline.
@@ -327,9 +327,10 @@ export async function start(factories) {
     prepare();
   }
 
-  let flown = 0, nights = 0;
+  let flown = 0, nights = 0, showState = () => {};   // showState: light the touch buttons that are on, after any change, from a finger or a key
   const flew = how => { if (!flown && window.gcEvent) gcEvent('meadow-fly', how); flown = 1; };
-  const toggleNight = () => { NS[1] = NS[1] > 0.5 ? 0 : 1; if (NS[1] && !nights && window.gcEvent) gcEvent('meadow-night'); nights = 1; return NS[1] > 0.5; };
+  const toggleNight = () => { NS[1] = NS[1] > 0.5 ? 0 : 1; if (NS[1] && !nights && window.gcEvent) gcEvent('meadow-night'); nights = 1; showState(); };
+  const toggleSense = () => { ctx.sense = ctx.sense > 0.5 ? 0 : 1; showState(); };
   const onKey = (e, v) => {
     switch (e.code) {
       case 'KeyW': case 'ArrowUp': keys[0] = v; break;
@@ -340,8 +341,8 @@ export async function start(factories) {
       case 'KeyE': keys[5] = v; break;
       case 'ShiftLeft': case 'ShiftRight': keys[6] = v; break;
       case 'KeyB': if (v && (TI[MODE] === 0 || TI[MODE] === 3)) startBench(); return;
-      case 'KeyF': if (v && TI[MODE] !== 1) { flew('guided flight (F)'); TI[MODE] = TI[MODE] === 3 ? 0 : 3; if (document.pointerLockElement) document.exitPointerLock(); cam[4] = Math.max(-1.5, Math.min(1.5, cam[4])); } return;
-      case 'KeyV': if (v) ctx.sense = ctx.sense > 0.5 ? 0 : 1; return;
+      case 'KeyF': if (v && TI[MODE] !== 1) { flew('guided flight (F)'); TI[MODE] = TI[MODE] === 3 ? 0 : 3; if (document.pointerLockElement) document.exitPointerLock(); cam[4] = Math.max(-1.5, Math.min(1.5, cam[4])); showState(); } return;
+      case 'KeyV': if (v) toggleSense(); return;
       case 'KeyN': if (v && !e.repeat) toggleNight(); return;
       case 'KeyH': if (v) { hudOn = !hudOn; hud.textContent = ''; TI[5] = hudOn && hasTS ? 1 : 0; } return;
       default: return;
@@ -352,12 +353,11 @@ export async function start(factories) {
   addEventListener('keyup', e => onKey(e, 0));
   addEventListener('blur', () => keys.fill(0));
   canvas.addEventListener('click', () => { if (TOUCH) return; flew('mouse'); if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
-  if (TOUCH) setupTouch({
-    cam, keys, JOY,
-    onActivity() { flew('touch'); ov.style.opacity = 0; if (TI[MODE] === 3) { TI[MODE] = 0; $('bf').classList.remove('on'); } },
-    toggleFly() { flew('touch, guided flight'); if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; return TI[MODE] === 3; },
-    toggleSense() { ctx.sense = ctx.sense > 0.5 ? 0 : 1; return ctx.sense > 0.5; },
-    toggleNight,
+  if (TOUCH) showState = setupTouch({
+    cam, keys, JOY, toggleSense, toggleNight,
+    onActivity() { flew('touch'); ov.style.opacity = 0; if (TI[MODE] === 3) { TI[MODE] = 0; showState(); } },
+    toggleFly() { flew('touch, guided flight'); if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; showState(); },
+    flying: () => TI[MODE] === 3, sensing: () => ctx.sense > 0.5, night: () => NS[1] > 0.5,
   });
   document.addEventListener('pointerlockchange', () => { ov.style.opacity = document.pointerLockElement === canvas ? 0 : 1; });
   document.addEventListener('mousemove', e => {
@@ -437,6 +437,7 @@ export async function start(factories) {
     S[1] = performance.now(); ctx.time = 0; BG.benchResult = null;
     gpuMs.fill(NaN);
     ov.style.opacity = 0;
+    showState();
   }
   function stats(a, n) {
     const v = Array.from(a.subarray(0, n)).filter(x => x === x).sort((p, q) => p - q), m = v.length;
@@ -510,9 +511,8 @@ export async function start(factories) {
   }
   keys.fill(0); cam.fill(0); S.fill(0); TI.fill(0); ctx.time = 0; ctx.dt = 0; frameMs.fill(0);
   NS[0] = NS[1] = Q.has('night') ? 1 : 0;
-  if (NS[1] && TOUCH) document.getElementById('bn').classList.add('on');
   TI[MODE] = Q.has('capture') ? 2 : Q.has('fly') ? 3 : 0;
-  if (TI[MODE] === 3 && TOUCH) $('bf').classList.add('on');
+  showState();
 
   setPose(0);
   if (Q.has('pose')) setPose(+Q.get('pose') || 0);

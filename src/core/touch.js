@@ -1,7 +1,8 @@
 // Touch controls (phones / tablets): left virtual joystick = fly, drag anywhere else = look,
 // right-side buttons = rise / descend, small top buttons = guided flight, senses and night.
 // Writes the same state the keyboard does: keys[4]/keys[5] (up/down), keys[6] (boost), JOY = analog strafe/forward.
-export function setupTouch({ cam, keys, JOY, onActivity, toggleFly, toggleSense, toggleNight }) {
+// Returns a function that lights the buttons of what is on; the engine calls it after every change, also one from a key.
+export function setupTouch({ cam, keys, JOY, onActivity, toggleFly, toggleSense, toggleNight, flying, sensing, night }) {
   const css = document.createElement('style');
   css.textContent = `#tc{position:fixed;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none;font:600 13px system-ui,sans-serif;color:#fff}
 #tc *{pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent}
@@ -51,9 +52,9 @@ canvas{touch-action:none}`;
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   };
   hold($('bu'), 4); hold($('bd'), 5);
-  $('bf').addEventListener('click', () => $('bf').classList.toggle('on', toggleFly()));
-  $('bv').addEventListener('click', () => $('bv').classList.toggle('on', toggleSense()));
-  $('bn').addEventListener('click', () => $('bn').classList.toggle('on', toggleNight()));
+  $('bf').addEventListener('click', toggleFly);
+  $('bv').addEventListener('click', toggleSense);
+  $('bn').addEventListener('click', toggleNight);
 
   // look: drag on the scene (any number of fingers; the first one on the canvas steers)
   let lid = -1, lx = 0, ly = 0;
@@ -72,4 +73,7 @@ canvas{touch-action:none}`;
   const lend = e => { if (e.pointerId === lid) lid = -1; };
   cv.addEventListener('pointerup', lend); cv.addEventListener('pointercancel', lend);
   document.addEventListener('contextmenu', e => e.preventDefault());
+
+  const bf = $('bf'), bv = $('bv'), bn = $('bn');
+  return () => { bf.classList.toggle('on', flying()); bv.classList.toggle('on', sensing()); bn.classList.toggle('on', night()); };
 }

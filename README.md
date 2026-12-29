@@ -25,11 +25,20 @@ URL options: `?hud` shows fps and GPU time, `?bench` starts the benchmark, `?fly
 
 ## Status (parked 2026-12-02; butterflies that land and the night added 2026-12-06)
 
-All ten scene modules are built and integrated, and the page is deployed. Three goals of the original brief are **not met yet**:
+All ten scene modules are built and integrated, and the page is deployed. Of three goals that were open in the original brief, the first two are **not met yet**:
 
 1. **Blind visual critic gate: not run on the integrated scene.** Each module was built by a specialist agent. The per-module critique and refine loop was stopped early to save tokens, so some modules got a critique pass and some did not.
 2. **Performance gate: unverified on the target hardware.** The target is an RTX 5070 Ti at 2560×1440 with at most 11 ms average and no frame over 16.7 ms. The dev machine has a GTX 1070, where the 60 s fly-through measured 17.45 ms average, 23.57 ms p99 and 23.91 ms max GPU time; the full result is in `tools/workflows/last_flight_bench.json`. The 5070 Ti is very roughly 3.5–4× faster (about 4.5–5 ms average), but that is an estimate. To measure: open the page on the target machine and press B.
-3. **Zero per-frame JS allocations: not met.** The engine core allocates nothing, but the full scene shows about 223 bytes per frame. Most comes from WebGPU objects the browser creates every frame, which cannot be avoided. Part comes from the volumetric module's own code (`src/volumetric.js`, its `volumetric()` hook and a helper it calls). Fix those first, then re-check with `tools/alloccheck.py`.
+3. **Zero per-frame JS allocations: met for the scene, all but met with sound** (2026-12-29, `tools/alloccheck.py`, Chrome 159). What is left per frame, in bytes:
+
+   | | before | now |
+   |---|---|---|
+   | the page's own code, scene (day, night, guided and free flight) | 0 | 0 |
+   | the page's own code with the sound running | 257–319 | about 100 |
+   | of that, the mix (wind, grass, leaves), 10 times a second | about 190 | about 20 |
+   | the browser's own WebGPU objects | about 220 | about 220 |
+
+   The browser makes a 16-byte object for every encoder, pass, texture view and command buffer; that is what earlier notes here blamed on `src/volumetric.js`, which opens three passes a frame and allocates nothing itself. The real allocations were in `src/audio.js`, which earlier runs never saw because sound only starts on a click or key press. What the sound still allocates are numbers handed to Web Audio, which takes them no other way: the seven values of the mix, and the notes of birds and crickets as they are scheduled. The HUD (`?hud`, H) and the benchmark allocate too; they are tools.
 
 Added on 2026-12-06 (checked on the dev machine only: GTX 1070, Chrome; not on the target hardware and not on a real phone):
 
@@ -44,13 +53,12 @@ Added on 2026-12-07 (same caveat: dev machine only):
 
 ## Next steps, in order
 
-1. **Fix the allocations** in `src/volumetric.js` and any other module hook that `tools/alloccheck.py meadow.html` attributes bytes to. The rules are in the header comment of `src/core/engine.js`.
-2. **Measure per-module cost** with `tools/bench.py` on each `build/<module>.html`, and trim the most expensive modules if the target-hardware numbers fail.
-3. **Run the visual critic loop:**
+1. **Measure per-module cost** with `tools/bench.py` on each `build/<module>.html`, and trim the most expensive modules if the target-hardware numbers fail.
+2. **Run the visual critic loop:**
    - Run `python tools/review.py meadow.html --out review/round1 --video 30`. It renders the six fixed poses, consecutive-frame bursts, storyboards, motion sheets and an mp4.
    - Give `review/round1` to a fresh agent that sees only the images. The critic prompt is `criticPrompt()` in `tools/workflows/build-meadow-modules.js`.
    - Fix everything above "minor", then repeat until the critic reports nothing above minor.
-4. **Rebuild, commit and push:** `python tools/build.py` → `meadow.html`, then commit and push. If the size changes (235 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
+3. **Rebuild, check, commit and push:** `python tools/build.py` → `meadow.html`, `python tools/check.py`, then commit and push. If the size changes (236 KB now), update the stat on the landing page too. GitHub Pages redeploys from `main` automatically.
 
 ---
 
@@ -67,11 +75,18 @@ python -m venv .venv
 mkdir -p tools/bin && curl -sSL https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.25.0.tgz | tar -xz -C tools/bin --strip-components=1 package/esbuild.exe
 ```
 
-Linux (enough to build): the same esbuild version, as `tools/bin/esbuild`. With it the build is byte-identical to the one from Windows. Without a file in `tools/bin`, an `esbuild` on `PATH` is used.
+Linux: the same esbuild version, as `tools/bin/esbuild`. With it the build is byte-identical to the one from Windows. Without a file in `tools/bin`, an `esbuild` on `PATH` is used.
 
 ```bash
 mkdir -p tools/bin && curl -sSL https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.25.0.tgz | tar -xz -C tools/bin --strip-components=2 package/bin/esbuild
 python3 tools/build.py
+```
+
+`tools/check.py` and `tools/alloccheck.py` also run on Linux, with an installed Chrome or Chromium (or `CHROME=/path/to/it`):
+
+```bash
+python3 -m venv .venv && .venv/bin/python -m pip install playwright
+.venv/bin/python tools/check.py
 ```
 
 ffmpeg is needed only for video: `tools/review.py --video`, `tools/capture.py --video` and `tools/reel.py`.
@@ -93,7 +108,8 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 | `tools/capture.py <page> --out shots/x --pose all --crops --view 1280x720` | Deterministic screenshots: 6 fixed poses, `--cam "x,y,z,yaw,pitch"`, or `--flight t0:t1:fps` sequences; `--query night` for the night |
 | `tools/bench.py <page>` | Quick GPU ms at 9 views via timestamp queries |
 | `tools/bench.py <page> --flight [--gc]` | The real-time 60 s scripted fly-through: average / p99 / max GPU and frame time, CSV log, optional GC trace |
-| `tools/alloccheck.py <page>` | Per-frame JS allocation sites (V8 sampling heap profiler) |
+| `tools/check.py` | Every automatic check in one command, headless, about 45 s: build, landing page, both pages without WebGPU, the meadow with it, the same pixels and sound as `origin/main`, allocations. `--live` checks the published site |
+| `tools/alloccheck.py <page> [--sound]` | Per-frame JS allocation sites (V8 sampling heap profiler), the page's own apart from the browser's |
 | `tools/review.py <page> --out review/N [--video 30]` | The blind critic's review package |
 | `tools/smoke.py <page>` | Opens the page the way a user does (headed Chrome, `file://`) |
 

@@ -3,6 +3,8 @@
 // or key press; M (or the Sound button on touch screens) mutes it and the choice is remembered.
 // Every node is built once. Per frame there is only a cheap throttled update that moves AudioParams, and the birds
 // and the bee are scheduled ahead as parameter automation, never as new nodes.
+import { WORLD } from './core/world.js';
+
 const OAK = [0, 9, 0];          // canopy centre of the oak (m)
 
 export function createAudio(ctx) {
@@ -11,7 +13,7 @@ export function createAudio(ctx) {
   const TOUCH = matchMedia('(pointer: coarse)').matches;
   let on = localStorage.getItem('bm-sound') !== '0';
   let ac = null, master, windLo, windLoF, grass, grassF, leaves, air, crick, crickets = [], bee, beeP, beeF, birds = [];
-  let nextUpd = 0, nextBee = 0, px = 0, py = 0, pz = 0, spd = 0, btn = null;
+  let btn = null;
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function noiseBuffer(sec, pink) {
@@ -79,7 +81,8 @@ export function createAudio(ctx) {
       const c = osc('sine', f), g = gain(0), lp = filt('lowpass', 9000 - 4000 * d, 0.5), p = new StereoPannerNode(ac, { pan }), v = gain(1 - 0.6 * d);
       c.setPeriodicWave(cw);
       c.connect(g).connect(lp).connect(v).connect(p); p.connect(crick);
-      crickets.push({ c, g, f, next: rnd(0.5, 3), per: rnd(0.45, 0.85), n: 3 + (Math.random() * 2 | 0) });
+      NEXT[crickets.length] = rnd(0.5, 3);
+      crickets.push({ c, g, f, per: rnd(0.45, 0.85), n: 3 + (Math.random() * 2 | 0) });
     }
 
     // a bee: two detuned buzzes through a lowpass, flown past now and then
@@ -98,7 +101,8 @@ export function createAudio(ctx) {
       vib.connect(vg).connect(o.frequency);
       br.connect(bf).connect(bg).connect(g);
       o.connect(g).connect(lp).connect(p); p.connect(master); p.connect(room);
-      birds.push({ o, bf, vib, vg, g, p, lp, dry: 1, next: 2 + i * 3.5 + rnd(0, 3) });
+      NEXT[4 + i] = 2 + i * 3.5 + rnd(0, 3);
+      birds.push({ o, bf, vib, vg, g, p, lp });
     }
     master.gain.setTargetAtTime(on ? 1.5 : 0, ac.currentTime, 1.2);
   }
@@ -162,53 +166,78 @@ export function createAudio(ctx) {
     if (!ac) build();
     if (ac.state === 'suspended' && !document.hidden) ac.resume();
   };
-  // the throttled update (every 0.1 s of audio time): moves the mix with the camera and schedules the next calls
-  function tick(now, dtu, x, y, z, t) {
-      // camera speed (m/s), smoothed; ignore jumps (pose changes, the flight path looping)
-      const dx = x - px, dy = y - py, dz = z - pz;
-      let v = Math.sqrt(dx * dx + dy * dy + dz * dz) / (dtu > 0.05 ? dtu : 0.1);
-      if (v > 40) v = 0;
-      spd += (v - spd) * 0.35; px = x; py = y; pz = z;
-      // gusts: slow overlapping swells (not tied to the GPU field, but at its pace)
-      let gust = 0.55 + 0.25 * Math.sin(t * 0.23) + 0.15 * Math.sin(t * 0.61 + 1.3) + 0.08 * Math.sin(t * 1.37 + 0.4);
-      if (gust < 0.15) gust = 0.15;
-      const ground = ctx.heightAt ? ctx.heightAt(x, z) : 0;
-      let h = y - ground; if (h < 0) h = 0;
-      const low = h < 1 ? 1 : h > 8 ? 0 : 1 - (h - 1) / 7;           // 1 down in the grass, 0 high above it
-      const s = spd > 12 ? 1 : spd / 12;
-      const k = 0.35;                                                   // smoothing time constant (s)
-      windLo.gain.setTargetAtTime((0.22 + 0.35 * (1 - low)) * gust + 0.35 * s, now, k);
-      windLoF.frequency.setTargetAtTime(260 + 300 * gust + 900 * s, now, k);
-      grass.gain.setTargetAtTime((0.05 + 0.32 * low) * gust * gust, now, k);
-      grassF.frequency.setTargetAtTime(1500 + 1400 * gust, now, k);
-      air.gain.setTargetAtTime((0.09 + 0.1 * low) * gust * gust + 0.07 * s, now, k);
-      const ox = x - OAK[0], oy = y - OAK[1], oz = z - OAK[2], od = Math.sqrt(ox * ox + oy * oy + oz * oz);
-      const near = od < 10 ? 1 : od > 55 ? 0 : 1 - (od - 10) / 45;
-      leaves.gain.setTargetAtTime(near * near * (0.03 + 0.1 * gust), now, k);
-      const night = ctx.G ? ctx.G[143] : 0;             // by night the crickets have the meadow; the birds and the bee sleep
-      crick.gain.setTargetAtTime((0.0015 + 0.006 * low) * (1 + 2.2 * night), now, 0.8);
-      for (let i = 0; i < crickets.length; i++) {
-        const k = crickets[i];
-        if (now < k.next - 0.25) continue;
-        const t0 = Math.max(now + 0.03, k.next);
-        chirp(k, t0);
-        k.next = t0 + k.per * rnd(0.9, 1.12) + (Math.random() < 0.06 ? rnd(2, 7) : 0);   // now and then it pauses
-      }
-      for (let i = 0; i < birds.length; i++) {
-        const b = birds[i];
-        if (now >= b.next - 0.3) b.next = night > 0.5 ? now + rnd(2, 6) : now + 0.3 + sing(b, Math.max(now + 0.05, b.next)) + rnd(2, 9);
-      }
-      if (now >= nextBee) { if (nextBee > 0 && night < 0.5) flyBee(now + 0.05); nextBee = now + rnd(10, 25) * (1.6 - 0.6 * low); }
+  // The mix, every 0.1 s. All its arithmetic is in mix(), on typed arrays: the engine's warm-up runs it through
+  // update() thousands of times before there is any sound, so V8 has optimized it and no number is boxed. play() then
+  // hands the results to Web Audio, where each value passed to an AudioParam is one small number object: that, and the
+  // notes scheduled ahead, is all the sound allocates.
+  // T: 0 since the last mix (s), 1 audio time of the last mix (s), 2 camera speed, smoothed (m/s), 3 audio time now (s)
+  const T = new Float64Array([0, -0.1, 0, 0]), P0 = new Float64Array(3);   // P0: the camera at the last mix
+  const M = new Float64Array(8);        // out of mix(): the seven AudioParam targets in the order of play(), and how low the camera is
+  const NEXT = new Float64Array(8), DUE = new Uint8Array(8);   // when crickets 0-3, birds 4-6 and the bee (7) sound next (s), and whose turn it is
+  const hf = ctx.heightField, HN = WORLD.HM_N, HCELL = 2 * WORLD.HM_HALF / HN;
+  function mix(c) {
+    const x = c.camPos[0], y = c.camPos[1], z = c.camPos[2], t = c.time, now = T[3], dtu = now - T[1];
+    T[1] = now;
+    // camera speed (m/s), smoothed; ignore jumps (pose changes, the flight path looping)
+    const dx = x - P0[0], dy = y - P0[1], dz = z - P0[2];
+    let v = Math.sqrt(dx * dx + dy * dy + dz * dz) / (dtu > 0.05 ? dtu : 0.1);   // (0 while there is no sound: a step of 0.1 s)
+    if (v > 40) v = 0;
+    const spd = T[2] + (v - T[2]) * 0.35; T[2] = spd; P0[0] = x; P0[1] = y; P0[2] = z;
+    // gusts: slow overlapping swells (not tied to the GPU field, but at its pace)
+    let gust = 0.55 + 0.25 * Math.sin(t * 0.23) + 0.15 * Math.sin(t * 0.61 + 1.3) + 0.08 * Math.sin(t * 1.37 + 0.4);
+    if (gust < 0.15) gust = 0.15;
+    // ctx.heightAt(x, z), written inline: a call with float arguments boxes them whenever V8 does not inline it
+    let fx = (x + WORLD.HM_HALF) / HCELL - 0.5, fz = (z + WORLD.HM_HALF) / HCELL - 0.5;
+    fx = fx < 0 ? 0 : fx > HN - 1.001 ? HN - 1.001 : fx; fz = fz < 0 ? 0 : fz > HN - 1.001 ? HN - 1.001 : fz;
+    const ix = fx | 0, iz = fz | 0, tx = fx - ix, tz = fz - iz, i0 = iz * HN + ix;
+    const a = hf[i0], b = hf[i0 + 1], d = hf[i0 + HN], e = hf[i0 + HN + 1];
+    let h = y - (a + (b - a) * tx + (d - a) * tz + (a - b - d + e) * tx * tz); if (h < 0) h = 0;
+    const low = h < 1 ? 1 : h > 8 ? 0 : 1 - (h - 1) / 7;           // 1 down in the grass, 0 high above it
+    const s = spd > 12 ? 1 : spd / 12;
+    M[0] = (0.22 + 0.35 * (1 - low)) * gust + 0.35 * s;
+    M[1] = 260 + 300 * gust + 900 * s;
+    M[2] = (0.05 + 0.32 * low) * gust * gust;
+    M[3] = 1500 + 1400 * gust;
+    M[4] = (0.09 + 0.1 * low) * gust * gust + 0.07 * s;
+    const ox = x - OAK[0], oy = y - OAK[1], oz = z - OAK[2], od = Math.sqrt(ox * ox + oy * oy + oz * oz);
+    const near = od < 10 ? 1 : od > 55 ? 0 : 1 - (od - 10) / 45;
+    M[5] = near * near * (0.03 + 0.1 * gust);
+    M[6] = (0.0015 + 0.006 * low) * (1 + 2.2 * c.G[143]);   // by night the crickets have the meadow; the birds and the bee sleep
+    M[7] = low;
+    for (let i = 0; i < 8; i++) DUE[i] = now >= NEXT[i] - (i < 4 ? 0.25 : i < 7 ? 0.3 : 0) ? 1 : 0;
+  }
+  // is it time for the next mix? Runs every frame.
+  const due = c => { const d = T[0] + c.dt; T[0] = d < 0.1 ? d : 0; return d >= 0.1; };
+  function play(now) {
+    const k = 0.35;                                                   // smoothing time constant (s)
+    windLo.gain.setTargetAtTime(M[0], now, k);
+    windLoF.frequency.setTargetAtTime(M[1], now, k);
+    grass.gain.setTargetAtTime(M[2], now, k);
+    grassF.frequency.setTargetAtTime(M[3], now, k);
+    air.gain.setTargetAtTime(M[4], now, k);
+    leaves.gain.setTargetAtTime(M[5], now, k);
+    crick.gain.setTargetAtTime(M[6], now, 0.8);
+    for (let i = 0; i < 4; i++) {
+      if (!DUE[i]) continue;
+      const k = crickets[i], t0 = Math.max(now + 0.03, NEXT[i]);
+      chirp(k, t0);
+      NEXT[i] = t0 + k.per * rnd(0.9, 1.12) + (Math.random() < 0.06 ? rnd(2, 7) : 0);   // now and then it pauses
+    }
+    for (let i = 4; i < 7; i++) {
+      if (DUE[i]) NEXT[i] = ctx.G[143] > 0.5 ? now + rnd(2, 6) : now + 0.3 + sing(birds[i - 4], Math.max(now + 0.05, NEXT[i])) + rnd(2, 9);
+    }
+    if (DUE[7]) { if (NEXT[7] > 0 && ctx.G[143] < 0.5) flyBee(now + 0.05); NEXT[7] = now + rnd(10, 25) * (1.6 - 0.6 * M[7]); }
   }
 
   // tooling (tools/reel.py): render the soundtrack offline. path = [x, y, z, simTime] every 0.1 s; returns a 16-bit
   // stereo WAV as base64. Same graph and same update as live, just faster than real time.
   if (window.BG) BG.audioRender = async (path, rate = 48000) => {
     const dur = path.length * 0.1 + 0.5;
-    crickets = []; birds = []; nextBee = 0; spd = 0; px = path[0][0]; py = path[0][1]; pz = path[0][2];
+    crickets = []; birds = []; NEXT[7] = 0; T[2] = 0; P0.set(path[0].slice(0, 3));
     build(new OfflineAudioContext(2, Math.ceil(dur * rate), rate));
     master.gain.cancelScheduledValues(0); master.gain.value = 1.5;
-    for (let i = 0; i < path.length; i++) { const q = path[i]; tick(i * 0.1, 0.1, q[0], q[1], q[2], q[3]); }
+    const c = { G: ctx.G, camPos: new Float64Array(3), time: 0 };
+    for (let i = 0; i < path.length; i++) { c.camPos.set(path[i].slice(0, 3)); c.time = path[i][3]; T[1] = T[3] = i * 0.1; mix(c); play(i * 0.1); }
     const buf = await ac.startRendering(), n = buf.length, L = buf.getChannelData(0), R = buf.getChannelData(1);
     const wav = new DataView(new ArrayBuffer(44 + n * 4)), str = (o, s) => { for (let i = 0; i < s.length; i++) wav.setUint8(o + i, s.charCodeAt(i)); };
     str(0, 'RIFF'); wav.setUint32(4, 36 + n * 4, true); str(8, 'WAVEfmt '); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true);
@@ -242,12 +271,11 @@ export function createAudio(ctx) {
   return {
     name: 'audio',
     update(c) {
-      if (ac === null || ac.state !== 'running') return;
-      const now = ac.currentTime;
-      if (now < nextUpd) return;
-      const dtu = now - nextUpd + 0.1; nextUpd = now + 0.1;
-      const P = c.camPos;
-      tick(now, dtu, P[0], P[1], P[2], c.time);
+      if (!due(c)) return;
+      const live = ac !== null && ac.state === 'running', now = live ? ac.currentTime : 0;
+      T[3] = now;
+      mix(c);
+      if (live) play(now);
     },
   };
 }

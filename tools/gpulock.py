@@ -15,6 +15,9 @@ def touch():
 
 @contextlib.contextmanager
 def gpu_lock(timeout=1800.0):
+    if os.environ.get("BG_GPU_LOCK") == "held":   # started by tools/check.py, which holds the lock for its parts
+        yield
+        return
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     start = time.time()
     while True:
