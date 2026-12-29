@@ -21,6 +21,9 @@ Butterfly Meadow is Tobias Olsson's own public project. `README.md` has the stat
 - The warm-up in `engine.js` has to pass every branch of the per-frame arithmetic, also the rare ones (bumping into the trunk, a boulder, the edge). The first time V8 takes a branch it has not seen it drops the optimized code, and every number is boxed until it has optimized again.
 - Without a click or key press there is no AudioContext, and only `mix()` of `src/audio.js` runs (so that the warm-up reaches it); `play()` and the notes need a gesture. A check of the sound has to press a key.
 - The rendered soundtrack (`BG.audioRender`) differs from run to run in the same page, also with a fixed `Math.random`. Compare the AudioParam calls instead, as `check.py` does.
+- An agent plays a game with `tools/play.py` (README, Tools): between its calls the page stands still. That holds for a game whose clock is `performance.now()`, `Date.now()`, the time of an animation frame, a timer or an AudioContext; a game that counts frames instead runs on through the judge's thinking.
+- `making-of/` is the log of how the games were made, kept for a film. It is public: nothing private goes in it, no picture or voice of a person, no link that is not public already, no path of a machine. Pictures as JPEG of at most 1440 pixels across, clips at 960 across and about a megabyte.
+- A jury that scores prototypes gets them as copies under `preview/jury-<letter>/`, with nothing on the page that says who built it.
 
 ## Publishing
 

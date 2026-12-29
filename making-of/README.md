@@ -45,7 +45,7 @@ Times are Swedish time (CET).
 | 23:00 | A Claude Opus reviewer finds eight real faults in the play tool, three of which would have changed the games under the judges: timers, sound and CSS animations ran on through the freeze. Fixed and tried on a test page before any judge plays. |
 | 23:02 | The cosy builder pitches Wishing Meadow and A Meadow Year. |
 | 23:03 | The Codex judge reports from the laptop: the meadow renders, at 8–9 frames per second on the integrated GPU. A second Codex judge is tried on the machine with the GTX 1070. |
-| 23:08 | The action builder pitches Last Light and Kaleidoscope. Eight of ten prototypes are in; Codex's two have arrived as files, without their pitch. |
+| 23:05 | The action builder pitches Last Light and Kaleidoscope. Eight of ten prototypes are in; Codex's two have arrived as files, without their pitch. |
 
 ## The pitches
 

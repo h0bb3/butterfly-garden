@@ -12,18 +12,20 @@ You are one of three judges on a blind jury. The other two are other AI models; 
 - Record one clip of 10–20 seconds of the best moment in each game (`rec <letter>-best` … `recstop`). The clips go into a film about this process.
 - If a game does not load, or cannot be started, or breaks, say exactly what you did and what you saw, and score what you could play.
 
-**The play tool.**
+**The play tool.** `play` below stands for the command you were given with this brief (it runs `play.py`); `play --help` lists everything.
 
 ```
-PY tools… see the first lines of `python play.py --help`
-python play.py serve <URL> --out <your folder>/<letter> &     # one game at a time; wait for "playing … on port …"
-python play.py "click 720 450; hold w 1.5; shot"             # prints the path of a picture: look at it
-python play.py "burst 6 0.25"                                 # six frames on one sheet: how it moves
-python play.py text                                           # what is written on the page (HUD, instructions)
-python play.py stop                                           # before the next game
+play serve <URL> --out <your folder>/<letter> --port <your port> &     # one game at a time; wait for "playing … on port …"
+play --port <your port> "click 720 450; hold w 1.5"                    # prints the path of a picture: open it and look
+play --port <your port> "drag 300,600 700,400 900,380 0.8"             # hold the left button along these points for 0.8 s
+play --port <your port> "burst 6 0.25"                                 # six frames on one sheet: how it moves
+play --port <your port> "text"                                         # what is written on the page (HUD, instructions)
+play --port <your port> "fps"                                          # how fast the game runs on your machine
+play --port <your port> "rec <letter>-best; hold w 2; …"  then  "recstop"   # a film of what you play in between
+play --port <your port> stop                                           # before the next game
 ```
 
-Between two calls the game stands still (clock, animation, timers, sound), so that you can think as long as you like and still play a fast game: hold a key for half a second, look, decide, go on. Judge the pace by what happens within a call and in the bursts. If a game seems broken by this, try `live on` and say so. You cannot hear the sound; do not score it.
+The picture is 1440×900, and so are the coordinates of the mouse. Between two calls the game stands still (clock, animation, timers, sound), so that you can think as long as you like and still play a fast game: hold a key for half a second, look, decide, go on. Judge the pace by what happens within a call and in the bursts. The machine is shared, so the frame rate may be low; note what `fps` says, and do not blame a game for a slow machine. If a game seems broken by the freezing, try `live on` and say so. A game that wants to lock the mouse gets its lock, and `look DX DY` turns the view. You cannot hear the sound; do not score it.
 
 **Scores.** Whole numbers from 1 to 10, for each game:
 

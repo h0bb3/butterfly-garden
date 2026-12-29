@@ -115,6 +115,7 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 | `tools/review.py <page> --out review/N [--query night] [--video 30]` | The blind critic's review package |
 | `tools/flightcheck.py` | How close the scripted flight comes to the oak's wood and leaves; run it after a change of either |
 | `tools/smoke.py <page>` | Opens the page the way a user does (headed Chrome, `file://`) |
+| `tools/play.py serve <url> &`, then `tools/play.py "click 720 450; hold w 1.5"` | Plays a page step by step from a shell and gives a picture after each step, for agents that judge or criticise a game. The page's clock, animation frames, timers and sound stand still between the steps; `rec` films what is played |
 
 ### Code map
 
