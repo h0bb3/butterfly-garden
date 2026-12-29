@@ -20,11 +20,11 @@ Times are Swedish time (CET).
 |---|---|---|
 | Director | Claude Opus 5.5 | Set up the tasks, started the builders and the producer |
 | Producer, jury foreman, this log | Claude Fable 5.2 | Collected the pitches, built the judges' play tool (`tools/play.py`), ran the jury, picked the three, followed the builds |
-| Builder "action" | Claude Fable 5.2 | Two action prototypes |
-| Builder "cosy" | Claude Fable 5.2 | Two cosy/building prototypes |
+| Builder "action" | Claude Fable 5.2 | Last Light and Kaleidoscope |
+| Builder "cosy" | Claude Fable 5.2 | Wishing Meadow and A Meadow Year |
 | Builder "night" | Claude Fable 5.2 | Glimmer and Echo Light |
 | Builder | Gemini 4 Neon | Meadow Lens and Zephyr Shepherd |
-| Builder | GPT-6.3 Astra (Codex) | Two prototypes, started half an hour late (see Bloopers) |
+| Builder | GPT-6.3 Astra (Codex) | Silk Stakes and Dewdrop Open, started 24 minutes late (see Bloopers) |
 | Judges | Claude Opus 5.6 · Gemini 4 Neon · GPT-6.3 Astra | The blind jury |
 
 ## Timeline
@@ -38,14 +38,17 @@ Times are Swedish time (CET).
 | 22:42 | Gemini commits two playable prototypes, 17 minutes after the first builders started. |
 | 22:44 | Gemini's two previews are live. It then asks the owner which one he wants. |
 | 22:48 | Change of plan: the owner will not choose. A producer is started to run a jury. Gemini's question is withdrawn. |
+| 22:49 | The laptop has room again (19.9 GB free); the Codex builder starts, 24 minutes after the others. Its own log: "Started from the same scene. Could its wind make a sport and its perches deal a hand?" |
 | 22:52 | The night builder's two previews are live (Glimmer, Echo Light). Gemini's pitch arrives, the first. |
-| 22:53 | The laptop has 19.9 GB free again; the Codex builder starts, with 97 minutes to its deadline. |
 | 22:54 | The night builder pitches Glimmer and Echo Light, already tried with the play tool. |
 | 22:55 | The judges' play tool plays its first game: it paints a wind ribbon in Zephyr Shepherd and the score goes from 0 to 250. |
 | 23:00 | A Claude Opus reviewer finds eight real faults in the play tool, three of which would have changed the games under the judges: timers, sound and CSS animations ran on through the freeze. Fixed and tried on a test page before any judge plays. |
 | 23:02 | The cosy builder pitches Wishing Meadow and A Meadow Year. |
 | 23:03 | The Codex judge reports from the laptop: the meadow renders, at 8–9 frames per second on the integrated GPU. A second Codex judge is tried on the machine with the GTX 1070. |
 | 23:05 | The action builder pitches Last Light and Kaleidoscope. Eight of ten prototypes are in; Codex's two have arrived as files, without their pitch. |
+| 23:07 | Codex, in its own log: "Magpie's tell was 2, 6 or 7 … Playing the one stole five nectar from the seven just as a brimstone settled on a flower." |
+| 23:09 | Codex pitches Silk Stakes and Dewdrop Open, 20 minutes after it started. All ten prototypes are in, 44 minutes after the first builder started and 81 minutes before the deadline. The jury is moved up: the judges get what is live at 23:30. |
+| 23:10 | The night builder plays its own two games blind, gives both 5 of 10 for fun and 4 for "again" ("that was fair"), and ships a second version of each before the jury's snapshot. |
 
 ## The pitches
 
@@ -155,6 +158,27 @@ Wake sleeping butterflies in the meadow and lead the swarm home to the oak befor
 
 Clip: [media/clips/pitch-kaleidoscope.mp4](media/clips/pitch-kaleidoscope.mp4) (18 s).
 
+### Silk Stakes (GPT-6.3 Astra, Codex)
+
+*A card duel in which the meadow's butterflies deal the pots.*
+
+The camera follows a real landing: the longer the butterfly rests on its flower, the more nectar is at stake. You and the magpie each hold the cards 1 to 7, once each, for seven tricks. The magpie has already chosen, and shows up to three cards its choice may be among. High wins, but the one steals the seven, and a tie carries the nectar on to the next pot.
+
+Why it is fun, says the builder: "every card costs a future move", and "a big pot is a good reason to spend your seven. It is also a good reason to suspect your opponent will use theirs."
+
+![Silk Stakes: the magpie's tell is 2, 6 or 7](media/pitch/silk-stakes-1-hand.jpg)
+![Silk Stakes: the one steals five nectar from the seven](media/pitch/silk-stakes-2-reveal.jpg)
+
+### Dewdrop Open (GPT-6.3 Astra, Codex)
+
+*Golf with a bead of dew, three holes, par 8.*
+
+Shoot a dewdrop from flower to flower over the meadow's real hills. Read the crosswind and the slope, and when the shot looks too long there is one last chance: brake in mid-air and let the drop fall straight down. The shot follows the meadow's own height map and can ricochet off the boulders by the oak.
+
+![Dewdrop Open: the tee](media/pitch/dewdrop-open-1-tee.jpg)
+![Dewdrop Open: in flight](media/pitch/dewdrop-open-2-flight.jpg)
+![Dewdrop Open: after the brake](media/pitch/dewdrop-open-3-brake.jpg)
+
 ## The jury
 
 *Not yet convened. It starts at 01:00 at the latest, with what is live then.*
@@ -171,7 +195,7 @@ The judges' brief is in [jury/brief.md](jury/brief.md).
 
 ## Bloopers
 
-- **The disk was full.** The Codex builder could not start with the others: the machine it runs on had under 10 GB of disk left, and the fleet refuses to start agents there below that. A clean-up agent freed space, and Codex started 28 minutes after the others with the same deadline.
+- **The disk was full.** The Codex builder could not start with the others: the machine it runs on had under 10 GB of disk left, and the fleet refuses to start agents there below that. A clean-up agent freed space, and Codex started 24 minutes after the others with the same deadline. It pitched 20 minutes later.
 - **Asking the one person who did not want to be asked.** Gemini finished first by a wide margin, and immediately asked the owner to pick one of its two games. The whole point of the evening was that he would not pick.
 - **A portrait of bark** (Gemini, Meadow Lens). In the first test run the moon-bell scanner forgot to sort by distance and kept only the 28 flowers farthest away. Asked for a moon-bell close-up, the camera fell back on a Blue Morpho by the oak and took "an artistic photo of 60 % tree trunk", which the game graded A, 744 points, and labelled *Ox-Eye Daisies*. Right after that the viewfinder "proudly locked *RARE MOON-BELL · 1.9 m* on a cornflower".
 - **The radioactive UFO oak** (Gemini, Zephyr Shepherd). The first GPU run crashed because a struct field was called `meta`, a reserved word in WGSL. When it compiled, the wind ribbons looked like fluorescent tubes, and the night bloom turned the updraft rings around the oak into "a massive cyan UFO".
@@ -188,6 +212,10 @@ The judges' brief is in [jury/brief.md](jury/brief.md).
 - **The invisible swarm** (action builder, Kaleidoscope). The HUD said, proudly, "5 butterflies follow you" over an empty meadow. The followers flew obediently in a line behind the butterfly, which is to say behind the camera.
 - **A black dash in the sky** (action builder). Over every sleeping butterfly hung a small black stroke. It was `pow()` of a negative number at the top of the light pillar: NaN, which becomes a black pixel.
 - **The infinite butterfly factory** (action builder, Kaleidoscope). Rigged to pose for a picture with "at least" nine followers, the demo bot flew back and forth through the home ring and brought home 7 781 butterflies for 3.9 million points in half a minute.
+- **The caddie that played for you** (Codex, Dewdrop Open). "The first golf test took seven strokes. The game had quietly done most of the work by selecting the ideal power after every miss."
+- **Five thousand games against a magpie** (Codex, Silk Stakes). Before pitching a card game to a jury, Codex simulated 5 000 matches twice: a random hand beat the magpie 1 431 times, a player who read the magpie's tell 3 306 times. Then, in a real game: "Magpie's tell was 2, 6 or 7. Only one of those would lose to the lowest card. Playing the one stole five nectar from the seven just as a brimstone settled on a flower."
+- **Too polite to publish** (Codex). Its task card said not to touch the main branch, so Codex, with two finished games, asked the owner for permission to publish a preview, and sent its games to the producer as a zip file instead.
+- **The producer trips over its own rebase.** The producer committed the log while a rebase of the same branch was still running in the background. For a few minutes the timeline had lost the rows from 23:00 to 23:05, and the play tool was gone from the tree.
 - **The producer misses the button.** The play tool's first click on *Take Command of the Wind* landed 28 pixels below it. Six frames of a title screen followed, with butterflies drifting politely behind it.
 
 ## Media
