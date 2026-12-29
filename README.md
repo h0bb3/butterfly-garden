@@ -62,23 +62,23 @@ Measured on 2026-12-29 with `tools/bench.py --modules`: GPU ms per frame on an N
 | `grass` | 7.1 | 7.1 | 12.2 (pose 0) | 7.5 |
 | `tree` | 3.4 | 3.7 | 7.6 (pose 2) | 3.5 |
 | `volumetric` | 3.1 | 2.9 | 5.2 (flight 14 s) | 2.2 |
-| `clouds` | 4.5 | 2.7 | 3.7 (pose 1) | 2.4 |
+| `clouds` | 4.5 | 2.7 | 3.6 (pose 1) | 2.4 |
 | `backdrop` | 1.9 | 1.6 | 2.8 (pose 5) | 2.1 |
 | `particles` | 1.0 | 1.1 | 2.4 (pose 1) | 0.9 |
 | `flowers` | 0.5 | 0.7 | 1.5 (flight 47 s) | 0.6 |
 | `fauna` | 0.2 | 0.2 | 0.8 (flight 14 s) | 0.2 |
-| `ground` | 0.4 | 0.0 | 0.3 (pose 2) | 0.8 |
+| `ground` | 0.4 | 0.0 | 0.3 (pose 2) | 0.7 |
 | `rocks` | 1.9 | −0.1 | 0.2 (pose 1) | 0.3 |
 | **the whole scene** | **22.3** | **21.8** | | the foundation (sky, plain terrain, post): 1.4 |
 
-**Read it with care:** the three runs of the whole scene lay 0.3 ms apart, but one page measured once can be 2 ms off: nothing was changed in `clouds` or `rocks`, and their figures differ by that much. The order of the first few holds; a difference between two columns does not, except in the last row.
+**Read it with care:** the three runs of the whole scene lay 0.3 ms apart before and 0.2 after, but every other page is measured once. `clouds` and `rocks` were not changed, and still their figures differ by 2 ms between the two columns. The grass comes first in both; the order below it is not certain, and only the last row says anything about the gain.
 
-By pass (`--passes`): the main pass 14.8, the cloud march 2.8, the light shafts 2.4 (march 1.8, upsampling 0.5, blur 0.2), the MSAA resolve with the bloom 1.1, the tone map 0.2, the particle simulation 0.2.
+By pass (`--passes`): the main pass 14.8, the cloud march 2.8, the light shafts 2.4 (march 1.8, upsampling 0.5, blur 0.2), the MSAA resolve with the bloom 1.1, the tone map 0.2, the particle simulation 0.2. (Measured before the haze was made cheaper.)
 
-- With the same pixels, two changes came out of it: the far land is drawn in 16 wedges, and only those in view (−1.5 %), and the march through the haze skips two texture lookups per step in front of the leaves (that pass −10 %).
-- The 60 s flight on the same GPU, three times before and three after, in alternating order: mean 23.9 → 23.6 ms, 40.3 → 41.6 frames per second. The laptop runs at its power limit of 30 W there, so less work shows partly as a lower clock and more frames, not as fewer ms.
+- Two changes came out of it, both with the same pixels (`tools/check.py`, and 40 random views by day and night): the far land is drawn in 16 wedges, and only those in view (−1.5 %), and the march through the haze skips two texture lookups per step in front of the leaves (that pass −9 %).
+- The 60 s flight on the same GPU, three times before and three after, interleaved: mean 23.9 → 23.6 ms, 40.3 → 41.6 frames per second. The laptop ran at its power limit of about 30 W, where the clock follows the load; that may be why the frame rate gained more than the ms.
 - An AMD integrated GPU (RDNA 3, shared with another program at the time) also puts the grass, the tree and the clouds first. The gain was within the noise there (−0.6 %).
-- 4.2 of the grass's 7.1 ms go when its blades are computed but not drawn: it is held back by rasterization, and its fragment shader is cheap.
+- 4.2 ms go when the grass's blades are computed but not drawn, so most of its cost is in drawing them (rasterization, shading and what they hide, together). Leaving out part of the shading of far grass gave nothing measurable.
 - Tried, the same pixels but no measurable gain, and left out: rejecting thinned-out blades, hidden leaves and faint particles earlier in the vertex shader, not drawing the oak's wood when it is out of view, and skipping the gloss of far grass.
 
 ## Next steps, in order
