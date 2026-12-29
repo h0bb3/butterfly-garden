@@ -74,7 +74,7 @@ mkdir -p tools/bin && curl -sSL https://registry.npmjs.org/@esbuild/linux-x64/-/
 python3 tools/build.py
 ```
 
-ffmpeg is needed only for `tools/review.py --video`.
+ffmpeg is needed only for video: `tools/review.py --video`, `tools/capture.py --video` and `tools/reel.py`.
 
 ### Build
 

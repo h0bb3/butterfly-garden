@@ -76,6 +76,8 @@ h1 span{display:block;font-size:.38em;font-style:normal;font-weight:600;letter-s
 .direct{margin:1.1em 0 0;font:400 16px/1.5 var(--sans);color:var(--muted);text-shadow:0 1px 8px rgba(0,0,0,.7)}
 .direct a{display:inline-block;padding:10px 0;color:var(--ink);text-decoration-color:rgba(243,207,122,.6);text-underline-offset:4px}
 .direct a:hover{color:var(--gold)}
+.direct{visibility:hidden}   /* until WebGPU is known to work */
+.gpuok .direct{visibility:visible}
 .nogpu .direct{display:none}
 .scroll{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);width:26px;height:42px;border-radius:14px;border:1.5px solid rgba(246,239,221,.5)}
 .scroll::after{content:"";position:absolute;left:50%;top:8px;width:4px;height:8px;margin-left:-2px;border-radius:2px;background:var(--ink);animation:wheel 2.2s infinite}
@@ -288,7 +290,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
   let ok = false;
   try { ok = !!(navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) {}
   el.classList.add(ok ? 'ok' : 'no');
-  document.documentElement.classList.toggle('nogpu', !ok);
+  document.documentElement.classList.add(ok ? 'gpuok' : 'nogpu');
   t.textContent = ok ? 'WebGPU ready: your browser can run the meadow' : 'WebGPU not available here. Open in desktop Chrome or Edge';
 })();
 

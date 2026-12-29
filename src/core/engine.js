@@ -49,19 +49,24 @@ export async function start(factories) {
   const fail = s => { msg.textContent = s; BG.error = s; if (window.gcEvent) gcEvent('meadow-error', s); };   // analytics: how many cannot run it
   // the scene cannot run here at all: say so, and lead on to what does work (the overlay itself lets clicks through, .nx does not)
   const unsupported = s => {
-    fail(s);
+    fail(s); msg.className = 'no';
     msg.insertAdjacentHTML('afterend', '<nav class="nx"><a href="https://youtube.com/shorts/vNM59NTJwj4">Watch the 40-second film</a><a href="./">About the meadow, with pictures</a></nav>');
     msg.parentNode.querySelectorAll('.nx a').forEach((a, i) => a.addEventListener('click', () => window.gcEvent && gcEvent('meadow-fallback', i ? 'landing page' : 'film')));
   };
-  if (!navigator.gpu) return unsupported('This scene needs WebGPU. Please open it in a recent Chrome or Edge.');
-  let adapter = null;
-  for (let i = 0; i < 8 && !adapter; i++) {
-    adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-    if (!adapter) await new Promise(r => setTimeout(r, 200));
+  let adapter = null, opened;
+  try {
+    if (!navigator.gpu) return unsupported('This scene needs WebGPU. Please open it in a recent Chrome or Edge.');
+    for (let i = 0; i < 8 && !adapter; i++) {
+      adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) await new Promise(r => setTimeout(r, 200));
+    }
+    if (!adapter) return unsupported('No WebGPU adapter available.');
+    opened = await adapter.requestDevice({ requiredFeatures: adapter.features.has('timestamp-query') ? ['timestamp-query'] : [] });
+  } catch (e) {
+    console.warn(e);
+    return unsupported('WebGPU could not start in this browser.');
   }
-  if (!adapter) return unsupported('No WebGPU adapter available.');
-  const hasTS = adapter.features.has('timestamp-query');
-  const device = await adapter.requestDevice({ requiredFeatures: hasTS ? ['timestamp-query'] : [] });
+  const device = opened, hasTS = adapter.features.has('timestamp-query');
   device.addEventListener('uncapturederror', e => { console.error('GPU: ' + e.error.message); });
   device.lost.then(i => fail('GPU device lost: ' + i.message));
   const context = canvas.getContext('webgpu');
@@ -349,7 +354,7 @@ export async function start(factories) {
   canvas.addEventListener('click', () => { if (TOUCH) return; flew('mouse'); if (TI[MODE] === 3) TI[MODE] = 0; if (TI[MODE] === 0) canvas.requestPointerLock(); });
   if (TOUCH) setupTouch({
     cam, keys, JOY,
-    onActivity() { flew('touch'); ov.style.opacity = 0; if (TI[MODE] === 3) TI[MODE] = 0; },
+    onActivity() { flew('touch'); ov.style.opacity = 0; if (TI[MODE] === 3) { TI[MODE] = 0; $('bf').classList.remove('on'); } },
     toggleFly() { flew('touch, guided flight'); if (TI[MODE] !== 1) TI[MODE] = TI[MODE] === 3 ? 0 : 3; ov.style.opacity = 0; return TI[MODE] === 3; },
     toggleSense() { ctx.sense = ctx.sense > 0.5 ? 0 : 1; return ctx.sense > 0.5; },
     toggleNight,
@@ -507,6 +512,7 @@ export async function start(factories) {
   NS[0] = NS[1] = Q.has('night') ? 1 : 0;
   if (NS[1] && TOUCH) document.getElementById('bn').classList.add('on');
   TI[MODE] = Q.has('capture') ? 2 : Q.has('fly') ? 3 : 0;
+  if (TI[MODE] === 3 && TOUCH) $('bf').classList.add('on');
 
   setPose(0);
   if (Q.has('pose')) setPose(+Q.get('pose') || 0);
