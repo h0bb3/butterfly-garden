@@ -222,5 +222,5 @@ function ready(ctx) {
   window.GAME = { S, garden, orbit, sowAt, mowAt, newGame, endGame, suit, live, tally };
 }
 
-start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles, createAudio, garden.module, rules],
+start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles, createAudio, garden.module, garden.overlayModule, rules],
   { name: 'meadowyear-b', control: orbit.control, terrain: garden.terrain, ready });

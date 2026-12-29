@@ -237,5 +237,5 @@ function ready(ctx) {
     wishes(names) { S.open = names.map(nm => { const v = VISITORS.find(x => x.name === nm); return { v, w: v.wish(), have: 0, need: 1 }; }); S.deck = S.deck.filter(v => !names.includes(v.name)); check(); hud(); } };
 }
 
-start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles, createAudio, garden.module, rules],
+start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles, createAudio, garden.module, garden.overlayModule, rules],
   { name: 'wishing-a', control: orbit.control, terrain: garden.terrain, ready });

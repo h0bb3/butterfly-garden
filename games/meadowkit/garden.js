@@ -4,7 +4,7 @@
 // the plot under the mouse, and the hexagon overlay.
 //
 //   const garden = makeGarden({ size, rMin, rMax });
-//   start([..., garden.module], { terrain: garden.terrain, ... })
+//   start([..., garden.module, garden.overlayModule], { terrain: garden.terrain, ... })
 //
 // Per-frame code keeps to the engine's zero-allocation rules: numbers in typed arrays, WebGPU calls with handles.
 import { toHalf, fromHalf } from '../../src/core/math.js';
@@ -160,15 +160,6 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
     }
     const bakePerch = enc => { run(enc, dSlot, pSlot, bgPeak); run(enc, dNear, pNear, bgSlots); };
 
-    // overlay
-    const om = shader(device, overlay, 'overlay');
-    const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
-    const oPipe = await ctx.mainPipeline({
-      label: 'overlay', module: om, depthWrite: false, depthCompare: 'always', blend: { color: over, alpha: over },
-      buffers: [{ arrayStride: 32, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }] }],
-    });
-    const oBuf = device.createBuffer({ size: api.ov.byteLength, usage: BU.VERTEX | BU.COPY_DST });
-
     // uploads: the dirty rectangle straight out of the engine's array
     const dst = { texture: ctx.tex.height, origin: [0, 0, 0] }, lay = { offset: 0, bytesPerRow: N * 8, rowsPerImage: N }, ext = [1, 1, 1];
     const UP = new Int32Array(7);              // x0, y0, w, h, byte offset, pending, perch bake now
@@ -188,7 +179,8 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
       for (let c = 0; c < n; c++) {
         const o = c * 7, hc = HXH[o], ox = cp[0] - CX[c], oy = cp[1] - hc - LIFT, oz = cp[2] - CZ[c];
         const along = ox * dx + oy * dy + oz * dz;
-        if (along > 0 || ox * ox + oy * oy + oz * oz - along * along > reach) continue;        // behind the eye, or not near the ray
+        const d2 = ox * ox + oy * oy + oz * oz;
+        if (d2 - (along < 0 ? along * along : 0) > reach) continue;        // not near the ray (the eye may stand inside a plot's reach)
         for (let k = 0; k < 6; k++) {
           const k2 = k === 5 ? 0 : k + 1;
           const e1x = CS[k] * size, e1y = HXH[o + 1 + k] - hc, e1z = SN[k] * size, e2x = CS[k2] * size, e2y = HXH[o + 1 + k2] - hc, e2z = SN[k2] * size;
@@ -208,7 +200,7 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
     api.pickNow = () => { pick(); return api.hover[0]; };      // for a key press: the plot under the mouse as it is now
     api.pickAt = e => { const r = ctx.canvas.getBoundingClientRect(), M = api.mouse; M[0] = (e.clientX - r.left) / r.width * 2 - 1; M[1] = 1 - (e.clientY - r.top) / r.height * 2; M[2] = 1; pick(); return api.hover[0]; };
     return {
-      name: 'garden', order: 95,
+      name: 'garden', order: 5,                   // before the modules that read the maps (the particles' simulation reads the perch map)
       update(ctx) {
         // growth
         // (plot n has no texels: the warm-up grows and fades it, so that the first real seed meets optimized code)
@@ -238,8 +230,22 @@ export function makeGarden({ size = 5.5, rMin = 9, rMax = 52, grow = 2.5, maxOve
           queue.writeTexture(dst, half, lay, ext);
         }
         if (UP[6] === 1) bakePerch(enc);
-        if (api.ovCount[0] > 0) queue.writeBuffer(oBuf, 0, api.ov, 0, api.ovCount[0] * 8);
       },
+    };
+  };
+  // The hexagons, as a module of their own: drawn last, while the garden's uploads and bakes come first.
+  api.overlayModule = async ctx => {
+    const { device, queue } = ctx, BU = GPUBufferUsage;
+    const om = shader(device, overlay, 'overlay');
+    const over = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
+    const oPipe = await ctx.mainPipeline({
+      label: 'overlay', module: om, depthWrite: false, depthCompare: 'always', blend: { color: over, alpha: over },
+      buffers: [{ arrayStride: 32, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }, { shaderLocation: 1, offset: 16, format: 'float32x4' }] }],
+    });
+    const oBuf = device.createBuffer({ size: api.ov.byteLength, usage: BU.VERTEX | BU.COPY_DST });
+    return {
+      name: 'garden-overlay', order: 95,
+      compute() { if (api.ovCount[0] > 0) queue.writeBuffer(oBuf, 0, api.ov, 0, api.ovCount[0] * 8); },
       drawTransparent(pass) {
         const c = api.ovCount[0];
         if (c === 0) return;
