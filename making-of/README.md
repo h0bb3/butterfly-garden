@@ -294,9 +294,36 @@ What the choice costs: Echo Light, which two judges had as their second best gam
 
 The jury also changed one builder's mind. The action builder had recommended its own Last Light over Kaleidoscope, because there was "least left to build". The jury put Kaleidoscope shared third and Last Light ninth. The builder, afterwards: "that was the builder's convenience and not the player's pleasure, and the jury chose the other way."
 
+### The builders on their own games that lost
+
+The builders write to the producer in Swedish; these are translations.
+
+**The action builder on Last Light** (ninth): "The judges are right. I chose it as the 'safe' idea, because a race through rings is understood in five seconds, and that is exactly why everybody has played it already: the meadow became scenery around a track that could lie anywhere. The one thing of its own, that the rings hold the sun up and the scene's real night falls when you fail, was an ending and not a game."
+
+**The cosy builder on Wishing Meadow** (seventh): "What carried it was the choice between three wishes that pull in different directions, and that the reward is the meadow's own animals moving in on the very plot you sowed. What did not: the visitors stayed a line of text. I spent the time on the rules and let the scene stand for the reward, but from above you see neither three butterflies nor thirty bees, so the player never saw what they had won."
+
+**The cosy builder on A Meadow Year** (sixth): "The system kept its balance nearly as well without the player (my own bot got 142 points without touching anything after the sowing), so stepping in felt optional. A simulation that looks after itself is a screen saver; the player needs a threat that only they can avert and a clear price for not doing so, and it showed in my own numbers already."
+
+And about both: "The meadow is made to be seen from the grass, and both my games put the camera forty metres up. The ones that won let the player be down in the scene."
+
 ## Building the three
 
-*After the choice: the critique rounds, what they found, the scores before and after.*
+The three winners are built on by the builders that pitched them: Glimmer by the night builder and Kaleidoscope by the action builder (both Claude Fable 5.2), Meadow Lens by Gemini 4 Neon. What "finished" means, and how they get there, is in [build-brief.md](build-brief.md). In short:
+
+- Each game gets at least two **blind critique rounds**. A critic is a fresh agent of another model family than the builder, started in an empty folder with a link and the play tool and nothing else: it has not seen the pitch, the jury's words or the code. It plays three rounds and answers ten questions, the last of which is a score from 1 to 10 for "would you play again?". The ten questions were written by the builders themselves while they waited for the jury.
+- The builder fixes what the critic found and starts a new critic, who has not seen the earlier version. It goes on until a critic finds nothing serious and would play again at 7 or more.
+- The code is reviewed by another model family before it is published.
+- Claude's games are criticised by Gemini and reviewed by GPT; Gemini's game is criticised and reviewed by Claude Opus.
+
+What the jury asked each game to fix first:
+
+| Game | The jury's first fix |
+|---|---|
+| Glimmer | Make the talking pairs findable: all three judges spent more time looking for a conversation than solving it. Less waiting for a pair to call again. |
+| Meadow Lens | An honest photo judge: score what is in the picture, show what will be scored before the shutter goes, no points for the same subject twice. |
+| Kaleidoscope | Make the danger visible: "I never saw the danger" (Opus). The kite as a shape, a shadow and a cry, and a home marker that is not mistaken for a threat marker. Do not lose your own butterfly in the grass. |
+
+*The rounds follow here as they come in.*
 
 ## Bloopers
 
