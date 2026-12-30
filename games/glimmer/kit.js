@@ -82,8 +82,9 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
 
 // ---------------- sound ----------------
 // Tones go into the meadow's own AudioContext (src/audio.js builds it on the first key or click), so M mutes them too.
-let rev = null;
+let rev = null, bus = null;
 export const QUIET = new Uint8Array(1);            // 1: no tone sounds (while the warm-up rehearses the game)
+export function hush(on) { if (bus) bus.gain.value = on ? 0 : 1; }      // a pause is silent
 export function tone(freq, dur, gain, type, when, pan) {
   if (QUIET[0]) return;
   const a = window.BG && BG.audio && BG.audio();
@@ -92,11 +93,12 @@ export function tone(freq, dur, gain, type, when, pan) {
   if (!rev) {             // a little air around them
     rev = ac.createDelay(0.5); rev.delayTime.value = 0.19;
     const fb = ac.createGain(); fb.gain.value = 0.32; const lp = ac.createBiquadFilter(); lp.frequency.value = 2400;
-    rev.connect(lp).connect(fb).connect(rev); lp.connect(a.master);
+    bus = ac.createGain(); bus.connect(a.master);       // the game's tones pass here, so that a pause can silence the ones already on their way
+    rev.connect(lp).connect(fb).connect(rev); lp.connect(bus);
   }
   o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.012); g.gain.setTargetAtTime(0, t + dur * 0.7, dur * 0.25 + 0.02);
-  o.connect(g).connect(p); p.connect(a.master); p.connect(rev);
+  o.connect(g).connect(p); p.connect(bus); p.connect(rev);
   o.start(t); o.stop(t + dur * 2.2 + 0.3);
 }
 
