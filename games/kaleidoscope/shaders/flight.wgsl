@@ -18,7 +18,8 @@ fn gameB(i: u32) -> Bf {
   var p = u.pos.xyz;
   p.y -= stroke(u.pos.w) * 0.16 * L * u.par.x;                          // the body bobs against the wing stroke
   let k = max(1.0, (2.4 + u.ext.y) * G.misc.x * distance(p, G.camPos.xyz) / L);      // never smaller than a few pixels; those at home (ext.y) than a fleck
-  return Bf(frame(p, u.fwd.xyz, u.fwd.w), L * k, pow(k, -0.7), u.pos.w, u.par.x, sp, u.par.w, u.ext.x);
+  // (magnified so, the meadow's butterflies are thinned to keep their weight in the picture; those at home stay whole: they are there to be seen)
+  return Bf(frame(p, u.fwd.xyz, u.fwd.w), L * k, mix(pow(k, -0.7), 1.0, 0.85 * saturate(u.ext.y * 0.14)), u.pos.w, u.par.x, sp, u.par.w, u.ext.x);
 }
 
 @vertex fn vsGWing(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> WOut {
@@ -31,7 +32,8 @@ fn gameB(i: u32) -> Bf {
   o.wp = p;
   o.t = wingP(b, q + vec2f(0.02, 0.0), side) - p;
   o.n = side * cross(o.t, wingP(b, q + vec2f(0.0, 0.02), side) - p);
-  o.q = q; o.lit = vec3f(sunVis(b.fr.p), b.k, side); o.id = vec2u(b.sp, i);
+  // those at home are lit as in full sun, and a little more, also in the oak's shade
+  o.q = q; o.lit = vec3f(mix(sunVis(b.fr.p), 1.7, saturate(GB[i].ext.y * 0.14)), b.k, side); o.id = vec2u(b.sp, i);
   o.pos = G.viewProj * vec4f(p, 1.0);
   return o;
 }

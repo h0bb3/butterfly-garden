@@ -144,7 +144,7 @@ function flockStep(ctx) {
   let nf = S[3] | 0;
   for (let i = 0; i < NS; i++) {
     const o = i * 5, dx = SL[o] - x, dy = SL[o + 1] - y, dz = SL[o + 2] - z;
-    if (SL[o + 4] > 0 && dx * dx + dz * dz < 6.8 && dy > -6 && dy < 1 && nf < NF) {
+    if (SL[o + 4] > 0 && dx * dx + dz * dz < 10.5 && dy > -6 && dy < 1 && nf < NF) {
       const f = nf * 8, c = (i >> 2) * 20;
       FL[f] = SL[o]; FL[f + 1] = SL[o + 1]; FL[f + 2] = SL[o + 2]; FL[f + 3] = P[3]; FL[f + 4] = 0; FL[f + 5] = P[5]; FL[f + 6] = i * 1.7; FL[f + 7] = SL[o + 3];
       nf++; S[3] = nf; SL[o + 4] = 0;
@@ -201,8 +201,8 @@ function kiteStep(ctx) {
   if (S[26] > 0) S[26] -= dt;
   const busy = S[27];                             // a kite was at it in the last frame
   // as the light goes they grow bold: they come oftener, hang a shorter while, and wait longer over a group gone to ground
-  const bold = S[1] > 110 ? 0 : S[1] < 30 ? 1 : (110 - S[1]) * 0.0125;
-  if (bold > 0 && S[30] < 1) { S[30] = 1; ev(14, 0); }
+  const bold = S[1] > 90 ? 0 : S[1] < 20 ? 1 : (90 - S[1]) * 0.0142857;
+  if (S[1] < DUSK - 8 && S[30] < 1) { S[30] = 1; ev(14, 0); }       // (said when the sky shows it)
   S[27] = 0;
   const wave = 1 + (S[11] > 45 || nf >= 8 ? 1 : 0) + (S[11] > 100 || nf >= 16 ? 1 : 0);
   const L = ctx.sunDir, lx = L[0] / L[1] * 0.5, lz = L[2] / L[1] * 0.5;
@@ -296,6 +296,26 @@ function kiteStep(ctx) {
     HU[u + 12] = sx; HU[u + 13] = GQ[2] + GQ[3] + 0.1; HU[u + 14] = sz; HU[u + 15] = 2.2 + 0.06 * (h > 0 ? h : 0);
   }
 }
+// About the ring home a small ring lights for every nine that are home, five when 45 are: what has been brought together
+// is seen from across the meadow, and in the dark. They face the eye (P[17..19]); HR: the time, the night 0..1, how far
+// each eases this frame.
+const HR = new Float64Array(4);
+function homeRings() {
+  const nx = P[17] - HOME[0], ny = P[18] - homeY, nz = P[19] - HOME[2], nl = Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6, hl = Math.sqrt(nx * nx + nz * nz) + 1e-6;
+  const tx = -nz / hl, tz = nx / hl, bx = -tz * ny / nl, by = (tz * nx - tx * nz) / nl, bz = tx * ny / nl;
+  const t = HR[0], night = HR[1], k = HR[2], R = HOME[3] * (1.3 + 0.25 * S[31]);
+  for (let j = 0; j < 5; j++) {
+    const o = (3 + j) * 12, a = t * 0.35 + j * 1.2566, ca = Math.cos(a) * R, sa = Math.sin(a) * R;
+    PB[j] += ((S[4] >= 9 * (j + 1) ? 1 : 0) - PB[j]) * k;
+    RU[o] = HOME[0] + tx * ca + bx * sa; RU[o + 1] = homeY + by * sa; RU[o + 2] = HOME[2] + tz * ca + bz * sa; RU[o + 3] = HOME[3] * 0.3;
+    RU[o + 4] = nx / nl; RU[o + 5] = ny / nl; RU[o + 6] = nz / nl;
+    RU[o + 7] = PB[j] * (1.1 + 0.3 * Math.sin(t * 2 + j)) * (1.5 - 0.7 * night);
+    RU[o + 8] = PAL[j * 3]; RU[o + 9] = PAL[j * 3 + 1]; RU[o + 10] = PAL[j * 3 + 2]; RU[o + 11] = t + j;
+  }
+  // the ring home itself, when the round is over (drawStep draws it while it is flown)
+  if (S[0] === 2) { RU[4] = nx / nl; RU[5] = ny / nl; RU[6] = nz / nl; RU[7] = 0.9; RU[11] = t; }
+}
+
 function drawStep(ctx) {
   const t = ctx.time, x = P[0], y = P[1], z = P[2], nf = S[3] | 0;
   // what is drawn: the followers and the sleepers after the player, the columns of light, the ring home and the bursts
@@ -318,15 +338,20 @@ function drawStep(ctx) {
     b += 16; ns++;
   }
   // those at home fly about the oak: the swarm that has been brought together is there to see, and it grows
-  const nh = S[29] | 0, bloom = 1 + 0.45 * S[31];
+  const nh = S[29] | 0, bloom = 1 + 0.45 * S[31], ehl = Math.sqrt(P[3] * P[3] + P[5] * P[5]) + 1e-6, erx = -P[5] / ehl, erz = P[3] / ehl;
   for (let i = 0; i < nh; i++, b += 16) {
     // a wide carousel about the ring, from the grass to under the boughs, big enough to be seen from the meadow; each one
     // comes into it from where it was when the leader came home
-    const h = i * 5, age = (S[11] - HM[h]) * 0.9, g = age < 0 ? 0 : age > 1 ? 1 : age, e = 1 - (1 - g) * (1 - g) * (1 - g), dir = i & 1 ? 1 : -1;      // off at once and fast, ahead of the leader into the ring: there it sees them
+    // each one comes home in two moves: first out in front of the leader, where it sees them all (the homecoming used to be over
+    // behind its back), a few seconds on its way with it, then round and back to the oak
+    const h = i * 5, age = S[11] - HM[h], g = age < 0 ? 0 : age > 0.7 ? 1 : age * 1.4286, e1 = 1 - (1 - g) * (1 - g), g2 = age < 2.8 ? 0 : age > 5 ? 1 : (age - 2.8) * 0.4545, e = g2 * g2 * (3 - 2 * g2), dir = i & 1 ? 1 : -1;
+    const fa = 0.9 + 0.3 * (i % 7), fs = ((i * 5) % 9 - 4) * 0.24, fu = 0.05 + 0.17 * ((i * 3) % 5) + 0.08 * Math.sin(t * 1.7 + i);      // (close: a butterfly five metres off is a speck)
+    const qx = x + P[3] * fa + erx * fs, qy = y + P[4] * fa + fu, qz = z + P[5] * fa + erz * fs;
+    const sx = HM[h + 2] + (qx - HM[h + 2]) * e1, sy = HM[h + 3] + (qy - HM[h + 3]) * e1, sz = HM[h + 4] + (qz - HM[h + 4]) * e1;
     const a = dir * t * (0.5 + 0.05 * (i % 5)) + i * 2.4, R = (1.6 + 0.9 * (i * 5 % 7)) * bloom;
     const hh = (0.6 + 0.65 * (i * 3 % 7)) * bloom + 0.4 * Math.sin(t * 0.9 + i), ca = Math.cos(a), sa = Math.sin(a);
-    BF[b] = HM[h + 2] + (HOME[0] + ca * R - HM[h + 2]) * e; BF[b + 1] = HM[h + 3] + (homeY + hh - HM[h + 3]) * e; BF[b + 2] = HM[h + 4] + (HOME[2] + sa * R - HM[h + 4]) * e; BF[b + 3] = t * (56 + i % 7) + i;
-    BF[b + 4] = -sa * dir; BF[b + 5] = 0.25; BF[b + 6] = ca * dir; BF[b + 7] = 0.3 * dir;
+    BF[b] = sx + (HOME[0] + ca * R - sx) * e; BF[b + 1] = sy + (homeY + hh - sy) * e; BF[b + 2] = sz + (HOME[2] + sa * R - sz) * e; BF[b + 3] = t * (56 + i % 7) + i;
+    BF[b + 4] = P[3] + (-sa * dir - P[3]) * e; BF[b + 5] = 0.25; BF[b + 6] = P[5] + (ca * dir - P[5]) * e; BF[b + 7] = 0.3 * dir * e;
     BF[b + 8] = 1; BF[b + 9] = HM[h + 1]; BF[b + 10] = 1.5; BF[b + 11] = 0; BF[b + 12] = 0; BF[b + 13] = 7;      // (drawn no smaller than a fleck of colour: the swarm is seen from across the meadow)
   }
   CNT[0] = 1 + nf + ns + nh;
@@ -340,21 +365,8 @@ function drawStep(ctx) {
     RU[o + 7] = (j === 0 ? (nf > 0 ? 1.3 + 0.35 * Math.sin(t * 5) : 0.4) : age < 0.6 ? 2.5 * (1 - age / 0.6) : 0) * (1.6 - 1.2 * night);
     RU[o + 8] = j === 2 ? 1 : 1 - 0.55 * night; RU[o + 9] = j === 2 ? 0.16 : 0.62 + 0.1 * night; RU[o + 10] = j === 2 ? 0.08 : 0.2 + 0.8 * night; RU[o + 11] = t;
   }
-  // about the ring home a small ring lights for every nine that are home, five when 45 are: what has been brought together
-  // is seen from across the meadow, and in the dark
-  {
-    const nx = P[17] - HOME[0], ny = P[18] - homeY, nz = P[19] - HOME[2], nl = Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6, hl = Math.sqrt(nx * nx + nz * nz) + 1e-6;
-    const tx = -nz / hl, tz = nx / hl, bx = -tz * ny / nl, by = (tz * nx - tx * nz) / nl, bz = tx * ny / nl;
-    const k = 1 - Math.exp(-1.5 * S[23]), R = HOME[3] * (1.05 + 0.3 * S[31]);
-    for (let j = 0; j < 5; j++) {
-      const o = (3 + j) * 12, a = t * 0.35 + j * 1.2566, ca = Math.cos(a) * R, sa = Math.sin(a) * R;
-      PB[j] += ((S[4] >= 9 * (j + 1) ? 1 : 0) - PB[j]) * k;
-      RU[o] = HOME[0] + tx * ca + bx * sa; RU[o + 1] = homeY + by * sa; RU[o + 2] = HOME[2] + tz * ca + bz * sa; RU[o + 3] = HOME[3] * 0.42;
-      RU[o + 4] = nx / nl; RU[o + 5] = ny / nl; RU[o + 6] = nz / nl;
-      RU[o + 7] = PB[j] * (1.1 + 0.3 * Math.sin(t * 2 + j)) * (1.5 - 0.7 * night);
-      RU[o + 8] = PAL[j * 3]; RU[o + 9] = PAL[j * 3 + 1]; RU[o + 10] = PAL[j * 3 + 2]; RU[o + 11] = t + j;
-    }
-  }
+  HR[0] = t; HR[1] = night; HR[2] = 1 - Math.exp(-1.5 * S[23]);
+  homeRings();
   // a glow on the grass that hides the leader and the last in line
   LU[0] = x; LU[1] = y; LU[2] = z; LU[3] = 0.55;
   { const f = (nf - 1) * 8; LU[4] = nf > 0 ? FL[f] : 0; LU[5] = nf > 0 ? FL[f + 1] : 0; LU[6] = nf > 0 ? FL[f + 2] : 0; LU[7] = nf > 0 ? 0.5 : 0; }
@@ -430,7 +442,7 @@ function events() {
     else if (c === 14) say('the light is going: the kites grow bold', '#ffc08a', 1);
     else if (c === 4) { cry(a, 0); say('a kite has seen you', '#ffc08a', 1); }
     else if (c === 5) { tone(2600, 900, 0.5, 0.1, 'sawtooth'); say('it dives!', '#ff8a70', 1); }
-    else if (c === 6) { tone(300, 90, 0.25, 0.16, 'sawtooth'); say(a > 0 ? 'a kite took one, and ' + a + ' fled in fright' : 'a kite took one', '#ff9d8a', 1); }
+    else if (c === 6) { flash.style.opacity = 0; tone(300, 90, 0.25, 0.16, 'sawtooth'); say(a > 0 ? 'a kite took one, and ' + a + ' fled in fright' : 'a kite took one', '#ff9d8a', 1); }
     else if (c === 11) { cry(a, 1); say('it hangs over you: into the grass!', '#ffae8a', 1); }
     else if (c === 12) say('the meadow ends here');
     else if (c === 7) say('it lost sight of you', '#cfe8ff', 1);
@@ -457,9 +469,13 @@ function over() {
 }
 
 function orbit(cam, ctx) {
-  const a = ctx.time * 0.06 + 0.9, x = Math.cos(a) * 38, z = Math.sin(a) * 38;
+  // round the oak; when the round is over nearer, and looking up into the crown, so that the rings lit at its foot
+  // stand under the words
+  const end = S[0] === 2 ? 1 : 0, rad = 38 - 9 * end;
+  const a = ctx.time * 0.06 + 0.9, x = Math.cos(a) * rad, z = Math.sin(a) * rad;
   GQ[0] = x; GQ[1] = z; ground();
-  const y = GQ[2] + 4.5, dx = -x, dy = 9 - y, dz = -z;
+  const y = GQ[2] + 4.5, dx = -x, dy = 9 + 5.5 * end - y, dz = -z;
+  if (end > 0) { P[17] = x; P[18] = y; P[19] = z; HR[0] = ctx.time; HR[1] = 1; HR[2] = 0.03; homeRings(); }
   cam[0] = x; cam[1] = y; cam[2] = z; cam[3] = Math.atan2(dx, -dz); cam[4] = Math.atan2(dy, Math.sqrt(dx * dx + dz * dz));
 }
 
@@ -541,13 +557,13 @@ function warm(cam, ctx) {
   if (n % 59 === 0) P[31] = 2;                    // the nose left alone (stage() puts the player anew before a second has passed)
   if (n % 7 === 3) ctx.dt = 0.08;                 // and a slow frame, flown in two steps
   if (n % 61 === 0) S[22] = 2;                    // and a round's first frames
-  if (n % 67 === 0) { S[29] = 6; for (let k = 0; k < 6; k++) HM[k * 5] = S[11] + 1 - k * 0.9; }      // and some at home: one yet to set off, some on their way, some there
+  if (n % 67 === 0) { S[29] = 6; for (let k = 0; k < 6; k++) HM[k * 5] = S[11] + 1 - k * 1.3; }      // and some at home: one yet to set off, some on their way, some there
   if (n % 71 === 0) S[4] = n & 1 ? 46 : 3;         // and the swarm at the oak in bloom, and not
   if (n % 41 === 40) stage(n / 41 | 0);
   warmView(n);
   if (S[1] <= 0) S[1] = DAY;
   if (n > 1200 && n < 2600) S[1] = DUSK * (n & 64 ? 0.8 : 0.2);         // and a long dusk: the light between day and night
-  S[0] = n % 97 === 0 ? 0 : n % 97 === 1 ? 3 : 1;                       // the title's camera and the pause, once in a while
+  S[0] = n % 97 === 0 ? 0 : n % 97 === 1 ? 3 : n % 97 === 2 ? 2 : 1;                       // the title's camera, the pause and the end's camera, once in a while
 }
 function hold(cam) { cam[0] = P[17]; cam[1] = P[18]; cam[2] = P[19]; cam[3] = P[7]; cam[4] = P[30]; IN[0] = IN[1] = 0; }
 
@@ -650,7 +666,7 @@ async function createGame(ctx) {
     ctx.mainPipeline({ label: 'signs', module: mod, vs: 'vsMark', fs: 'fsMark', layouts: [bgl], ...onTop }),
     ctx.mainPipeline({ label: 'rings', module: rmod, layouts: [rbgl], ...glow }),
   ]);
-  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HOME, homeY, go, reset, snd: () => [sfx ? sfx.state : "none", out ? out.gain.value : -1], fn: { flightStep, rules, flockStep, kiteStep, drawStep, signs, showHud, control: game.control } };
+  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HM, BF, HOME, homeY, go, reset, snd: () => [sfx ? sfx.state : "none", out ? out.gain.value : -1], fn: { flightStep, rules, flockStep, kiteStep, drawStep, signs, showHud, control: game.control } };
   return {
     name: 'kaleidoscope',
     compute() { const q = ctx.queue; q.writeBuffer(hb, 0, HU); q.writeBuffer(sb, 0, SU); q.writeBuffer(rb, 0, RU); q.writeBuffer(mb, 0, MU); q.writeBuffer(lb, 0, LU); },

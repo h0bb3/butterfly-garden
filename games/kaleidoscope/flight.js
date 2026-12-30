@@ -75,7 +75,7 @@ export function flightStep(cam, ctx, live) {
       yaw += ex * Math.abs(ex) * 2.8 * dt; pitch -= ey * Math.abs(ey) * 2.2 * dt;
       if (ey !== 0) P[31] = 0;
     }
-    yaw += (IN[5] - IN[4]) * 2.3 * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
+    yaw += (IN[5] - IN[4]) * 2.9 * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
     // left alone for a second, the nose comes back to level: a climb that was never ended carried players over everything
     if (IN[6] > 0 || IN[7] > 0) P[31] = 0;
     P[31] += dt;
