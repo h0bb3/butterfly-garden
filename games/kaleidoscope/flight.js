@@ -110,7 +110,7 @@ export function flightStep(cam, ctx, live) {
     // the keys: a tap is a small correction, a held key swings round, tighter the longer it is held; the turn itself starts and
     // ends softly, for it turns the whole picture
     IN[15] += (IN[5] - IN[4] - IN[15]) * (1 - Math.exp(-4.5 * dt));
-    CM[7] += ((IN[5] - IN[4]) * (1.3 + 1.9 * (IN[15] * (IN[5] - IN[4]) > 0 ? Math.abs(IN[15]) : 0)) - CM[7]) * (1 - Math.exp(-22 * dt));
+    CM[7] += ((IN[5] - IN[4]) * (1 + 2.2 * (IN[15] * (IN[5] - IN[4]) > 0 ? IN[15] * IN[15] : 0)) - CM[7]) * (1 - Math.exp(-22 * dt));
     yaw += CM[7] * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
     // left alone for a second, the nose comes back to level: a climb that was never ended carried players over everything
     if (IN[6] > 0 || IN[7] > 0) P[31] = 0;

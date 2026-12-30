@@ -172,7 +172,8 @@ function rules(ctx) {
   // (a frame can come with dt = 0: dividing by it made every kite's bank NaN, and a bird with a NaN in its frame is not drawn at all)
   // The step is the flight's own, with its ceiling: on a slow frame both lose the same time.
   const dt = Math.min(Math.max(IN[13] > 1 ? ctx.dt * 0.5 : ctx.dt, 1e-4), 0.05), x = P[0], z = P[2];
-  S[1] -= dt; S[8] += dt; S[11] += dt; S[15] += dt; S[9] *= Math.exp(-1.4 * dt);
+  S[1] -= dt; S[8] += dt;
+  if (W[0] < 0 && S[4] >= 110 && S[3] === 0 && S[1] > 12) S[1] -= 8 * dt;       // all are home and the oak has no wish left: now the night may come S[11] += dt; S[15] += dt; S[9] *= Math.exp(-1.4 * dt);
   const n = 1 - S[1] / DUSK;
   ctx.NS[1] = n < 0 ? 0 : n > 1 ? 1 : Math.sqrt(n);          // (the root: the sky has to turn while there is still time to see it and fly home)
   // in the grass or under the oak's crown no kite can see the butterflies
@@ -223,7 +224,7 @@ function wishStep() {
   // (those that are to come home are granted at home; the rest where they happen)
   const at = w === 0 || w === 5 ? home : w === 4 ? (g > 0 ? home : 0) : g;
   if (at >= NEED[w] && S[1] > 0) {
-    W[4] += 1; W[5] = 4; W[16] = W[16] | 1 << w; S[2] += 5000 * W[4]; S[1] = S[1] + 10 > DAY ? DAY : S[1] + 10;
+    W[4] += 1; W[5] = 4; W[16] = W[16] | 1 << w; S[2] += 5000 * W[4]; const li = W[4] < 5 ? 12 - 2 * W[4] : 2; S[1] = S[1] + li > DAY ? DAY : S[1] + li;      // (light, less for each: with ten seconds every time a good player's night never came)
     ev(15, w);
   }
 }
@@ -553,7 +554,7 @@ function events() {
       MASK |= 1 << a; GRANTED.push(WISHES[a][1]);
       if (!DEMO) try { localStorage.setItem('bm-kaleidoscope-wishes', MASK); } catch (e) {}
       // (with a homecoming in the same moment the line about it stays, and this one goes above it)
-      say('the oak has its wish: +' + (5000 * W[4]).toLocaleString('en') + ' and more light', '#d8f0a8', 1); S[20] = 4;
+      say('the oak has its wish: +' + (5000 * W[4]).toLocaleString('en') + ' and more light', '#d8f0a8', S[13] > 0 ? 0 : 1); if (S[13] > 0) S[19] = 4; else S[20] = 4;       // (nor over a kite's warning)
     }
     else if (c === 14) say('the light is going: the kites grow bold', '#ffc08a', 1);
     else if (c === 4) say('a kite has seen you', '#ffc08a', 1);
