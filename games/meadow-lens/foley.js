@@ -72,23 +72,24 @@ export function createCameraFoley() {
     return g;
   }
   // the thin whine of a very small motor (from f0 to f1 over its length): heard under the teeth, hardly by itself
-  function whine(t, len, f0, f1, peak) {
+  function whine(t, len, f0, f1, peak, dest) {
     const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), G = g.gain;
     o.type = 'sawtooth'; o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + len);
     f.type = 'bandpass'; f.Q.value = 3; f.frequency.value = (f0 + f1) * 1.5;
     G.setValueAtTime(0, t); G.linearRampToValueAtTime(peak, t + 0.05); G.setValueAtTime(peak, t + len - 0.05); G.linearRampToValueAtTime(0, t + len);
-    o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + len + 0.05);
+    o.connect(f).connect(g).connect(dest || out); o.start(t); o.stop(t + len + 0.05);
   }
 
   // Small teeth: nine as the film is wound on a frame, 56 that run faster and faster (33 a second to 50) as it runs back.
-  function teeth(t1, n) {
+  let reel = null;                  // the film running back: one way out, so that a new roll can still it
+  function teeth(t1, n, dest) {
     const w = ac.createGain(), back = n > 9;
     let at = t1;
     for (let k = 0; k < n; k++) {
       hiss(at, 0.01, 2400 + (k % 3) * 400, 1900, 2.2, back ? 0.0225 : 0.052, 0.002, w);
       at += back ? 0.03 - k * 0.00018 : 0.019;
     }
-    w.connect(out);
+    w.connect(dest || out);
   }
   const api = {
     isMuted: () => muted,
@@ -124,12 +125,15 @@ export function createCameraFoley() {
     // The roll is full (the last frame is on it): the film runs back.
     rewind() {
       const c = ensure(); if (!c) return;
-      const t1 = c.currentTime + 0.3;
-      teeth(t1, 56);
-      hiss(t1, 1.4, 1900, 3000, 2, 0.008, 0.2);
-      whine(t1, 1.42, 700, 820, 0.0055);
-      hiss(t1 + 1.46, 0.008, 3600, 3000, 3, 0.11, 0.001); tone(t1 + 1.46, 190, 'sine', 0.003, 0.04, 0.006, 0.014);        // the end of the film snaps free
+      const t1 = c.currentTime + 0.3, r = c.createGain();
+      r.connect(out); reel = r;
+      teeth(t1, 56, r);
+      hiss(t1, 1.4, 1900, 3000, 2, 0.008, 0.2, r);
+      whine(t1, 1.42, 700, 820, 0.0055, r);
+      hiss(t1 + 1.46, 0.008, 3600, 3000, 3, 0.11, 0.001, r); tone(t1 + 1.46, 190, 'sine', 0.003, 0.04, 0.006, 0.014, r);        // the end of the film snaps free
     },
+    // A new roll is loaded: whatever is left of the old one running back is stilled.
+    newRoll() { if (reel && ac) { reel.gain.setTargetAtTime(0, ac.currentTime, 0.02); reel = null; } },
     // The lens has found its subject: two soft high notes.
     focusBeep() {
       const c = ensure(); if (!c) return;

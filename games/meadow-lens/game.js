@@ -28,51 +28,51 @@ const closeUp = p => p.isMacro || p.isPortrait;
 const ASSIGNMENT_SLOTS = [
   [
     { id: 'stealth', title: 'Stealth Perch', desc: 'Crouch (C) within 4 m of a perched butterfly, in natural light',
-      check: s => s.score > 0 && !s.uvOn && s.crouch && s.primary && s.primary.kind === 'butterfly' && s.perched && s.primary.dist <= 4.0 && !s.primary.isDistant },
+      check: s => s.counts && !s.uvOn && s.crouch && s.primary && s.primary.kind === 'butterfly' && s.perched && s.primary.dist <= 4.0 && !s.primary.isDistant },
     { id: 'steady', title: 'Steady Masterpiece', desc: 'Grade S or S+ on a creature while holding your breath (Right Click / B)',
-      check: s => s.score > 0 && s.steadyBreath && (s.grade === 'S' || s.grade === 'S+') },
+      check: s => s.counts && s.steadyBreath && (s.grade === 'S' || s.grade === 'S+') },
     { id: 'macro', title: 'Intimate Macro', desc: 'A living butterfly at Macro: so close that it fills the frame',
-      check: s => s.score > 0 && s.primary && s.primary.kind === 'butterfly' && s.primary.isMacro },
+      check: s => s.counts && s.primary && s.primary.kind === 'butterfly' && s.primary.isMacro },
   ],
   [
     { id: 'morpho', title: 'Electric Morpho', desc: 'Portrait (or closer) of a Blue Morpho',
-      check: s => s.score > 0 && s.primary && s.primary.name === 'Blue Morpho' && closeUp(s.primary) },
+      check: s => s.counts && s.primary && s.primary.name === 'Blue Morpho' && closeUp(s.primary) },
     { id: 'swallowtail', title: 'Royal Swallowtail', desc: 'Portrait (or closer) of a Swallowtail',
-      check: s => s.score > 0 && s.primary && s.primary.name === 'Swallowtail' && closeUp(s.primary) },
+      check: s => s.counts && s.primary && s.primary.name === 'Swallowtail' && closeUp(s.primary) },
     { id: 'peacock', title: 'Painted Wings', desc: 'Portrait (or closer) of a Peacock or a Monarch',
-      check: s => s.score > 0 && s.primary && (s.primary.name === 'Peacock' || s.primary.name === 'Monarch') && closeUp(s.primary) },
+      check: s => s.counts && s.primary && (s.primary.name === 'Peacock' || s.primary.name === 'Monarch') && closeUp(s.primary) },
   ],
   [
     { id: 'uv_bloom', title: 'Ultraviolet Bloom', desc: 'Close-Up (or closer) of a wildflower or Moon-Bell through the UV Lens (F)',
-      check: s => s.score > 0 && s.uvOn && s.primary && (s.primary.kind === 'flower' || s.primary.kind === 'moonbell') && closeUp(s.primary) },
+      check: s => s.counts && s.uvOn && s.primary && (s.primary.kind === 'flower' || s.primary.kind === 'moonbell') && closeUp(s.primary) },
     { id: 'uv_wing', title: 'Ultraviolet Wings', desc: 'Portrait (or closer) of a butterfly through the UV Lens (F)',
-      check: s => s.score > 0 && s.uvOn && s.primary && s.primary.kind === 'butterfly' && s.primary.uvReactive && closeUp(s.primary) },
+      check: s => s.counts && s.uvOn && s.primary && s.primary.kind === 'butterfly' && s.primary.uvReactive && closeUp(s.primary) },
     { id: 'foxglove_uv', title: 'Foxglove & UV', desc: 'Close-Up (or closer) of a Foxglove or Poppy through the UV Lens (F)',
-      check: s => s.score > 0 && s.uvOn && s.primary && (s.primary.name === 'Foxglove' || s.primary.name === 'Poppy') && closeUp(s.primary) },
+      check: s => s.counts && s.uvOn && s.primary && (s.primary.name === 'Foxglove' || s.primary.name === 'Poppy') && closeUp(s.primary) },
   ],
   [
     { id: 'night', title: 'Nocturne Lantern', desc: 'At Night (N): Close-Up of a glowing Moon-Bell, or Portrait of a butterfly through the UV Lens (F)',
-      check: s => s.score > 0 && s.isNight && s.primary && closeUp(s.primary) && (s.primary.kind === 'moonbell' || (s.primary.kind === 'butterfly' && s.uvOn)) },
+      check: s => s.counts && s.isNight && s.primary && closeUp(s.primary) && (s.primary.kind === 'moonbell' || (s.primary.kind === 'butterfly' && s.uvOn)) },
     { id: 'midnight', title: 'Midnight Mood', desc: 'Any photograph at Night (N) worth 220 points: the moonlit sky will do',
-      check: s => s.score > 0 && s.photoPts >= 220 && s.isNight },
+      check: s => s.counts && s.photoPts >= 220 && s.isNight },
     { id: 'night_wing', title: 'Moth-Hour Butterfly', desc: 'A butterfly at Night through the UV Lens (N + F), Mid-Shot or closer',
-      check: s => s.score > 0 && s.isNight && s.uvOn && s.primary && s.primary.kind === 'butterfly' && !s.primary.isDistant },
+      check: s => s.counts && s.isNight && s.uvOn && s.primary && s.primary.kind === 'butterfly' && !s.primary.isDistant },
   ],
   [
     { id: 'sky', title: 'Winged Hunter', desc: 'A Dragonfly, Barn Swallow or Fork-tailed Kite: any shot the lens can lock',
-      check: s => s.score > 0 && s.primary && (s.primary.kind === 'dragonfly' || s.primary.kind === 'swallow' || s.primary.kind === 'kite') },
+      check: s => s.counts && s.primary && (s.primary.kind === 'dragonfly' || s.primary.kind === 'swallow' || s.primary.kind === 'kite') },
     { id: 'motion', title: 'Wings in Motion', desc: 'A butterfly, bee or dragonfly on the wing, Mid-Shot or closer',
-      check: s => s.score > 0 && s.primary && ((s.primary.kind === 'butterfly' && !s.perched) || s.primary.kind === 'dragonfly' || s.primary.kind === 'bee') && !s.primary.isDistant },
+      check: s => s.counts && s.primary && ((s.primary.kind === 'butterfly' && !s.perched) || s.primary.kind === 'dragonfly' || s.primary.kind === 'bee') && !s.primary.isDistant },
     { id: 'pollinator', title: 'Meadow Pollinator', desc: 'Portrait (or closer) of a Bumblebee, Hoverfly, Brimstone or Small White',
-      check: s => s.score > 0 && s.primary && (s.primary.kind === 'bee' || s.primary.name === 'Brimstone' || s.primary.name === 'Small White') && closeUp(s.primary) },
+      check: s => s.counts && s.primary && (s.primary.kind === 'bee' || s.primary.name === 'Brimstone' || s.primary.name === 'Small White') && closeUp(s.primary) },
   ],
   [
     { id: 'gold', title: 'Golden Silhouette', desc: 'A creature or the Ancient Oak against the afternoon sun (☀ in the readout), natural light, 400 points',
-      check: s => s.score > 0 && s.photoPts >= 400 && s.backlight && !s.isNight && !s.uvOn && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && !s.primary.isDistant },
+      check: s => s.counts && s.photoPts >= 400 && s.backlight && !s.isNight && !s.uvOn && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && !s.primary.isDistant },
     { id: 'oak', title: 'Ancient Meadow Oak', desc: 'The whole Ancient Oak by day: Full Oak or Grand Canopy',
-      check: s => s.score > 0 && !s.isNight && s.primary && s.primary.id === 'oak' && closeUp(s.primary) },
+      check: s => s.counts && !s.isNight && s.primary && s.primary.id === 'oak' && closeUp(s.primary) },
     { id: 'thirds', title: 'Rule of Thirds', desc: 'Portrait (or closer) of a creature on a Rule-of-Thirds point, 700 points',
-      check: s => s.score > 0 && s.photoPts >= 700 && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && s.primary.kind !== 'landmark' && s.primary.compThird && closeUp(s.primary) },
+      check: s => s.counts && s.photoPts >= 700 && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && s.primary.kind !== 'landmark' && s.primary.compThird && closeUp(s.primary) },
   ],
 ];
 
@@ -380,6 +380,7 @@ export async function createMeadowLensGame(ctx) {
     // Counted with the page's GoatCounter: the first new roll loaded after one that has photos on it
     if (shots.length && !countedAgain && window.gcEvent) { countedAgain = true; window.gcEvent('meadow-lens-again'); }
     rollCounter++;
+    try { foley.newRoll(); } catch (_) { /* silent */ }
     activeAssignments = pickAssignments(rollCounter);
     shots = [];
     totalScore = 0;
@@ -765,7 +766,9 @@ export async function createMeadowLensGame(ctx) {
     // What T steps through: everything near the reticle, from left to right in the picture, so that the order stays
     // the same through a round of presses (it used to follow the pixel count, which changes with every wingbeat).
     const canLockTarget = c => c.retW >= 2.0 && c.dc <= 0.42;       // (as far from the middle as the lens locks by itself)
-    const lockable = candidates.filter(canLockTarget).sort((a, b) => a.sx - b.sx || (a.id < b.id ? -1 : 1));
+    const lockAll = candidates.filter(canLockTarget), lockable = lockAll.slice(0, 8);          // (the eight that rank highest: an animal is never left out for the flowers around it)
+    if (activeManualId && !lockable.some(c => c.id === activeManualId)) { const m = lockAll.find(c => c.id === activeManualId); if (m) lockable[lockable.length - 1] = m; }
+    lockable.sort((a, b) => a.sx - b.sx || (a.id < b.id ? -1 : 1));
 
     // The lock is taken by what I aim at: the best candidate within the middle of the frame, not one off in a corner.
     let primary = candidates.find(c => c.dc <= 0.42) || null;
@@ -961,6 +964,7 @@ export async function createMeadowLensGame(ctx) {
     const record = {
       title, score, photoPts, isUpgrade, grade, tags, metaLine, imgRaw, imgPinned,
       primary, perched, crouch: useCrouch, steadyBreath, backlight, isNight, uvOn: useUv, focal: Math.round(useFocal),
+      counts: score > 0 || !!(primary && est && est.status === 'dup'),        // (for an assignment: a subject that is on the roll already pays nothing, but the photograph is still one of it on the wing, or by night)
     };
 
     shots.push(record);
@@ -1301,7 +1305,7 @@ export async function createMeadowLensGame(ctx) {
       let hint = `${g} · ${tn}`;
       if (est.status === 'dup') hint = 'ON THE ROLL ALREADY (0 PTS)';
       else if (est.status === 'upgrade') hint = `UPGRADE +${est.upgradeDelta} (${g})`;
-      else if (primary.clipped) hint = `${g} · CENTER TO AVOID CLIP`;
+      else if (primary.clipped) hint = primary.dc < 0.3 && primary.boxPx > 500 ? `${g} · TOO BIG FOR THE FRAME: BACK UP OR ZOOM OUT` : `${g} · CUT BY THE EDGE: AIM AT IT`;
       else if (est.obstructed) hint = `${g} · PARTLY HIDDEN (${Math.round(primary.vis * 100)}% VISIBLE)`;
       else if (isOak) hint = primary.isMacro ? `${g} · ${tn}` : primary.isPortrait ? `${g} · ${tn} · CLOSER FOR THE GRAND CANOPY` : `${g} · ${tn} · CLOSER OR ZOOM IN FOR THE FULL OAK`;
       else if (primary.isDistant || primary.isMid) {
@@ -1544,6 +1548,7 @@ export async function createMeadowLensGame(ctx) {
     ctx.cam[1] = eye + Math.sin(swayT * 1.1) * 0.0025 * swayGain * Math.min(1, 50 / focal);       // (less with a long lens: close to a subject a millimetre is pixels)
 
     // Crouching or standing with a subject locked: the lens stays on the point it was aimed at while the eye moves.
+    if (aimId && (keys[4] || keys[5])) aimId = null;          // (Q and E are my own hand on the height: nothing is held for me)
     if (aimId && Math.abs(goalAlt - altOffset) < 0.004) { aimGrace -= dt; if (aimGrace <= 0) aimId = null; }      // (the lock is held for it until the eye has settled, and a moment more)
     if (aimHold > 0) {
       aimHold -= dt;
@@ -1551,7 +1556,7 @@ export async function createMeadowLensGame(ctx) {
       if (keys[4] || keys[5] || hd < 0.5 || Math.abs(goalAlt - altOffset) < 0.004) aimHold = 0;
       else {
         const want = Math.atan2(aimPt[1] - ctx.cam[1], hd);
-        ctx.cam[4] = Math.max(-1.25, Math.min(1.35, Math.max(aimPitch0 - 0.6, Math.min(aimPitch0 + 0.6, want))));
+        ctx.cam[4] = Math.max(-1.25, Math.min(1.35, Math.max(aimPitch0 - 0.3, Math.min(aimPitch0 + 0.3, want))));
       }
     }
     ctx.cam[3] += swayYaw; ctx.cam[4] += swayPitch;
@@ -1659,7 +1664,8 @@ export async function createMeadowLensGame(ctx) {
           foley.rustle(crouch);
           // keep the lens on what it is aimed at: the point at the subject's distance, straight ahead
           const p = lastHudEval && lastHudEval.primary;
-          if (p && p.dist < 14 && p.dist > 0.8) {
+          // (an animal I am stalking, a few metres off and in the middle: a flower at my feet threw the view into the sky)
+          if (p && p.kind !== 'flower' && p.kind !== 'moonbell' && p.kind !== 'landmark' && p.dist < 14 && p.dist >= 2 && p.dc <= 0.25 && moveSpeed < 2.5) {
             const f = ctx.camFwd;
             aimPt[0] = ctx.cam[0] + f[0] * p.dist; aimPt[1] = ctx.cam[1] + f[1] * p.dist; aimPt[2] = ctx.cam[2] + f[2] * p.dist;
             aimHold = 1.2; aimPitch0 = ctx.cam[4]; aimId = p.id; aimGrace = 0.4;

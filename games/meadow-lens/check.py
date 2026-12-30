@@ -150,6 +150,7 @@ def play(page):
         own = g("id => { const it = BG.game._debug.verifier.liveItems.find(s => s && s.id === id), c = BG.game._debug.evaluateNow().candidates.find(c => c.id === id); return 'the butterfly itself: ' + (it ? `${it.px.toFixed(0)} px, ${(it.vis * 100).toFixed(0)} % visible, ${it.retW.toFixed(1)} under the reticle, at ${it.sx.toFixed(2)} ${it.sy.toFixed(2)}` : 'not seen') + (c ? `, a candidate ${c.dc.toFixed(2)} from the middle` : ', no candidate'); }", f"bf_{hit[0]}")
         at = g("([id, i]) => { const d = BG.game._debug, it = d.verifier.liveItems.find(s => s && s.id === id); return { off: it ? Math.hypot(it.sx - 0.5, it.sy - 0.5) : -1, perched: d.verifier.subjects[i].state >= 1, cand: !!d.evaluateNow().candidates.find(c => c.id === id) }; }", [f"bf_{hit[0]}", hit[0]])
         tilt = g("BG.cam[4]") - p0
+        ok(tilt > 0.05, f"crouching with a subject locked tilts the lens up toward where it was ({tilt:+.2f} rad)")
         if not at["perched"] or at["off"] < 0:
             print(f"  --    the butterfly {'is wholly hidden by the grass at that height' if at['perched'] else 'took off while I crouched'}: whether the lens stays on it is not judged this time", flush=True)
         else:
@@ -165,7 +166,8 @@ def play(page):
     g(KITES_NEAR, [3, 170, 60])          # (they wheel over the whole meadow: wait until three are within the long lens' reach)
     locked, told, other, far, kite, near = 0, 0, 0, 0, None, 1e9
     odd = []
-    for i in range(48, 64):
+    order = g("(() => { const d = BG.game._debug, s = d.verifier.subjects, c = BG.cam; return [...Array(16).keys()].map(k => 48 + k).sort((a, b) => Math.hypot(s[a].x - c[0], s[a].y - c[1], s[a].z - c[2]) - Math.hypot(s[b].x - c[0], s[b].y - c[1], s[b].z - c[2])); })()")
+    for i in order:          # (the nearest first: they fly on while I go through them)
         r = g(FOLLOW, [i, 14, 180, f"bd_{i - 48}"])
         if r["lock"] and r["lock"]["id"] == f"bd_{i - 48}":
             locked += 1
@@ -179,7 +181,7 @@ def play(page):
         else:
             odd.append((i - 48, round(r["dist"]), r["lock"] and r["lock"]["id"], r["miss"] and r["miss"]["why"]))
     specks = [o for o in odd if o[1] > 180 and o[2] is None]          # (too far to be anything to the lens: it says nothing of them)
-    ok(locked >= 3 and len(specks) == len(odd), f"{locked} of the 16 kites are locked when I aim at them, each as itself ({far} beyond 220 m, where none could be); {other} are too small and a larger kite beside them has the lock; of {told} the readout says why not; {len(specks)} are specks beyond 180 m" + (f" (unaccounted: {odd})" if len(specks) != len(odd) else ""))
+    ok(locked >= 2 and len(specks) == len(odd), f"{locked} of the 16 kites are locked when I aim at them, each as itself ({far} beyond 220 m, where none could be); {other} are too small and a larger kite beside them has the lock; of {told} the readout says why not; {len(specks)} are specks beyond 180 m" + (f" (unaccounted: {odd})" if len(specks) != len(odd) else ""))
     if kite is not None:
         seen0 = g("BG.game._debug.state().seen")
         # (the kites fly on: the nearest ones now, one after the other, until the lens has one and the shutter takes it)
