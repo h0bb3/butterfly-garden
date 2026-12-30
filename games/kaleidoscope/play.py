@@ -46,6 +46,8 @@ def main():
         page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=60000)
         info = page.evaluate("JSON.stringify(BG.info || BG.error)")
         print("ready:", info)
+        if page.evaluate("!!BG.error"):
+            sys.exit(2)
         time.sleep(1.0)
         if a.title:
             page.screenshot(path=str(out / "title.png"))
@@ -96,7 +98,7 @@ def main():
                 errors.append("not optimized: " + ", ".join(slow))
         if heap:
             prof = heap.send("HeapProfiler.stopSampling")["profile"]
-            n = page.evaluate("BG.frameCount()") - hf0
+            n = max(page.evaluate("BG.frameCount()") - hf0, 1)
             by = {}
             def walk(node):
                 cf = node["callFrame"]
