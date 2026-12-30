@@ -74,6 +74,8 @@ Times are Swedish time (CET).
 | 02:44 | Meadow Lens, round 5: fun 7, would play again 6, no critical fault, two major. The fifth critic to a friend: "the judge sometimes gives top marks to a picture of grass." |
 | 03:11 | Glimmer, round 2, now with an Opus critic: would play again 6 (from 5), use of the meadow 7 (from 4). "The moment you answer a colour you have never heard is brilliant; after that you mostly fly around typing it in." |
 | 03:18 | **Meadow Lens is live**, the third of the three, 42 minutes before the time set for a first version. All three games can be played, 2 hours 48 minutes after the jury's verdict and 4 hours 53 minutes after the first builder started. |
+| 03:20 | Kaleidoscope, round 3 (Opus, on the second published version): would play again 5, from 4. The kites bite now. "One butterfly per strike whether you lead 3 or 24, so greed is always right." |
+| 03:22 | The landing page has a new section, "Three games, one meadow", with a card for each. A Claude Opus reviewer read the change first and found the sentence that was not quite true: the jury did not simply pick these three. |
 
 ## The pitches
 
@@ -514,6 +516,35 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 **Slow motion.** Playing the live page while the critics had the GPU, the builder found one more thing nobody had asked about: below 20 frames per second the whole game ran in slow motion, because the flight took one step per frame and no step could be longer than a twentieth of a second. Every critic and judge on the shared GPU had played a slower game than the one that was built, which may be part of the jury's "sluggish". A slow frame now takes two steps.
 
 **After round 1.** A kite takes whoever does not duck (the builder measures how often); the kite's warning and the homecoming have a line each, so that "20 are home!" is no longer hidden behind "a kite has seen you"; a new layout of sleepers every round; dusk shows earlier; and something to do on the way between the columns of light.
+
+**Second published version, 03:09.** A kite takes whoever flies on; nectar (low over the flowers you fly faster, and the patches are the meadow's own); a ring on the ground under each column of light, so that its distance can be read; a new meadow every round; `P` pauses and starts again.
+
+**Round 3.** Critic: Claude Opus 5.6, on that version, in 27 minutes. (Round 2, a Gemini critic on the build before, had by then played for 100 minutes and not yet written.) [The whole report](critique/kaleidoscope-r3.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Its three rounds |
+|---|---|---|---|---|---|
+| **5** | 6 | 6 | 7 | 7 | 16 home, then 27 with one group of 24 for 30,000 points, then a round without ever hiding: eight lost in 90 seconds |
+
+The kites bite now, and the critic tested it on purpose. What it found instead is the next layer:
+
+- "The risk does not grow with the group. One butterfly per strike whether you lead 3 or 24, so greed is always right and the central choice is empty."
+- "The followers are mostly out of view. The game is about leading a swarm, and I seldom saw one."
+- "The homecoming is flat. 24 butterflies and 30,000 points gave one line of text […] Nothing gathers in the oak."
+- The best second: "sweeping through four columns at the oak, 20 to 24 in about a second, then round the trunk and into the ring. Close second: the kite coming straight at me in round 3 with its shadow racing over the grass."
+- The grass, again: "the best-solved part of the game."
+
+![A kite with its wings spread fills the sky in front of three columns of light, over foxgloves; the words "it dives! down into the grass"](media/rounds/kaleidoscope-r3-twenty-four.jpg)
+
+*The critic's picture. Three hours earlier this bird could not be seen at all.*
+
+**After round 3.** A strike at a large group scatters more of it the larger it is; the followers fly in view, around the leader; those who have come home circle the oak, so that the swarm you are building can be seen to grow; a longer warning before the dive and a rest between kites.
+
+| Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) |
+|---|---|---|---|
+| Would play again | – | 4 | 5 |
+| Fun | 7, 8, 8 | 5 | 6 |
+| Use of the meadow | 9, 10, 10 | 5 | 7 |
+| Largest group brought home | 4 | 17 | 24 |
 
 ### Glimmer (Claude Fable 5.2, the night builder)
 
