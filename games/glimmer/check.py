@@ -151,9 +151,47 @@ def play(page, name):
         wait(page, 1.2)
 
 
+def uncovered(cdp, warm, played):
+    """Print what the play ran of the functions the warm-up called every step, and the warm-up never did."""
+    def chars(fn, size):          # per character: how often it ran (inner ranges come after the outer ones)
+        c = [0] * size
+        for r in fn["ranges"]:
+            c[r["startOffset"]:r["endOffset"]] = [r["count"]] * (r["endOffset"] - r["startOffset"])
+        return c
+    print("ran in the play, never in the warm-up")
+    n = 0
+    for sc in played:
+        before = next((x for x in warm if x["scriptId"] == sc["scriptId"]), None)
+        if not before:
+            continue
+        src = cdp.send("Debugger.getScriptSource", {"scriptId": sc["scriptId"]})["scriptSource"]
+        old = {(f["ranges"][0]["startOffset"], f["ranges"][0]["endOffset"]): f for f in before["functions"]}
+        for f in sc["functions"]:
+            lo, hi = f["ranges"][0]["startOffset"], f["ranges"][0]["endOffset"]
+            g = old.get((lo, hi))
+            if not g or g["ranges"][0]["count"] < 1000 or hi - lo == len(src):
+                continue
+            was, now = chars(g, len(src)), chars(f, len(src))
+            inner = [(k["ranges"][0]["startOffset"], k["ranges"][0]["endOffset"]) for k in sc["functions"] if lo < k["ranges"][0]["startOffset"] and k["ranges"][0]["endOffset"] <= hi]
+            i = lo
+            while i < hi:
+                if now[i] > 0 and was[i] == 0 and not any(x <= i < y for x, y in inner):
+                    j = i
+                    while j < hi and now[j] > 0 and was[j] == 0:
+                        j += 1
+                    if src[i:j].strip(" \n;{}()"):
+                        n += 1
+                        print(f"  {f['functionName'] or '(anonymous)'} +{i - lo}: {' '.join(src[i:j].split())[:230]}")
+                    i = j
+                else:
+                    i += 1
+    print(f"  {n} piece{'s' if n != 1 else ''}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--live", action="store_true")
+    ap.add_argument("--cover", action="store_true", help="list the code of the per-frame functions that the play ran and the warm-up's rehearsal did not (best with a --dev build): V8 throws optimized code away at such a branch")
     a = ap.parse_args()
     print("logic")
     r = subprocess.run(["node", str(ROOT / "games/glimmer/logic.test.mjs")], capture_output=True, text=True)
@@ -174,10 +212,19 @@ def main():
                 ctx = b.new_context(viewport={"width": w, "height": h})
                 block_analytics(ctx)
                 page, errors = ctx.new_page(), []
+                cdp = None
+                if a.cover and w == 1440:
+                    cdp = ctx.new_cdp_session(page)
+                    cdp.send("Profiler.enable")
+                    cdp.send("Debugger.enable")
+                    cdp.send("Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
                 start(page, base + "?seed=11", errors)
                 ok(page.evaluate("BG.ready && !BG.error"), f"{name}: ready")
                 if w == 1440:
+                    warm = cdp.send("Profiler.takePreciseCoverage")["result"] if cdp else None
                     play(page, name)
+                    if cdp:
+                        uncovered(cdp, warm, cdp.send("Profiler.takePreciseCoverage")["result"])
                 else:
                     page.keyboard.press("Enter")
                     wait(page, 2)
