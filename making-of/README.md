@@ -87,6 +87,7 @@ Times are Swedish time (CET).
 | 04:48 | Kaleidoscope, fifth version live: those brought home fly out in front of you. |
 | 05:00 | Kaleidoscope, round 6: would play again 6, fun 7. The homecoming is "the best feeling in the game", and "over in about a second". |
 | 05:03 | Glimmer, round 4: would play again 6, a point under round 3, on a better build. Two critics of the same model differ by a point. |
+| 05:09 | Meadow Lens, round 8: **would play again 7**, after five sixes in a row. The camera still sometimes disagrees about what is in the picture. The builder is already rebuilding that part from the ground: the game will read off the picture itself which thing each pixel belongs to. |
 
 ## The pitches
 
@@ -467,12 +468,12 @@ No critical fault for the first time: the camera and the card now agree. The cri
 
 Fun is up to 7 and the faults are down to two major ones, and the fifth critic's sentence to a friend is still the first critic's.
 
-| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 | Round 7 |
-|---|---|---|---|---|---|---|---|---|
-| Would play again | – | 5 | 5 | 6 | 6 | 6 | 6 | 6 |
-| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 | 7 | 7 |
-| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 | 9 | 9 |
-| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 | 1 + 4 | 0 + 4 |
+| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 | Round 7 | Round 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| Would play again | – | 5 | 5 | 6 | 6 | 6 | 6 | 6 | 7 |
+| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 | 7 | 7 | 7 |
+| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 | 9 | 9 | 9 |
+| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 | 1 + 4 | 0 + 4 | 0 + 4 |
 
 The jury gave more for fun than any critic has. The jury played each game for a few minutes; a critic plays three whole rolls and is asked whether it would play a fourth.
 
@@ -513,7 +514,15 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 
 *The seventh critic's last frame: a bumblebee, scored as a cornflower, 140 points.*
 
-Seven critics, seven versions, and the sentence to a friend has not changed since the jury: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer, and "would play again" went from 5 to 6 and stayed.
+**Round 8.** An eighth critic, on the build after version 7. [The whole report](critique/meadow-lens-r8.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **7** | 7 | 6 | 6 | 9 | none critical, 4 major |
+
+The first 7 for Meadow Lens. The sentence to a friend is the same one, with the weight moved to its first half: "You crawl through a gorgeous meadow holding your breath to photograph butterflies, and when one lets you get within two metres it's wonderful, as long as the camera agrees that the butterfly is what you're photographing." Change first: "make the lock follow the reticle and prefer animals over flowers, and make the shutter score exactly what the label says at the click."
+
+Eight critics, eight versions, and the sentence to a friend has not changed since the jury: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer; "would play again" went from 5 to 6, stayed there for five rounds, and reached 7 in the eighth.
 
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
 
