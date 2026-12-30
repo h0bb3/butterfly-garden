@@ -345,16 +345,19 @@ const game = {
   control(cam, ctx) {
     const dt = ctx.dt, live = GS[9];
     TICK[0] = ctx.time;
-    if (!live) rehearse(cam, ctx);
     if (PAUSE[0]) {                                   // the night waits: its clock stands still (GT[10] is how long it has waited), nothing moves
+      if (!live) rehearse(cam, ctx);
       GT[10] += dt; hold(cam);
       for (let e = 0; e < EVN[0]; e++) if (EVQ[e] === 9 || EVQ[e] === 1 || EVQ[e] === 5) { PAUSE[0] = 0; hush(0); if (live) show('menu', false); break; }
       EVN[0] = 0;
       return;
     }
     const t = ctx.time - GT[10];
+    // (the flight step comes before the rehearsal: in the warm-up the engine has just put the camera into the trunk, a boulder or
+    // beyond the edge, and flyStep() has to meet each of them there, or it is thrown away the first time the player bumps into one)
     flyStep(cam, ctx, live && (!GS[0] || GS[5] === 2));
     GT[7] = t;
+    if (!live) rehearse(cam, ctx);
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]);
     const rx = Math.cos(cam[3]), rz = Math.sin(cam[3]), ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;      // right, up
     const th = 0.65, ta = th * ctx.width / ctx.height;     // the picture's half height and half width at one metre (62 degrees, and a little more: a glow is wide)
@@ -605,7 +608,7 @@ const game = {
     ctx.NS[0] = ctx.NS[1] = 1; ctx.sense = 0.14;
     place(cam);
     EVN[0] = 0; HELD.fill(0); GS[9] = 1; GS[8] = 7;
-    window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, rule, R2, now: () => GT[7], tick: () => TICK[0], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
+    window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, rule, R2, fn: { control: game.control, flyStep, rehearse }, now: () => GT[7], tick: () => TICK[0], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
     el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(); text('clk', '0:00');
     html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>P</b> pause &nbsp; <b>M</b> sound');
     title();
