@@ -2,7 +2,7 @@
 
 A log of how three games were made on top of [Butterfly Meadow](../README.md) in a night and a day, kept while it happened. It is raw material for a film: times, pitches, pictures, the jury's words, what went wrong.
 
-**The brief (29 December 2026, evening).** The meadow's owner wanted three playable games by the next day, and did not want to choose them himself: a jury or some other fair way should. And the process should be written down, because it may become a film.
+**The brief (29 December 2026, evening).** The meadow's owner wanted three playable games by the next day, and did not want to be the one to choose them: a jury or some other fair way should. And the process should be written down, because it may become a film.
 
 **The rules we set.**
 
@@ -36,7 +36,7 @@ Times are Swedish time (CET).
 | 22:27 | A Codex builder is put on the board, but cannot start: the laptop it should run on has under 10 GB of disk left, and a clean-up is still running. |
 | 22:32 | First shared piece: the engine lets a game take over the camera (`start(factories, game)`), and the build takes a game's own shaders and page. |
 | 22:42 | Gemini commits two playable prototypes, 17 minutes after the first builders started. |
-| 22:44 | Gemini's two previews are live. It then asks the owner which one he wants. |
+| 22:44 | Gemini's two previews are live. It then asks the owner which one to go on with. |
 | 22:48 | Change of plan: the owner will not choose. A producer is started to run a jury. Gemini's question is withdrawn. |
 | 22:49 | The laptop has room again (19.9 GB free); the Codex builder starts, 24 minutes after the others. Its own log: "Started from the same scene. Could its wind make a sport and its perches deal a hand?" |
 | 22:52 | The night builder's two previews are live (Glimmer, Echo Light). Gemini's pitch arrives, the first. |
@@ -717,7 +717,7 @@ The first 7 for "would play again" in any round of the three games.
 ## Bloopers
 
 - **The disk was full.** The Codex builder could not start with the others: the machine it runs on had under 10 GB of disk left, and the fleet refuses to start agents there below that. A clean-up agent freed space, and Codex started 24 minutes after the others with the same deadline. It pitched 20 minutes later.
-- **Asking the one person who did not want to be asked.** Gemini finished first by a wide margin, and immediately asked the owner to pick one of its two games. The whole point of the evening was that he would not pick.
+- **Asking the one person who did not want to be asked.** Gemini finished first by a wide margin, and immediately asked the owner to pick one of its two games. The whole point of the evening was that the owner would not pick.
 - **A portrait of bark** (Gemini, Meadow Lens). In the first test run the moon-bell scanner forgot to sort by distance and kept only the 28 flowers farthest away. Asked for a moon-bell close-up, the camera fell back on a Blue Morpho by the oak and took "an artistic photo of 60 % tree trunk", which the game graded A, 744 points, and labelled *Ox-Eye Daisies*. Right after that the viewfinder "proudly locked *RARE MOON-BELL · 1.9 m* on a cornflower".
 - **The radioactive UFO oak** (Gemini, Zephyr Shepherd). The first GPU run crashed because a struct field was called `meta`, a reserved word in WGSL. When it compiled, the wind ribbons looked like fluorescent tubes, and the night bloom turned the updraft rings around the oak into "a massive cyan UFO".
 - **The nuclear dawn** (night builder, Echo Light). The lights in the night games are not lamps: they multiply what is already drawn. "It looked wonderful in the dark, until the first win: dawn came, nine glow-worms multiplied the daylight, and the meadow burnt white."
