@@ -70,6 +70,7 @@ Times are Swedish time (CET).
 | 02:14 | **Kaleidoscope is live**, the first of the three, 1 hour 44 minutes after the verdict. |
 | 02:30 | Meadow Lens, round 4: 6 of 10 again, but no critical fault left. The critic's best picture of a Blue Morpho scored 0, and the critic worked out why from the numbers on the cards. |
 | 02:35 | Kaleidoscope, round 1, after 90 minutes of play: the Gemini critic would play again at 4 of 10. It brought home 17 butterflies in one group, and no kite ever took one: "all the tension leaks out after ten minutes". The fix was already in the next build. |
+| 02:38 | **Glimmer is live**, the second of the three. |
 
 ## The pitches
 
@@ -498,6 +499,12 @@ The jury gave more for fun than any critic has. The jury played each game for a 
 - The rings that were to make the pairs findable cannot be seen from where you fly: "At normal flight altitude the tall grass completely obscures the rings". The critic learnt to climb and look down.
 - A fourth night? "Very little that Round 1–3 didn't already give. Rules already started repeating by Night 3".
 - Change first: "Make talking pairs clearly discoverable from flight height and responsive in-world".
+
+**First published, 02:38.** After round 1: a pair glows over its ring, so that it can be seen from flying height, and the notebook says when you are near enough to be listening; the firefly you answer is one you look at. The producer opened the live page: the green pair was talking under the oak four seconds into the night.
+
+![Night under the oak: a pool of green light in the grass with two fireflies in it, a notebook in the corner with the first call and its answer](media/build/glimmer-first-live.jpg)
+
+*The first published version, from the public site: the green pair in its pool of light, and the notebook's first line.*
 
 *The rounds follow here as they come in.*
 
