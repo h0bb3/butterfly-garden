@@ -80,6 +80,7 @@ Times are Swedish time (CET).
 | 03:48 | Kaleidoscope, third version live: a kite now scatters a fifth of a large group, and the followers fly where you can see them. |
 | 03:55 | Glimmer, second version live: the call is read off the firefly's light, and the box writes it only the second time. |
 | 03:57 | Kaleidoscope, round 4: would play again 6, fun 7. 47 butterflies home in one round. "The best moment of the game ends behind my back." |
+| 04:09 | Glimmer, round 3: **would play again 7**, fun 8, the first 7 of the night. "After the first green I nearly always tried the light first." |
 
 ## The pitches
 
@@ -646,6 +647,33 @@ Use of the meadow went from 4 to 7 and "would play again" from 5 to 6.
 - The first critic's main fault is still there in another form. Firefly or box? "The box, every time: 21 lone fireflies and 11 questions from the old one. I never read a call off the light and used it." The builder had made the player look at the firefly; the call is still written out in a box under it. "The game never gave me a reason to try."
 - "Nothing ever threatened me."
 - Change first: "take the call out of the box (or make it a help you switch on, or that comes only after a missed call), so that you have to watch the firefly."
+
+**Second published version, 03:55.** What round 2 asked for first: a call is read off the firefly's light, and the box writes it only the second time it is flashed; an answer given from the light alone is worth 20 more. A second review by the GPT reviewer came first: nothing of a call may be written before it has been flashed. `P` pauses the night.
+
+**Round 3.** Critic: a new Claude Opus 5.6, on that version. Three nights, all to dawn. [The whole report](critique/glimmer-r3.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Its three nights |
+|---|---|---|---|---|---|
+| **7** | 8 | 6 | 7 | 8 | 1119, 1415 and 1327 points; five wrong answers in all |
+
+The first 7 for "would play again" in any round of the three games.
+
+- To a friend: "You are a firefly who cracks a new Morse-like language every night, and the best moment is answering a colour you have never heard."
+- Light or box, the question two critics had answered with "the box, every time": "After the first green I nearly always tried the light first." And the choice it makes: "Answer now from the light (+20) or wait about 5 s for the written call. Real every time."
+- The best second: "night 1, when violet's second example killed my theory and the real rule fell into place".
+- The worst fault is of a new kind, one that only a player who looks can meet: the old firefly's flicker of joy "runs into its next call and hides the first flash or more. […] It punishes exactly the players who read the light."
+- Still: "flowers and animals play no part in the rules."
+
+![The end card "Dawn": two stars of three, 1119 points, with a line for each part of the score, "3 calls read off the light +60" among them, and the night's rules written out](media/rounds/glimmer-r3-dawn.jpg)
+
+*The critic's first dawn. The line "3 calls read off the light" is 80 minutes old.*
+
+| Glimmer | Jury | Round 1 (Gemini) | Round 2 (Opus) | Round 3 (Opus) |
+|---|---|---|---|---|
+| Would play again | – | 5 | 6 | 7 |
+| Fun | 6, 8, 9 | 7 | 7 | 8 |
+| Use of the meadow | 8, 9, 9 | 4 | 7 | 8 |
+| Where the critic read the call | – | the box | the box | the light |
 
 *The rounds follow here as they come in.*
 
