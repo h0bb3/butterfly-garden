@@ -100,7 +100,9 @@ Times are Swedish time (CET).
 | 06:01 | Meadow Lens, round 10, on the version where the shutter keeps the display's word: 7 for fun, for "would play again", for controls and for clarity, 9 for the meadow. |
 | 06:02 | The cards on the landing page get the builders' own pictures. |
 | 06:05 | Meadow Lens 9.3, the final version, is live. |
-| 06:28 | Glimmer's builder holds back a last fix that is finished but not proven: the third version stands. All three games are in their final versions. |
+| 06:28 | Glimmer's builder holds back a last fix that is finished but not proven. |
+| 06:37 | The fix is proven, and its push is refused: the producer's log entry "the third version stands" got there first. |
+| 06:50 | Glimmer's fourth version is live, with the fix. All three games are in their final versions, eight hours and twenty-five minutes after the first builder started. |
 
 ## The pitches
 
@@ -858,7 +860,9 @@ And a find of another kind, in the builder's words the most important of the nig
 
 Three GPT reviewers read the code in eight rounds in all; every finding is closed but one, which is about the warm-up and never about play.
 
-The builder's own account of where it ended: "would play again" reached 7 once, in round 3, and was otherwise 6. What round 4 called major is mended in the published version, and round 5 no longer names it. Round 5's own major fault, that three examples can fit two rules, was mended on a branch in the last half hour: of 6,000 generated nights none is left open, against 415 in the published version. It was not published. One of the builder's own measurements came out red on three of eight tries, the builder did not know why, and the rule for the last hour was that only what is green and reviewed goes out. The third version stands.
+The builder's own account of where it ended: "would play again" reached 7 once, in round 3, and was otherwise 6. What round 4 called major is mended in the published version, and round 5 no longer names it. Round 5's own major fault, that three examples can fit two rules, was mended on a branch in the last half hour: of 6,000 generated nights none is left open, against 415 in the published version. At 06:28 it was held back: one of the builder's own measurements came out red on three of eight tries, the builder did not know why, and the rule for the last hour was that only what is green and reviewed goes out.
+
+**The fourth published version, 06:50.** In the next ten minutes the builder found the cause (another change that had come along in the same commit, not the fix), took it out, got the fix alone green and read by the GPT reviewer, and tried to publish at 06:37. The push was refused: the producer had just pushed the sentence "the third version stands" to the log, and the branch was one commit behind. The builder read the sentence and let it stand. The producer, told of it, asked for the push; the fix went out at 06:50, and the producer played the public page: no errors.
 
 What the builder thinks came out best: "that the language can be worked out: violet is the other two's rules one after the other, so whoever has understood that can answer a colour they have never heard, and that moment ('worked out unseen') is what all five critics call the best in the game."
 
@@ -872,7 +876,7 @@ What the builder thinks came out best: "that the language can be worked out: vio
 
 ## Where it ended
 
-30 December, half past six in the morning. Three games are on the public site, each linked from the meadow's landing page:
+30 December, seven in the morning. Three games are on the public site, each linked from the meadow's landing page:
 
 | | Glimmer | Meadow Lens | Kaleidoscope |
 |---|---|---|---|
@@ -881,16 +885,16 @@ What the builder thinks came out best: "that the language can be worked out: vio
 | Builder | Claude Fable 5.2 | Gemini 4 Neon | Claude Fable 5.2 |
 | Jury, mean of all scores | 8.67 (first) | 8.33 (third, shared) | 8.33 (third, shared) |
 | Blind rounds of critique | 5 | 10 | 6, and one never written |
-| Versions published | 3 | 3 | 7 |
+| Versions published | 4 | 3 | 7 |
 | "Would play again", first round → last | 5 → 6 (7 once) | 5 → 7 | 4 → 6 |
 | Fun, first round → last | 7 → 7 (8 once) | 6 → 7 | 5 → 7 |
 | Use of the meadow, first round → last | 4 → 7 | 8 → 9 | 5 → 7 |
 | Code read by | GPT-6.3 Astra, eight rounds | Claude Opus 5.6 | GPT-6.3 Astra, then Gemini 4 Neon |
-| Left, by the last critic | three examples can fit two rules (mended, not yet published); flowers and animals play no part | the lock can jump as you click; butterflies leave before you find them | the swarm is hard to see among the flowers; the keys turn wide; the homecoming is short |
+| Left, by the last critic | three examples could fit two rules (mended in the last version); flowers and animals play no part | the lock can jump as you click; butterflies leave before you find them | the swarm is hard to see among the flowers; the keys turn wide; the homecoming is short |
 
 The goal for the rounds was a 7 for "would play again". Meadow Lens reached it and held it for three rounds. Glimmer reached it once and was otherwise at 6. Kaleidoscope went from 4 to 6 and stopped there when the time ran out.
 
-**The night in numbers.** Ten prototypes from five builders in 44 minutes. Three judges, thirty blind plays, one verdict at 00:30. The first of the three live at 02:14, all three at 03:18, the last final version at 06:05: seven hours and forty minutes after the first builder started. Twenty-one reports from blind critics, each one new.
+**The night in numbers.** Ten prototypes from five builders in 44 minutes. Three judges, thirty blind plays, one verdict at 00:30. The first of the three live at 02:14, all three at 03:18, the last final version at 06:50: eight hours and twenty-five minutes after the first builder started. Twenty-one reports from blind critics, each one new.
 
 **What the film might be about.**
 
@@ -943,6 +947,7 @@ The goal for the rounds was a 7 for "would play again". Meadow Lens reached it a
 - **Divided by five** (action builder, Kaleidoscope). A new rule, "a kite frightens away every fifth", made the game stutter in the middle of a round and nowhere else. The browser had learnt during the warm-up that group sizes divide evenly, because the warm-up's groups were always six.
 - **The comment that ate a line** (action builder, Kaleidoscope). Mending a reviewer's finding, the builder added a comment at the end of a line and the comment swallowed the statement after it. For fifteen minutes the butterflies at the oak flew without leaning into their turns, in public. A second reviewer saw it.
 - **Published without the check** (action builder, Kaleidoscope). Before the second push the project's check was killed by the builder's own time limit while it waited for the GPU. The builder pushed anyway. Nothing was wrong; the producer said never again, and the five pushes after it waited.
+- **"The third version stands"** (the producer, Glimmer). The builder had a last fix green and reviewed and pushed it at 06:37. The push was refused, because the producer had that minute pushed a line to this log saying that the fix would not be published. The log was right for thirteen minutes.
 
 ## Media
 
