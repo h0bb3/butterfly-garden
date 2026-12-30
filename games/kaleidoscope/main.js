@@ -374,7 +374,7 @@ function over() {
   const best = DEMO ? was : Math.max(was, pts);   // (the game flying itself does not set the player's best)
   if (!DEMO && best > was) try { localStorage.setItem('bm-kaleidoscope', best); } catch (e) {}     // (a full or closed store must not keep the end screen away)
   if (document.pointerLockElement) document.exitPointerLock();
-  hud.style.opacity = 0; C.sense = 1;
+  hud.style.opacity = 0; hud.style.visibility = 'hidden'; C.sense = 1;
   const name = home >= 45 ? 'a kaleidoscope' : home >= GOAL ? 'a swarm' : home >= 8 ? 'a flutter' : 'a few';
   msg.innerHTML = `Night has fallen. ${home >= GOAL ? 'They are home.' : S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${home < GOAL ? ' (' + GOAL + ' make a swarm)' : home < 45 ? ' (45 make a kaleidoscope)' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group ${S[5]} &middot; ${S[7]} lost to the kites`;
   extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div>';
@@ -479,7 +479,8 @@ const game = {
   },
   begin(cam, ctx) {
     S[6] = 0; IN.fill(0); EV[0] = 0; ctx.NS[0] = ctx.NS[1] = 0;
-    reset(); S[0] = 0; CNT[0] = 0; flash.style.opacity = 0; ctx.sense = 1;
+    reset(); S[0] = 0; CNT[0] = 0; flash.style.opacity = 0; flash.textContent = ''; ctx.sense = 1;
+    showHud(ctx); hud.style.visibility = 'hidden';          // (the warm-up's numbers are not on the page, not even unseen)
     $('nm').textContent = 'Kaleidoscope';
     msg.innerHTML = `Butterflies sleep in the meadow. Wake them, and lead them home to the oak before night: ${GOAL} make a swarm.`;
     extra.innerHTML = `<table><tr><td>Space &middot; left button</td><td>beat your wings: fly on, climb, rise out of the grass</td></tr><tr><td>let go</td><td>glide</td></tr><tr><td>Shift &middot; right button</td><td>fold your wings and dive, into the grass</td></tr><tr><td>mouse &middot; A D &middot; arrows</td><td>steer</td></tr></table>
@@ -506,7 +507,7 @@ function go() {
   clearTimeout(again);
   S[0] = 1; S[10] = 0;
   $('keys').innerHTML = (STEP ? 'step mode: time moves only while a key is held (hold G to let it pass) &nbsp;·&nbsp; ' : DEMO ? 'demo: the game is flying itself &nbsp;·&nbsp; ' : '') + '<b>Space</b> beat wings &nbsp;·&nbsp; <b>let go</b> glide &nbsp;·&nbsp; <b>Shift</b> dive into the grass &nbsp;·&nbsp; <b>mouse, A D, arrows</b> steer &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> sound';
-  ov.style.opacity = 0; ov.style.visibility = 'hidden'; hud.style.opacity = 1; C.sense = 0.4;
+  ov.style.opacity = 0; ov.style.visibility = 'hidden'; hud.style.opacity = 1; hud.style.visibility = ''; C.sense = 0.4;
   if (!DEMO) sound();                             // (go() by the demo's timer is no gesture: the first key or click makes the sound)
   const p = canvas.requestPointerLock && canvas.requestPointerLock();
   if (p && p.catch) p.catch(() => {});
