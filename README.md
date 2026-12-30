@@ -4,6 +4,12 @@ A real-time WebGPU fantasy meadow seen through the senses of a butterfly. It has
 
 **Live:** https://h0bb3.github.io/butterfly-garden/ (landing page) · straight into the scene: https://h0bb3.github.io/butterfly-garden/meadow.html (Chrome or Edge, WebGPU required)
 
+**Three games in the meadow** (each a single file, built on the scene without changing it; keyboard and mouse, no phones; sources and built page in `games/<name>/`):
+[Glimmer](https://h0bb3.github.io/butterfly-garden/games/glimmer/), a puzzle by night: learn the fireflies' language of flashes ·
+[Meadow Lens](https://h0bb3.github.io/butterfly-garden/games/meadow-lens/), a photo safari with a long lens ·
+[Kaleidoscope](https://h0bb3.github.io/butterfly-garden/games/kaleidoscope/), a flight with a swarm of butterflies, under the hunting kites.
+They were chosen from ten prototypes built in one evening, on the scores of a blind jury of three AI models and a rule against two of the same kind; how it went is in [making-of/](making-of/README.md).
+
 | Key | Action |
 |---|---|
 | Click | Lock the mouse and fly |

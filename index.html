@@ -117,6 +117,21 @@ h2 em{color:var(--gold)}
 .gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:40px 20px 16px;font:italic 400 19px/1.2 var(--serif);
   background:linear-gradient(transparent,rgba(5,8,5,.72));opacity:.92}
 
+/* games */
+.games{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:60px}
+.game{display:block;border-radius:22px;overflow:hidden;color:inherit;text-decoration:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.08)}
+.game.r{transition:opacity 1s ease,transform 1s cubic-bezier(.2,.7,.2,1),border-color .35s}
+.game:hover,.game:focus-visible{border-color:rgba(243,207,122,.45)}
+.game img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#141a12}
+.game div{padding:24px 26px 28px}
+.game small{font:600 11px/1.3 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--gold)}
+.game h3{font:400 28px/1.15 var(--serif);margin:.4em 0 .35em}
+.game p{margin:0;color:var(--muted);font-size:16px}
+.madeby{margin:34px 0 0;color:var(--dim);font-size:15px;max-width:640px}
+.madeby a{color:var(--muted);text-underline-offset:3px}
+#games{scroll-margin-top:64px}
+
 /* reel */
 .reel{display:grid;grid-template-columns:auto 1fr;gap:clamp(40px,7vw,100px);align-items:center}
 .phone{position:relative;width:min(340px,78vw);aspect-ratio:9/16;border-radius:38px;padding:10px;background:linear-gradient(160deg,#3a3f33,#15190f);
@@ -159,6 +174,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
 @media (max-width:900px){
   .senses{grid-template-columns:1fr}
   .controls{grid-template-columns:1fr;gap:44px}
+  .games{grid-template-columns:1fr}
   .gallery{grid-template-columns:1fr 1fr;grid-auto-rows:44vw}
   .gallery figure:nth-child(n){grid-column:span 2;grid-row:span 1}
 }
@@ -187,7 +203,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
       <a class="btn btn--ghost" href="https://github.com/h0bb3/butterfly-garden">View the source</a>
     </div>
-    <p class="direct">Or try a <a href="meadow.html?fly" data-goatcounter-click="landing: guided flight (top)">guided flight</a> or a <a href="meadow.html?night" data-goatcounter-click="landing: moonlit night (top)">moonlit night</a></p>
+    <p class="direct">Or try a <a href="meadow.html?fly" data-goatcounter-click="landing: guided flight (top)">guided flight</a>, a <a href="meadow.html?night" data-goatcounter-click="landing: moonlit night (top)">moonlit night</a> or <a href="#games" data-goatcounter-click="landing: to the games (top)">one of three games</a></p>
     <div class="gpu" id="gpu"><b></b><span>Checking for WebGPU…</span></div>
     <a class="film" href="#reel" data-goatcounter-click="landing: no WebGPU, to the film">Watch the 40-second film instead</a>
   </div>
@@ -247,6 +263,20 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
     </div>
   </section>
 
+  <section style="padding-top:0" id="games">
+    <div class="wrap">
+      <p class="kicker r">New: play in the meadow</p>
+      <h2 class="r">Three <em>games</em>, one meadow</h2>
+      <p class="intro r">The same oak, the same grass, the same wind, and three different things to do there. Each is a single file that opens in a desktop browser with WebGPU, like the meadow itself, and is played with keyboard and mouse.</p>
+      <div class="games">
+        <a class="game r" href="games/glimmer/" data-goatcounter-click="landing: game glimmer"><img src="games/card-glimmer.jpg" alt="Night under the oak: two fireflies talk in a pool of green light, and a notebook keeps their first call and answer" width="960" height="540" loading="lazy"><div><small>A puzzle by night</small><h3>Glimmer</h3><p>Watch the fireflies until you understand their flashes, then answer one in its own language.</p></div></a>
+        <a class="game r" href="games/meadow-lens/" data-goatcounter-click="landing: game meadow-lens"><img src="games/card-meadow-lens.jpg" alt="A Blue Morpho on a buttercup, framed in a camera's viewfinder, with the photo just taken in the corner, graded S+" width="960" height="540" loading="lazy"><div><small>A photo safari</small><h3>Meadow Lens</h3><p>Twelve frames, a long lens and six assignments. Bring home the picture you would keep.</p></div></a>
+        <a class="game r" href="games/kaleidoscope/" data-goatcounter-click="landing: game kaleidoscope"><img src="games/card-kaleidoscope.jpg" alt="Three butterflies low over the grass, the oak and its ring of light ahead, and a kite, the bird, diving" width="960" height="540" loading="lazy"><div><small>A flight with a swarm</small><h3>Kaleidoscope</h3><p>Wake the sleeping butterflies and lead them home to the oak, through the grass, under the hunting kites.</p></div></a>
+      </div>
+      <p class="madeby r">Ten prototypes were built in one evening by AI models from three families. A blind jury of three models, one from each family, played and scored them all; these three went on, no two of the same kind. <a href="https://github.com/h0bb3/butterfly-garden/tree/main/making-of#readme" data-goatcounter-click="landing: making of the games">How they were made</a></p>
+    </div>
+  </section>
+
   <section style="padding-top:0">
     <div class="wrap controls">
       <div>
@@ -280,7 +310,7 @@ footer a{color:var(--muted);text-decoration-color:rgba(201,194,173,.35);text-und
       <p class="r">Best in a recent desktop Chrome or Edge with a dedicated GPU. Go full screen and let the wind take you.</p>
       <a class="btn r" href="meadow.html" data-goatcounter-click="landing: enter the meadow (bottom)">Enter the meadow
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      <p class="direct r">Or try a <a href="meadow.html?fly" data-goatcounter-click="landing: guided flight (bottom)">guided flight</a> or a <a href="meadow.html?night" data-goatcounter-click="landing: moonlit night (bottom)">moonlit night</a></p>
+      <p class="direct r">Or try a <a href="meadow.html?fly" data-goatcounter-click="landing: guided flight (bottom)">guided flight</a>, a <a href="meadow.html?night" data-goatcounter-click="landing: moonlit night (bottom)">moonlit night</a> or <a href="#games" data-goatcounter-click="landing: to the games (bottom)">one of three games</a></p>
     </div>
   </section>
 </main>
