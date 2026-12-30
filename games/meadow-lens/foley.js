@@ -80,6 +80,16 @@ export function createCameraFoley() {
     o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + len + 0.05);
   }
 
+  // Small teeth: nine as the film is wound on a frame, 56 that run faster and faster (33 a second to 50) as it runs back.
+  function teeth(t1, n) {
+    const w = ac.createGain(), back = n > 9;
+    let at = t1;
+    for (let k = 0; k < n; k++) {
+      hiss(at, 0.01, 2400 + (k % 3) * 400, 1900, 2.2, back ? 0.0225 : 0.052, 0.002, w);
+      at += back ? 0.03 - k * 0.00018 : 0.019;
+    }
+    w.connect(out);
+  }
   const api = {
     isMuted: () => muted,
     setMuted(v) { muted = !!v; applyVolume(); },
@@ -109,19 +119,16 @@ export function createCameraFoley() {
       hiss(t, 0.035, 360, 300, 2, 0.2, 0.003); hiss(t + 0.036, 0.035, 340, 280, 2, 0.15, 0.003);
       const o = tone(t, 180, 'triangle', 0.003, 0.06, 0.004, 0.012);
       o.frequency.exponentialRampToValueAtTime(95, t + 0.04);
-      const w = c.createGain(), W = w.gain, n = last ? 56 : 9, t1 = t + (last ? 0.5 : 0.11);
-      W.setValueAtTime(1, t1);
-      let at = t1;
-      for (let k = 0; k < n; k++) {
-        hiss(at, 0.01, 2400 + (k % 3) * 400, 1900, 2.2, last ? 0.0225 : 0.052, 0.002, w);
-        at += last ? 0.03 - k * 0.00018 : 0.019;          // (the film runs back from 33 teeth a second to 50)
-      }
-      w.connect(out);
-      if (last) {
-        hiss(t1, 1.4, 1900, 3000, 2, 0.008, 0.2);
-        whine(t1, 1.42, 700, 820, 0.0055);
-        hiss(t1 + 1.46, 0.008, 3600, 3000, 3, 0.11, 0.001); tone(t1 + 1.46, 190, 'sine', 0.003, 0.04, 0.006, 0.014);        // the end of the film snaps free
-      }
+      if (!last) teeth(t + 0.11, 9);
+    },
+    // The roll is full (the last frame is on it): the film runs back.
+    rewind() {
+      const c = ensure(); if (!c) return;
+      const t1 = c.currentTime + 0.3;
+      teeth(t1, 56);
+      hiss(t1, 1.4, 1900, 3000, 2, 0.008, 0.2);
+      whine(t1, 1.42, 700, 820, 0.0055);
+      hiss(t1 + 1.46, 0.008, 3600, 3000, 3, 0.11, 0.001); tone(t1 + 1.46, 190, 'sine', 0.003, 0.04, 0.006, 0.014);        // the end of the film snaps free
     },
     // The lens has found its subject: two soft high notes.
     focusBeep() {
@@ -181,7 +188,9 @@ export function createCameraFoley() {
         motor.connect(f).connect(lp).connect(motorG).connect(out); motor.start();
       }
       const now = ac.currentTime;
+      motorG.gain.cancelScheduledValues(now + 0.001);
       motorG.gain.setTargetAtTime(muted ? 0 : r * 0.03, now, 0.04);
+      motorG.gain.setTargetAtTime(0, now + 1.5, 0.05);          // (if nobody tells it again, a page that has stopped: it runs down by itself)
       motor.playbackRate.setTargetAtTime(0.85 + r * 0.25, now, 0.06);
     },
     // Cloth as I crouch (down) or stand up: three soft low rubs that overlap, falling as I go down and rising as I

@@ -305,7 +305,7 @@ function drawBook() {
   else if (GS[29]) s += `<div class="to">&#9675; the ${SPECIES[GS[29] - 1].name} pair is too far off to read: fly closer</div>`;
   else if (w > 4 && GS[3] < 0) s += `<div class="to">&#9675; the ${SPECIES[w - 5].name} pair is near: look at them</div>`;
   // the colour that matters now (the one that listens, or the pair I read) is written first, whole; the others after it
-  const f = GS[3] >= 0 ? SPC[GS[3]] : w > 0 ? (w - 1) % 4 : -1;
+  const f = GS[3] >= 0 ? SPC[GS[3]] : w > 0 && w < 5 ? w - 1 : GS[29] ? GS[29] - 1 : w > 4 ? w - 5 : -1;
   for (let q = f >= 0 ? -1 : 0; q < 5; q++) {
     const sp = q < 0 ? f : q;
     if (q >= 0 && sp === f) continue;
@@ -402,7 +402,7 @@ function title() {
 <p>You are a firefly, and it is night. The others talk in flashes, short and long: one calls, another answers, and <b>every colour answers in its own way</b>.</p>
 <ol><li><b>Watch a pair</b> talk in its pool of light, and work out how the answer follows from the call. Or <b>ask them</b>: flash a call of your own, and the pair answers it.</li><li><b>Find one that calls alone</b>, under a thread of light. Its call is in its light, short flashes and long: flash it the answer that call asks for, and it will fly with you.</li><li>When no one calls alone any more, <b>the old one under the oak</b> wakes and asks in every tongue.</li></ol>
 <table><tr><td>W A S D</td><td>fly &nbsp;·&nbsp; <kbd>Q</kbd> up &nbsp;<kbd>E</kbd> down &nbsp;·&nbsp; <kbd>Shift</kbd> faster</td></tr><tr><td>mouse or arrow keys</td><td>look around</td></tr><tr><td><kbd>J</kbd> or left button</td><td>a short flash</td></tr><tr><td><kbd>K</kbd> or right button</td><td>a long flash &nbsp;·&nbsp; wait a second and your answer is given</td></tr><tr><td><kbd>Tab</kbd> &nbsp;<kbd>P</kbd></td><td>notebook &nbsp;·&nbsp; pause</td></tr><tr><td><kbd>M</kbd> &nbsp;<kbd>&minus;</kbd> <kbd>+</kbd></td><td>sound on or off &nbsp;·&nbsp; softer, louder</td></tr></table>
-<p class="sm">A call you miss is written down the second time. Read it off the light, or answer a colour before you have watched its pair, and it counts extra.<br>Three wrong answers and a firefly flies off. Every night the tongues are new, and later nights ask more.<br>★★★ all seven and the old one, without a wrong answer &nbsp;·&nbsp; ★★ the old one, and five of them.</p>${bestLine()}${knownLine()}
+<p class="sm">A call you miss is written down the second time. Read it off the light, or answer a colour before you have watched its pair, and it counts extra.<br>Three wrong answers and a firefly flies off. Every night the tongues are new, and later nights ask more.<br>★★★ all seven and the old one, without a wrong answer (a colour answered before you watched its pair makes one good) &nbsp;·&nbsp; ★★ the old one, and five of them.</p>${bestLine()}${knownLine()}
 <p class="go">Click, or press <kbd>Enter</kbd>, to begin</p>`);
 }
 function endScreen() {
@@ -620,8 +620,9 @@ const game = {
           } else {
             ROLE[tg] = FOLLOWER; GS[1]++; left--;
             const unseen = !(GS[14] & (1 << sp)) && !(GS[27] & (1 << sp)) ? 1 : 0;
-            const relit = unseen && GS[2] > GS[30] ? 1 : 0;         // a tongue worked out unseen lights a star again that a wrong answer put out
-            if (unseen) { GS[21] |= 1 << sp; GS[22]++; GS[30] += relit; if (!eye) sting(8, sp, 0); }
+            const st0 = starsNow();                               // a tongue worked out unseen makes good one wrong answer, and that can light a star again
+            if (unseen) { GS[21] |= 1 << sp; GS[22]++; if (GS[2] > GS[30]) GS[30]++; if (!eye) sting(8, sp, 0); }
+            const relit = starsNow() > st0 ? 1 : 0;
             if (GS[1] === 1) keysNow(1);
             GS[14] |= 1 << sp;
             humNow();

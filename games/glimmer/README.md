@@ -60,19 +60,34 @@ sprites, and lights that brighten what the depth buffer shows), `page.html` the 
   7) and shown on the title and at dawn: seven to learn.
 - The flight's floor is soft (`flyStep` in `kit.js`): the height I may not go under is the ground under me and a
   little ahead, smoothed twice, plus 1.05 m; I sink toward it no faster than five times my height over it a second,
-  and what the floor rises is added to my height while I am within 0.7 m of it. Clamping the camera to the terrain
+  and what the floor rises or falls is added to my height: all of it under 1.5 m, none above 6 (level flight low
+  over the grass follows the ground down a slope too; a critic sailed out over hollows, and over the ones that waited
+  in them). With no key held the speed dies away nearly twice as fast as it builds. Clamping the camera to the terrain
   under it (as before) threw it up and down at every tussock: 327 m/s² at touchdown and 25 in a steady skim, measured
   in a simulation of the flight over the real terrain; now 27 and 5, the same at 20 and at 144 frames a second.
   The speed the floor does not allow is not kept (Q lifts at once), `land()` puts the floor where a new night sets me
   down, and under the soft floor there is a hard one 0.45 m over the ground.
-- A full notebook is taller than a small window: it is cut at the window's height, turns by itself to the colour that
-  matters now (the one that listens, or the pair I read), and the mouse wheel turns it.
-- The sound (`kit.js`): every flash is a struck bell in its colour's voice (a `PeriodicWave` each; violet is amber's
-  and blue's voices at once, the old one has an octave below), placed by where the firefly is (pan, duller and more in
-  the echo the farther off), through the meadow's own master gain. `sting(kind)` is what happens (a join, a wrong
-  answer, one that flies off, the old one waking, dawn), `hum()` the chord of those that fly with me. M is the meadow's
-  own switch; `-` and `+` set the level of the whole page (`glimmer.vol`). Nobody on the team can hear:
+- A full notebook is taller than a small window: it is cut at the window's height, the colour that matters now (the
+  one that listens, or the pair I read) is written first and whole, and the mouse wheel turns the rest.
+- A wrong answer puts a star out; a tongue worked out unseen after it lights one again (`GS[30]`), so a guess can be
+  made good by the game's best moment. Points are not given back.
+- The keys on the page are all there until the first firefly flies with me, then only J, K and Tab (H: all again);
+  M is the meadow's own switch and the top line says what it did. The end screen names the violet way and, from the
+  second night, the old one's own.
+- The sound (`kit.js`): every flash is a struck bell in its colour's voice: a `PeriodicWave` and a way of being
+  struck and held each (`VOICE`). Green is a bar that soon softens, amber a warm note that sinks slowly, blue the
+  lowest, a bell with a partial that is no harmonic and is gone in a fifth of a second; violet is amber's voice and
+  blue's a breath apart; the old one has an octave below and more of the night around it. A long flash is the
+  colour's note, a short one a fifth above. `place()` puts a sound where its firefly is: the farther off, the
+  duller, the nearer the middle, and the more of it is the air (one second of diffuse reverb, a `ConvolverNode`
+  whose impulse the page makes itself) and the less the thing. `sting(kind)` is what happens (a join: four bells; a
+  wrong answer; one that blinks away into the night; the old one's gong; dawn), `hum()` the chord of those that fly
+  with me. M is the meadow's own switch; `-` and `+` set the level of the whole page (`glimmer.vol`).
   `soundcheck.py` plays each sound into an `OfflineAudioContext` and measures peak, loudness, clicks (what is left
   above 10 kHz, where no note is), tails, and that two colours do not sound alike; `check.py` runs it. A pause and a
-  new night close the two ways into the echo over a few milliseconds (at once is a click) and open two new ones; a
-  firefly that goes dark in the middle of its call is stilled (`still()`); the echo of what was heard rings out.
+  new night close the two ways into the air over a few milliseconds (at once is a click) and open two new ones; a
+  firefly that goes dark in the middle of its call is stilled (`still()`); the air of what was heard rings out.
+  Measuring finds clicks and levels, not character: a model that can hear was given all the sounds as one file with
+  a cue sheet, three times (`making-of/critique/sound-r1.md` and after), and that is where the voices, the open air
+  and the one that blinks away came from. A musical interval in a sound that is not music (a motor, a rush of air)
+  is heard as an instrument at once.

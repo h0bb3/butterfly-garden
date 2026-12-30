@@ -201,7 +201,7 @@ function bell(dest, t, f, d, gain, timbre, long, strike) {
   if (!long) gain *= V[6];
   o.setPeriodicWave(WAVE[timbre]); o.frequency.setValueAtTime(f, t);
   G.setValueAtTime(0, t); G.linearRampToValueAtTime(gain, t + a);
-  if (long) { G.setTargetAtTime(gain * V[4], t + a, V[5]); G.setTargetAtTime(0, t + (d > 0.064 ? d - 0.05 : a + 0.002), 0.045); }       // a long one holds, and ends with the light (the rest of one, after a pause: never before it has begun)
+  if (long) { G.setTargetAtTime(gain * V[4], t + a, V[5]); G.setTargetAtTime(0, t + Math.max(d - 0.05, a + 0.002), 0.045); }       // a long one holds, and ends with the light (the rest of one, after a pause: never before it has begun)
   else G.setTargetAtTime(0, t + a + 0.023, 0.055 + d * 0.1);                                                      // a short one is plucked
   o.connect(g).connect(dest); o.start(t); o.stop(t + d + 0.6);
   const pg = gain * V[2] * (strike === undefined ? 1 : strike);

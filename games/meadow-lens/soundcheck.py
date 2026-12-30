@@ -27,7 +27,7 @@ from soundcheck import RATE, measure, wav  # noqa: E402
 # name, seconds, what to call (F is the camera's foley), noise (a dry sound of noise: no click test)
 SOUNDS = [
     ("the shutter, and the film wound on", 1.2, "F.shutter(false)", True),
-    ("the last frame: the film runs back", 3.4, "F.shutter(true)", True),
+    ("the last frame: the film runs back", 3.4, "F.shutter(true); F.rewind()", True),
     ("the lens has its subject", 0.8, "F.focusBeep()", False),
     ("a butterfly takes fright", 1.2, "F.flutter()", True),
     ("an assignment done", 2.2, "F.chime(true)", False),

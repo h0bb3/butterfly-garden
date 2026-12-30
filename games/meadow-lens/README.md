@@ -63,10 +63,20 @@ lightbox and photo export, and Field Guide persistence.
   not used and the game says so: no pin over empty sky, and no other subject scored in its place.
 - The verifier keeps one clock for the metadata (`sampleTime`) and one for the pixels (`idTime`); the game reads no
   pixels older than a new roll or a new place (`armTime`).
-- `foley.js` is every sound the camera makes (shutter and film advance, the film running back after the last frame,
-  focus, wings, rewards, ping, the zoom motor while the lens turns, cloth, breath, the UV filter, dusk, steps by the
-  ground covered). They go through the meadow's master gain, so `M` silences all of it and `,` `.` set one level for
-  the page (`meadow-lens-vol`). `soundcheck.py` measures each; `check.py` runs it.
+- `foley.js` is every sound the camera makes, from oscillators and one second of noise: the shutter (two dry
+  bursts over a short low knock, the camera's body), the film wound on (a quick run of small teeth) and running back
+  after the last frame (teeth from 33 to 50 a second over the rub of the film and a thin motor, until its end snaps
+  free), focus, wings, rewards, ping, the zoom ring (45 teeth a second over the barrel's friction, a loop that runs a
+  little faster with the ring), cloth (low rubs and two blades of grass), breath (two bands, the mouth's own
+  formants, not a hiss), the UV filter, dusk, and steps by the ground covered (a few small rustles, never twice
+  alike, over a swish, then the sole on the earth). No sound of a motor has a note in it: two soft oscillators a
+  fifth apart were heard as a flute, and a rising pair as a flying saucer. They go through the meadow's master gain,
+  so `M` silences all of it and `,` `.` set one level for the page (`meadow-lens-vol`). `soundcheck.py` measures
+  each; `check.py` runs it; a model that can hear judged them (`making-of/critique/sound-r1.md` and after).
+- The lock is kept look by look, not second by second: another subject takes it only after it has been the one aimed
+  at in every judging of the live view for a third of a second (`looks`), so a slow machine with four frames a
+  second still lets the lock move. An animal as near the middle takes it from a bloom. Crouching or standing up,
+  the lens is held on what it had and the lock is its own again as soon as the grass lets it be seen (`aimId`).
 - Against the trunk, a boulder or the edge I am put outside it and only the speed into it is taken away (being put
   outside is not a speed: coming down into the trunk from above used to leave me with 96 m/s).
 - The meadow's sound is mixed on the room's clock (`ctx.realDt`, in `entry.js`): holding my breath and the journal

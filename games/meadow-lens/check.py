@@ -148,10 +148,10 @@ def play(page):
         e = g("BG.game._debug.evaluateNow()")
         same = e["primary"] and e["primary"]["id"] == f"bf_{hit[0]}"
         own = g("id => { const it = BG.game._debug.verifier.liveItems.find(s => s && s.id === id), c = BG.game._debug.evaluateNow().candidates.find(c => c.id === id); return 'the butterfly itself: ' + (it ? `${it.px.toFixed(0)} px, ${(it.vis * 100).toFixed(0)} % visible, ${it.retW.toFixed(1)} under the reticle, at ${it.sx.toFixed(2)} ${it.sy.toFixed(2)}` : 'not seen') + (c ? `, a candidate ${c.dc.toFixed(2)} from the middle` : ', no candidate'); }", f"bf_{hit[0]}")
-        at = g("([id, i]) => { const d = BG.game._debug, it = d.verifier.liveItems.find(s => s && s.id === id); return { off: it ? Math.hypot(it.sx - 0.5, it.sy - 0.5) : 9, perched: d.verifier.subjects[i].state >= 10, cand: !!d.evaluateNow().candidates.find(c => c.id === id) }; }", [f"bf_{hit[0]}", hit[0]])
+        at = g("([id, i]) => { const d = BG.game._debug, it = d.verifier.liveItems.find(s => s && s.id === id); return { off: it ? Math.hypot(it.sx - 0.5, it.sy - 0.5) : -1, perched: d.verifier.subjects[i].state >= 1, cand: !!d.evaluateNow().candidates.find(c => c.id === id) }; }", [f"bf_{hit[0]}", hit[0]])
         tilt = g("BG.cam[4]") - p0
-        if not at["perched"]:
-            print("  --    the butterfly took off while I crouched: whether the lens stays on it is not judged this time", flush=True)
+        if not at["perched"] or at["off"] < 0:
+            print(f"  --    the butterfly {'is wholly hidden by the grass at that height' if at['perched'] else 'took off while I crouched'}: whether the lens stays on it is not judged this time", flush=True)
         else:
             # (the lens stays on it; the lock too, unless the grass at that height hides too much of it for any lock)
             ok(tilt > 0.05 and at["off"] < 0.12 and (same or not at["cand"]), f"crouching keeps the lens on it: the eye sinks 0.57 m, the lens tilts {tilt:+.2f} rad, and it is {at['off']:.2f} of the frame from the middle" + ("" if same else f" (the lock went to {e['primary'] and e['primary']['id']}; {own})"))

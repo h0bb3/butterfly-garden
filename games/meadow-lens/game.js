@@ -172,7 +172,7 @@ export async function createMeadowLensGame(ctx) {
   const lowCrouch = () => crouch && altOffset < 1.3;
   // When I crouch or stand with a subject locked, the lens stays on the point it was aimed at.
   const aimPt = new Float64Array(3);
-  let aimHold = 0, aimPitch0 = 0, aimId = null, aimUntil = 0, awayId = null, awayT = 0, awaySeen = 0, looks = 0;      // (looks: how many times the live view has been judged; a slow machine has few a second)
+  let aimHold = 0, aimPitch0 = 0, aimId = null, aimGrace = 0, awayId = null, awayT = 0, awaySeen = 0, looks = 0, lookAt = -1;      // (looks: how many new pictures of the live view have been judged; a slow machine has few a second)
   // A hand-held lens is never quite still: about a pixel and a half on the screen whatever the zoom, less crouched,
   // nothing while I hold my breath.  It is laid over the aim each frame and taken off again: it never moves the aim itself.
   let swayYaw = 0, swayPitch = 0, swayGain = 0, swayT = 0;
@@ -335,6 +335,7 @@ export async function createMeadowLensGame(ctx) {
     if (journalTimer) { clearTimeout(journalTimer); journalTimer = 0; }
     if (!open && lightboxOpen) openLightbox(false);
     journalOpen = open;
+    awayId = null; aimId = null;          // (what was about to take the lock, or was held through a crouch, does not wait in the journal)
     $('journal').classList.toggle('open', open);
     if (open) {
       polaroidTimer = 0;
@@ -771,7 +772,8 @@ export async function createMeadowLensGame(ctx) {
     // ... and it is kept: the subject I have stays mine while it is near the reticle, until another sits in the very
     // middle while mine has drifted off (I have aimed at the other), or mine is on the roll and a fresh one is as near.
     const mine = activeStickyId && candidates.find(c => c.id === activeStickyId);
-    if (liveMode) looks++;
+    const fresh = liveMode && verifier.idTime !== lookAt;          // (a look is a new picture from the lens: the same one judged twice is one look)
+    if (fresh) { looks++; lookAt = verifier.idTime; }
     if (mine && primary && primary.id !== mine.id && mine.retW >= 2.0 && mine.dc <= 0.34) {
       // I have aimed at the other: it sits in the very middle and mine has drifted off; or it is at least as near the
       // middle as mine and plainly the subject (an animal before a bloom, or three times the weight: a butterfly on the
@@ -780,7 +782,8 @@ export async function createMeadowLensGame(ctx) {
       const plainly = (flora(mine) && !flora(primary) && primary.kind !== 'landmark') || primary.heroRank > 3 * mine.heroRank;
       let aimedAway = !(bestById.has(primary.id) && !bestById.has(mine.id))
         && ((primary.dc < 0.07 && mine.dc > 0.14) || (primary.dc < 0.12 && primary.dc <= mine.dc + 0.02 && plainly));
-      if (liveMode) {           // (it has to stay so for a third of a second, look after look without a break: one that flies across does not take the lock)
+      if (liveMode && !fresh) aimedAway = false;
+      else if (liveMode) {      // (it has to stay so for a third of a second, look after look without a break: one that flies across does not take the lock)
         if (aimedAway) { if (awayId !== primary.id || awaySeen !== looks - 1) { awayId = primary.id; awayT = nowS; } awaySeen = looks; aimedAway = nowS - awayT > 0.3; } else awayId = null;
       }
       const staleMine = bestById.has(mine.id) && !bestById.has(primary.id) && primary.dc <= mine.dc + 0.05;
@@ -788,9 +791,9 @@ export async function createMeadowLensGame(ctx) {
     }
     // Crouching or standing up, the lens is held on what it had: the lock is its own again as soon as it is seen
     // (the grass hides it for a moment on the way down, and a flower in the middle is not what I went down for).
-    if (liveMode && aimId && nowS < aimUntil) {
+    if (liveMode && aimId) {
       const had = candidates.find(c => c.id === aimId && c.retW >= 2.0 && c.dc <= 0.42);
-      if (had) primary = had;
+      if (had && !(primary && bestById.has(had.id) && !bestById.has(primary.id))) primary = had;       // (not one on the roll before a fresh one)
     }
     if (activeManualId) {       // T: my own choice stands for as long as it stays near the reticle
       const picked = lockable.find(c => c.id === activeManualId);
@@ -965,7 +968,7 @@ export async function createMeadowLensGame(ctx) {
     if (photoPts > bestRollShot) bestRollShot = photoPts;
     if (photoPts > save.bestShot) save.bestShot = photoPts;
     if (totalScore > save.bestRoll) save.bestRoll = totalScore;
-    if (shots.length === FILM_SIZE) save.rolls++;
+    if (shots.length === FILM_SIZE) { save.rolls++; try { foley.rewind(); } catch (_) { /* silent */ } }
     persistSave(save);
     syncTitleBest();
     updateStats();
@@ -1028,7 +1031,7 @@ export async function createMeadowLensGame(ctx) {
     if (verifier.idTime <= armTime && ctx.time - armTime < 1.2) return;       // (a new roll, a new place: the lens has not read it yet)
     shutterCd = 0.42;
     snapInFlight = true;
-    try { foley.shutter(shots.length === FILM_SIZE - 1); } catch (_) { /* a camera without sound still takes the picture */ }
+    try { foley.shutter(shots.length === FILM_SIZE - 1); } catch (_) { /* a camera without sound still takes the picture */ }      // (the last frame is not wound on: the film runs back once it is on the roll)
     const fl = $('flash');
     fl.style.transition = 'none'; fl.style.opacity = '0.45';
     requestAnimationFrame(() => { fl.style.transition = 'opacity 180ms ease-out'; fl.style.opacity = '0'; });
@@ -1541,6 +1544,7 @@ export async function createMeadowLensGame(ctx) {
     ctx.cam[1] = eye + Math.sin(swayT * 1.1) * 0.0025 * swayGain * Math.min(1, 50 / focal);       // (less with a long lens: close to a subject a millimetre is pixels)
 
     // Crouching or standing with a subject locked: the lens stays on the point it was aimed at while the eye moves.
+    if (aimId && Math.abs(goalAlt - altOffset) < 0.004) { aimGrace -= dt; if (aimGrace <= 0) aimId = null; }      // (the lock is held for it until the eye has settled, and a moment more)
     if (aimHold > 0) {
       aimHold -= dt;
       const hd = Math.hypot(aimPt[0] - x, aimPt[2] - z);
@@ -1658,7 +1662,7 @@ export async function createMeadowLensGame(ctx) {
           if (p && p.dist < 14 && p.dist > 0.8) {
             const f = ctx.camFwd;
             aimPt[0] = ctx.cam[0] + f[0] * p.dist; aimPt[1] = ctx.cam[1] + f[1] * p.dist; aimPt[2] = ctx.cam[2] + f[2] * p.dist;
-            aimHold = 1.2; aimPitch0 = ctx.cam[4]; aimId = p.id; aimUntil = performance.now() * 0.001 + 2.2;
+            aimHold = 1.2; aimPitch0 = ctx.cam[4]; aimId = p.id; aimGrace = 0.4;
           } else { aimHold = 0; aimId = null; }
         }
         break;
