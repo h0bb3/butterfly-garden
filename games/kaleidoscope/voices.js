@@ -70,8 +70,8 @@ function harp(f, sec) {                            // a plucked string (Karplus 
 }
 
 // ---- wings, grass, blows ----
-// a butterfly's wings: paper-dry beats of air (BEAT: one beat, the stroke down and the lighter one up)
-const BEAT = new Float32Array(512).map((_, i) => i < 256 ? Math.pow(Math.sin(Math.PI * i / 256), 3) : 0.35 * Math.pow(Math.sin(Math.PI * (i - 256) / 256), 4));
+// a butterfly's wings: soft puffs of air, low in the middle (higher and sharper, and a swarm is a frying pan) (BEAT: one beat, the stroke down and the lighter one up)
+const BEAT = new Float32Array(512).map((_, i) => i < 300 ? Math.pow(Math.sin(Math.PI * i / 300), 2) : 0.3 * Math.pow(Math.sin(Math.PI * (i - 300) / 212), 2));
 function wings(sec, rate, shape) {
   const b = make(sec), damp = 0.9; let lp = 0, bp = 0, ph = rand(), k0 = 0;
   let inc = 0, sh = 0;
@@ -79,7 +79,7 @@ function wings(sec, rate, shape) {
     if ((i & 63) === 0) { const u = i / b.length; inc = rate * (1 + 0.12 * Math.sin(u * 9 + rate)) * R1; sh = shape(u); }
     ph += inc; if (ph >= 1) ph--;
     const beat = BEAT[ph * 512 | 0];
-    k0 = TAU * (700 + 1500 * beat) * R1;
+    k0 = TAU * (300 + 520 * beat) * R1;
     lp += k0 * bp; bp += k0 * (rand() * 2 - 1 - lp - damp * bp);
     b[i] = bp * beat * sh;
   }
@@ -90,9 +90,9 @@ function rustle(sec, ticks, body, shape) {
   const b = make(sec), n = b.length;
   hush(b, 0, sec, body, rnd(1100, 1900), 0.8, u => shape(u));
   for (let i = 0; i < ticks * sec; i++) {
-    const u = rand(), t = u * sec * 0.96, f = rnd(1900, 6200), a = shape(u) * Math.pow(rand(), 3) * 1.6, d = rnd(0.002, 0.009) * RATE, o = t * RATE | 0, w = TAU * f * R1, k = Math.exp(-1 / d);
+    const u = rand(), t = u * sec * 0.96, f = rnd(1700, 4300), a = shape(u) * Math.pow(rand(), 3) * 1.6, d = rnd(0.003, 0.011) * RATE, o = t * RATE | 0, w = TAU * f * R1, k = Math.exp(-1 / d);
     let e = a;
-    for (let j = 0, m = Math.min(n - o, d * 4 | 0); j < m; j++) { b[o + j] += (rand() - 0.5 + 0.5 * Math.sin(w * j)) * e; e *= k; }
+    for (let j = 0, m = Math.min(n - o, d * 4 | 0); j < m; j++) { b[o + j] += (0.6 * (rand() - 0.5) + 0.6 * Math.sin(w * j)) * e * (j < 24 ? j / 24 : 1); e *= k; }
   }
   return b;
 }
@@ -175,19 +175,31 @@ const BIRDS = {
 
 // ---- the kite ----
 function mew(kind) {                               // a red kite's call: up, a long fall, and a quaver at the end of it
-  const dur = kind === 3 ? 0.8 : rnd(1.15, 1.6), b = make(dur + 0.1), top = rnd(2750, 3050), low = rnd(1650, 1850), qr = rnd(9, 12);
+  const dur = kind === 3 ? 0.8 : rnd(1.15, 1.6), b = make(dur + 0.1), top = rnd(2050, 2350), low = rnd(1220, 1400), qr = rnd(8, 11), twice = kind === 1 ? 1 : 0;
   let ph = 0, lp = 0, bp = 0; const n = dur * RATE | 0;
   for (let i = 0; i < n; i++) {
-    const u = i / n, f = u < 0.13 ? low * 1.2 + (top - low * 1.2) * Math.sin(u / 0.13 * 1.5708) : top + (low - top) * Math.pow((u - 0.13) / 0.87, 0.75);
-    const tail = u > 0.45 && kind !== 3 ? (u - 0.45) / 0.55 : 0, q = Math.sin(TAU * qr * i * R1), fq = f * (1 + 0.055 * tail * q);
+    const u0 = i / n, u = twice ? (u0 < 0.36 ? u0 / 0.36 * 0.5 : (u0 - 0.36) / 0.64) : u0, f = u < 0.13 ? low * 1.2 + (top - low * 1.2) * Math.sin(u / 0.13 * 1.5708) : top + (low - top) * Math.pow((u - 0.13) / 0.87, 0.75);
+    const tail = u > 0.45 && kind !== 3 ? (u - 0.45) / 0.55 : 0, q = Math.sin(TAU * qr * i * R1), fq = f * (1 + 0.028 * tail * q);
     ph += TAU * fq * R1;
     const k = TAU * fq * R1; bp += k * (rand() * 2 - 1 - lp - 0.2 * bp); lp += k * bp;
-    const a = Math.min(1, u * 22) * Math.min(1, (1 - u) * 5) * (1 - 0.45 * tail * (0.5 - 0.5 * q));
-    b[i] = a * (Math.sin(ph) + 0.3 * Math.sin(2 * ph + 0.3) + 0.13 * Math.sin(3 * ph) + 0.35 * bp);
+    const a = Math.min(1, u * 14) * Math.min(1, (1 - u0) * 4) * (twice && u0 < 0.36 ? 0.7 * Math.min(1, (0.36 - u0) * 16) : 1) * (1 - 0.2 * tail * (0.5 - 0.5 * q));
+    b[i] = a * (Math.sin(ph) + 0.12 * Math.sin(2 * ph + 0.3) + 0.1 * bp);
   }
   return b;
 }
-function kek() { const b = make(0.55); let t = 0.01; for (let i = 0, n = int(2, 3); i < n; i++) { whistle(b, t, rnd(3000, 3300), rnd(1900, 2200), 0.1, 1, { h2: 0.45, h3: 0.25, br: 0.4, at: 0.06, bow: 0.6 }); t += rnd(0.13, 0.17); } return b; }
+function whump() {                                 // one slow stroke of big wings, right above
+  const b = make(0.6); hush(b, 0, 0.42, 1, rnd(150, 190), 1.1, swell(0.62)); hush(b, 0.05, 0.4, 0.22, 420, 0.8, swell(0.5));
+  let ph = 0; for (let i = 0, n = 0.36 * RATE | 0; i < n; i++) { const u = i / n; ph += TAU * (92 - 30 * u) * R1; b[i] += 0.5 * Math.sin(ph) * Math.pow(Math.sin(Math.PI * Math.sqrt(u)), 2); }
+  return b;
+}
+function snap() {                                  // it has one: dry, close, and over at once
+  const b = make(0.3); hush(b, 0, 0.03, 1.6, 2300, 1.4, fall(4)); hush(b, 0.028, 0.05, 1.1, 1300, 1.6, fall(5)); const t = blow(210, 60, 0.22, 0); for (let i = 0; i < t.length; i++) b[i] += t[i] * 0.55; return b;
+}
+function sigh() {                                  // it goes: the air it leaves behind, sinking
+  const b = make(1.3); let lp = 0, bp = 0; const n = b.length;
+  for (let i = 0; i < n; i++) { const u = i / n, k = TAU * (1150 - 700 * Math.sqrt(u)) * R1; lp += k * bp; bp += k * (rand() * 2 - 1 - lp - 0.28 * bp); b[i] = bp * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.45)), 2); }
+  return b;
+}
 
 // ---- small life ----
 function hopper() {                                // a grasshopper in the sun: a dry ticking that runs together and stops
@@ -255,6 +267,8 @@ export function* makeVoices() {
   const C5 = 523.2511;
   for (let i = 0; i < 2; i++) yield ['kalimba', ring(C5, 1.7, [[1, 1, 0.42], [2.002, 0.1, 0.3], [3.01, 0.05, 0.2], [5.42 + 0.05 * i, 0.12, 0.07], [8.95, 0.05, 0.03]], 0.12)];
   for (let i = 0; i < 2; i++) yield ['glass', ring(C5, 2.6, [[1, 1, 0.8], [1.003, 0.4, 0.9], [2.756, 0.28, 0.4], [5.404, 0.14, 0.2], [8.93, 0.06, 0.09]], 0.03)];
+  for (let i = 0; i < 2; i++) yield ['drop', ring(C5, 0.7, [[1, 1, 0.11], [1.005, 0.3, 0.16], [2, 0.1 + 0.05 * i, 0.05]])];       // nectar: a dewdrop
+  for (let i = 0; i < 2; i++) yield ['wood', ring(C5 / 2, 1.3, [[1, 1, 0.34], [0.5, 0.35, 0.4], [2.01, 0.16, 0.16], [3.93, 0.22, 0.06], [9.2 + 0.2 * i, 0.07, 0.02]], 0.3)];      // the oak's own voice
   for (let i = 0; i < 2; i++) yield ['harp', harp(C5 / 2, 2.6)];
   yield ['bell', ring(C5 / 2, 5, [[0.5, 0.55, 2], [1, 1, 1.5], [1.004, 0.3, 1.6], [1.5, 0.22, 0.9], [2, 0.42, 0.9], [2.52, 0.16, 0.5], [3.01, 0.13, 0.35], [4.16, 0.09, 0.2], [5.4, 0.05, 0.1]], 0.05)];
   yield ['choir', loud(choir([130.8128, 195.9977, 261.6256, 391.9954]), 0.6)];
@@ -278,7 +292,9 @@ export function* makeVoices() {
   for (let i = 0; i < 2; i++) yield ['thud', loud(blow(rnd(95, 120), rnd(40, 48), 0.3, 0.35), 0.8)];
   yield ['heart', loud(heart(), 0.8)];
   for (let i = 0; i < 4; i++) yield ['mew', loud(mew(i), 0.7)];
-  for (let i = 0; i < 3; i++) yield ['kek', loud(kek(), 0.7)];
+  for (let i = 0; i < 3; i++) yield ['whump', loud(whump(), 0.7)];
+  yield ['snap', loud(snap(), 0.8)];
+  for (let i = 0; i < 3; i++) yield ['sigh', loud(sigh(), 0.7)];
   for (const [name, n] of [['lark', 3], ['blackbird', 6], ['tit', 3], ['chiff', 3], ['hammer', 3], ['cuckoo', 2], ['pigeon', 2], ['nightingale', 5], ['owl', 2], ['alarm', 3]]) for (let i = 0; i < n; i++) yield [name, loud(BIRDS[name](), 0.7)];
   for (let i = 0; i < 4; i++) yield ['hopper', loud(hopper(), 0.6)];
   for (let i = 0; i < 4; i++) yield ['cricket', loud(cricket([4420, 4710, 4150, 4930][i]), 0.6)];
