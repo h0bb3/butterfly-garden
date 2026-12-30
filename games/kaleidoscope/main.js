@@ -624,6 +624,8 @@ function go() {
   if (S[0] === 0 || S[0] === 2) {
     if (S[0] === 2 && S[10] < 1.2) return;
     ROUNDS++;
+    // counted with the page's GoatCounter: the first round begun, and the second (not the game flying itself)
+    if (!DEMO && ROUNDS < 3 && window.gcEvent) window.gcEvent(ROUNDS < 2 ? 'kaleidoscope-play' : 'kaleidoscope-again');
     // the best so far stands beside the points: something to beat, also after 45 (none yet: a number no round reaches)
     let was = 0;
     try { was = DEMO ? 0 : +localStorage.getItem('bm-kaleidoscope') | 0; } catch (e) {}

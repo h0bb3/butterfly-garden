@@ -202,6 +202,7 @@ export async function createMeadowLensGame(ctx) {
 
   // Per-roll state
   let rollCounter = 0;
+  let countedAgain = false;
   let activeAssignments = pickAssignments(0);
   let shots = [], totalScore = 0, bestRollShot = 0, selectedShotIdx = -1;
   const doneMap = new Set();
@@ -395,6 +396,8 @@ export async function createMeadowLensGame(ctx) {
     if (journalTimer) { clearTimeout(journalTimer); journalTimer = 0; }
     ctx.captureNext = null;
     snapInFlight = false;
+    // Counted with the page's GoatCounter: the first new roll loaded after one that has photos on it
+    if (shots.length && !countedAgain && window.gcEvent) { countedAgain = true; window.gcEvent('meadow-lens-again'); }
     rollCounter++;
     activeAssignments = pickAssignments(rollCounter);
     shots = [];
@@ -1618,6 +1621,7 @@ export async function createMeadowLensGame(ctx) {
   function startGame() {
     if (started || (window.BG && window.BG.error)) return;
     started = true;
+    if (window.gcEvent) window.gcEvent('meadow-lens-play');
     $('o').classList.add('gone');
     $('hud').classList.remove('hidden');
     positionNearButterfly(0);

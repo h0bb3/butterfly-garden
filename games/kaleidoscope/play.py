@@ -11,7 +11,7 @@ import argparse, base64, pathlib, shutil, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from browser import block_analytics, chrome, collect_errors  # noqa: E402
+from browser import BLOCK, block_analytics, chrome, collect_errors  # noqa: E402
 from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -40,7 +40,7 @@ def main():
         block_analytics(ctx)
         page = ctx.new_page()
         errors = collect_errors(page)
-        page.on("console", lambda m: m.type == "error" and print("[console.error]", m.text[:900], file=sys.stderr, flush=True))
+        page.on("console", lambda m: m.type == "error" and not any(x in m.location.get("url", "") for x in BLOCK) and print("[console.error]", m.text[:900], file=sys.stderr, flush=True))
         page.on("pageerror", lambda e: print("[pageerror]", str(e)[:900], file=sys.stderr, flush=True))
         page.goto((ROOT / a.html).as_uri() + ("?" + a.query if a.query else ""))
         page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=60000)

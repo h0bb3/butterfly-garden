@@ -261,6 +261,8 @@ function drawStat() {
 function hint(s) { text('top', s); GT[5] = GT[7]; GS[18] = 0; }
 function once(bit, s) { if (!(GS[15] & (1 << bit))) { GS[15] |= 1 << bit; hint(s); } }
 function menu(body) { html('menuin', body); show('menu', true); }
+// Counted with the page's GoatCounter: the first night begun, and the first "another night".  Never in the rehearsal.
+function tally(what) { if (GS[9] && window.gcEvent) window.gcEvent(what); }
 function pause() {
   if (!GS[0] || GS[5] || PAUSE[0]) return;
   PAUSE[0] = 1; HELD.fill(0); hush(1);
@@ -304,6 +306,7 @@ function again(cam, ctx) {
   if (!GS[9]) return;
   SEED[0] = (Math.imul(SEED[0], 1664525) + 1013904223) >>> 0;
   const n = GS[16] + 1;
+  if (n === 1) tally('glimmer-again');
   NIGHT[0] = n; reset(ctx); GS[16] = n; GS[9] = 1; GS[0] = 1; GS[8] = 7; GT[0] = ctx.time; GT[7] = ctx.time;      // (reset() has set the waited time to nought: the night's clock is the engine's again)
   place(cam); ctx.NS[1] = 1; if (ctx.NS[0] < 0.75) ctx.NS[0] = 0.75; show('menu', false); text('top', '');
   N[0] = 0; N[1] = 0; drawStat(); drawBook(); drawTalk(); text('clk', '0:00');       // nothing of the night before is left for a frame
@@ -389,7 +392,7 @@ const game = {
     // ---- what was pressed ----
     for (let e = 0; e < EVN[0]; e++) {
       const a = EVQ[e];
-      if (!GS[0]) { if (a === 9 || a === 1) { GS[0] = 1; GT[0] = t; show('menu', false); hint('Two green lights blink at each other in a pool of light, straight ahead. Fly close and watch them talk.'); break; } continue; }
+      if (!GS[0]) { if (a === 9 || a === 1) { GS[0] = 1; GT[0] = t; tally('glimmer-play'); show('menu', false); hint('Two green lights blink at each other in a pool of light, straight ahead. Fly close and watch them talk.'); break; } continue; }
       if (GS[5]) { if ((a === 8 || a === 9) && GS[5] === 2) { again(cam, ctx); EVN[0] = 0; return; } continue; }
       if (a === 5) { pause(); break; }
       if ((a === 1 || a === 2) && GS[6] < MAXA) {             // a flash of my own: short, long

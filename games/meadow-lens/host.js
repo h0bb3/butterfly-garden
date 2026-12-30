@@ -23,6 +23,7 @@ export async function startLensHost(factories, createGame) {
   let stopped = false;
 
   const showFallback = (reason, isPhone = false) => {
+    if (!isPhone && !BG.error && window.gcEvent) window.gcEvent('meadow-lens-error', reason);     // how many cannot run it (a phone is told it needs keys)
     BG.error = reason;
     stopped = true;
     const ov = document.getElementById('o');

@@ -16,7 +16,7 @@ import argparse, hashlib, http.server, json, pathlib, subprocess, sys, threading
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from browser import block_analytics, chrome  # noqa: E402
+from browser import BLOCK, block_analytics, chrome  # noqa: E402
 from gpulock import gpu_lock  # noqa: E402
 from playwright.sync_api import sync_playwright  # noqa: E402
 
@@ -38,7 +38,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 def start(page, url, errors):
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.on("console", lambda m: m.type == "error" and errors.append(m.text))
+    # (the page's GoatCounter is blocked here: that its script does not load is no error of the game)
+    page.on("console", lambda m: m.type == "error" and not any(x in m.location.get("url", "") for x in BLOCK) and errors.append(m.text))
     page.goto(url)
     page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=120000)
 
