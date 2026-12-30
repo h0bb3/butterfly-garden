@@ -148,7 +148,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 #lockState.warn{color:#ff9b8c}
 #helpPop{position:fixed;right:14px;top:88px;width:296px;background:rgba(12,16,13,.92);backdrop-filter:blur(12px);border:1px solid rgba(243,207,122,.26);border-radius:10px;padding:12px 14px;font-size:11.5px;line-height:1.55;color:#dfd7c5;display:none;pointer-events:auto;z-index:7}
 #helpPop.open{display:block}
-#polaroid{position:fixed;right:16px;bottom:52px;width:262px;background:#faf5e8;color:#1b1a16;border-radius:7px;padding:8px 8px 11px;box-shadow:0 18px 46px rgba(0,0,0,.62);transform:translateY(24px) rotate(1.2deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.2,.9,.2,1),opacity .26s;z-index:6}
+#polaroid{position:fixed;right:14px;bottom:52px;width:224px;background:#faf5e8;color:#1b1a16;border-radius:7px;padding:7px 7px 9px;box-shadow:0 16px 42px rgba(0,0,0,.62);transform:translateY(24px) rotate(1.2deg);opacity:0;pointer-events:none;transition:transform .24s cubic-bezier(.2,.9,.2,1),opacity .24s;z-index:6}
 #polaroid.show{transform:translateY(0) rotate(-.8deg);opacity:1}
 #polaroid img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:4px;display:block;background:#111}
 .phead{display:flex;justify-content:space-between;align-items:baseline;margin-top:7px}

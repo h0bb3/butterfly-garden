@@ -26,8 +26,46 @@ fn spookOffset(i: u32, t: f32) -> vec4f {
   return vec4f(sp.y * dist, lift, sp.z * dist, k);
 }
 
+// Extended perch cycle for Meadow Lens (11..19s perched so careful stealth stalks pay off cleanly!)
+fn lensButterflyPath(i: u32, t: f32) -> BPath {
+  let h = rnd3(i * 7919u + 13u);
+  if (i < 5u) {
+    let w = wanderAt(i, h, t);
+    return BPath(vec3f(w.x, terrainH(w.xz) + w.y, w.z), 0.0, vec2f(1.0, 0.0));
+  }
+  let c = rnd3(i * 6007u + 101u);
+  let T = 26.0 + 14.0 * c.x;
+  let S = 11.0 + 8.0 * c.y;
+  let C = T - S - 0.5 * (PERCH_IN + PERCH_OUT);
+  let xk = t / T + c.z;
+  let k = floor(xk);
+  let x = (xk - k) * T;
+  let hk = rnd3(i * 97u + (u32(i32(k)) & 0xffffu) * 613u + 7u);
+  let a = PERCH_IN + hk.x * (T - S - PERCH_IN - PERCH_OUT);
+  let y = clamp(x - (a - PERCH_IN), 0.0, PERCH_IN);
+  let z = clamp(x - a - S, 0.0, PERCH_OUT);
+  let tw = k * C + min(x, a - PERCH_IN) + (y - y * y / (2.0 * PERCH_IN)) + z * z / (2.0 * PERCH_OUT) + max(x - a - S - PERCH_OUT, 0.0);
+  let wn = wanderAt(i, h, tw);
+  var o = BPath(vec3f(wn.x, terrainH(wn.xz) + wn.y, wn.z), 0.0, vec2f(1.0, 0.0));
+  let ps = y / PERCH_IN - z / PERCH_OUT;
+  if (ps <= 0.0) { return o; }
+  let w = smoothstep(0.0, 1.0, ps);
+  o.p += vec3f(sin(t * 1.9 + c.x * 20.0), 0.25 * sin(t * 2.7 + c.z * 20.0), cos(t * 1.4 + c.y * 20.0)) * (0.35 * w);
+  let stop = wanderAt(i, h, k * C + a - 0.5 * PERCH_IN).xz;
+  let tc = vec2i(floor((stop + HALFW) / CELL));
+  if (tc.x < 0 || tc.y < 0 || tc.x >= i32(NC) || tc.y >= i32(NC)) { return o; }
+  let m = textureLoad(perchTex, tc, 0);
+  if (m.r > 0.99) { return o; }
+  let top = perchTop(vec2u(tc + vec2i(m.gb * 255.0 + 0.5) - PERCH_REACH), u32(m.r * 255.0 + 0.5));
+  let stand = top.xyz + vec3f(cos(h.y * TAU), 0.0, sin(h.y * TAU)) * (0.3 * top.w);
+  o.p = mix(o.p, stand, w) + vec3f(0.0, 1.1 * w * (1.0 - w), 0.0);
+  o.sit = w;
+  o.hd = vec2f(cos(hk.y * TAU), sin(hk.y * TAU));
+  return o;
+}
+
 fn spookedButterflyPath(i: u32, t: f32) -> BPath {
-  var b = butterflyPath(i, t);
+  var b = lensButterflyPath(i, t);
   let so = spookOffset(i, t);
   if (so.w > 0.001) {
     b.p += so.xyz;

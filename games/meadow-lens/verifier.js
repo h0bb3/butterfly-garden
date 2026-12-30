@@ -12,7 +12,7 @@ const BFLY_FLY_DIAM = [0.102, 0.140, 0.109, 0.069, 0.076];
 const BFLY_SIT_DIAM = [0.072, 0.098, 0.076, 0.050, 0.055];
 const DRAG_NAMES = ['Azure Dragonfly', 'Emerald Dragonfly', 'Crimson Dragonfly'];
 const FLOWER_NAMES = ['Poppy', 'Cornflower', 'Ox-Eye Daisy', 'Buttercup', 'Foxglove', 'Moon-Bell'];
-const FLOWER_PTS = [85, 85, 85, 85, 100, 105];
+const FLOWER_PTS = [60, 60, 60, 60, 75, 95];
 const FLOWER_DIAMS = [0.135, 0.092, 0.100, 0.078, 0.175, 0.145];
 
 export async function createVerifier(ctx) {
@@ -145,7 +145,7 @@ export async function createVerifier(ctx) {
     }
     subjects.push({
       slot: 95 + i, id: 'mb_' + i, kind: 'moonbell', sp: 5, speciesKey: 'Moon-Bell',
-      name: 'Moon-Bell', basePts: 105, diam: 0.145, uvReactive: true,
+      name: 'Moon-Bell', basePts: 95, diam: 0.145, uvReactive: true,
       x: m ? m.x : 0, y: m ? m.y : -100, z: m ? m.z : 0, vx: 0, vy: 0, vz: 0,
       state: m ? 1 : 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
@@ -154,7 +154,7 @@ export async function createVerifier(ctx) {
   for (let i = 0; i < 25; i++) {
     subjects.push({
       slot: 103 + i, id: 'fl_dyn_' + i, kind: 'flower', sp: 0, speciesKey: 'Poppy',
-      name: 'Poppy', basePts: 85, diam: 0.12, uvReactive: true,
+      name: 'Poppy', basePts: 60, diam: 0.12, uvReactive: true,
       x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0,
       state: 0, sx: -1, sy: -1, px: 0, vis: 0,
     });

@@ -1,14 +1,9 @@
-// Pixel-honest GPU subject verifier for Meadow Lens v3.0:
+// Pixel-honest GPU subject verifier for Meadow Lens v4.0:
 // Runs right after the main render pass against the live 4x MSAA hardware depth buffer (depthMS).
-// Outputs 128 subjects x 2 vec4f:
-//   0..39:   40 butterflies (state: startled <0, flying 0..0.68, perched 1.0 + sitRemSec)
-//   40..47:  8 dragonflies
-//   48..69:  22 birds (16 Fork-tailed Kites, 6 Barn Swallows)
-//   70..93:  24 bees / hoverflies
-//   94:      Ancient Meadow Oak
-//   95..102: 8 Moon-Bell grove beacons across the meadow (for night/ping compass & close inspection)
-//   103..127: 25 DYNAMIC REAL-FLOWER PROBES covering a 5x5 cell grid (10m x 10m) right around & ahead of the camera!
-//             Every probe finds the ACTUAL visible blossom head (exact headAt/stemArc position + real diameter + bit-exact species & plant ID)!
+// Matches lens_fauna.wgsl extended perch schedule (11..19s perched) AND flowers.wgsl near-eye ducking 1-to-1!
+// Slots 0..93: living fauna; 94: Ancient Oak; 95..102: 8 Moon-Bell compass beacons;
+// Slots 103..126: 12 forward cells x 2 distinct real flower species per cell (so T-cycling never loses a neighbor!);
+// Slot 127: telephoto deep-ray real flower probe (5.5..10.5m) for distant Foxgloves/Moon-Bells at 105-180mm!
 #include "common.inc.wgsl"
 #include "fauna.inc.wgsl"
 
@@ -30,11 +25,49 @@ fn vSpook(i: u32, t: f32) -> vec4f {
   return vec4f(sp.y * dist, lift, sp.z * dist, k);
 }
 
+// Identical extended perch schedule to lens_fauna.wgsl (11..19s perched!)
+fn lensButterflyPath(i: u32, t: f32) -> BPath {
+  let h = rnd3(i * 7919u + 13u);
+  if (i < 5u) {
+    let w = wanderAt(i, h, t);
+    return BPath(vec3f(w.x, terrainH(w.xz) + w.y, w.z), 0.0, vec2f(1.0, 0.0));
+  }
+  let c = rnd3(i * 6007u + 101u);
+  let T = 26.0 + 14.0 * c.x;
+  let S = 11.0 + 8.0 * c.y;
+  let C = T - S - 0.5 * (PERCH_IN + PERCH_OUT);
+  let xk = t / T + c.z;
+  let k = floor(xk);
+  let x = (xk - k) * T;
+  let hk = rnd3(i * 97u + (u32(i32(k)) & 0xffffu) * 613u + 7u);
+  let a = PERCH_IN + hk.x * (T - S - PERCH_IN - PERCH_OUT);
+  let y = clamp(x - (a - PERCH_IN), 0.0, PERCH_IN);
+  let z = clamp(x - a - S, 0.0, PERCH_OUT);
+  let tw = k * C + min(x, a - PERCH_IN) + (y - y * y / (2.0 * PERCH_IN)) + z * z / (2.0 * PERCH_OUT) + max(x - a - S - PERCH_OUT, 0.0);
+  let wn = wanderAt(i, h, tw);
+  var o = BPath(vec3f(wn.x, terrainH(wn.xz) + wn.y, wn.z), 0.0, vec2f(1.0, 0.0));
+  let ps = y / PERCH_IN - z / PERCH_OUT;
+  if (ps <= 0.0) { return o; }
+  let w = smoothstep(0.0, 1.0, ps);
+  o.p += vec3f(sin(t * 1.9 + c.x * 20.0), 0.25 * sin(t * 2.7 + c.z * 20.0), cos(t * 1.4 + c.y * 20.0)) * (0.35 * w);
+  let stop = wanderAt(i, h, k * C + a - 0.5 * PERCH_IN).xz;
+  let tc = vec2i(floor((stop + HALFW) / CELL));
+  if (tc.x < 0 || tc.y < 0 || tc.x >= i32(NC) || tc.y >= i32(NC)) { return o; }
+  let m = textureLoad(perchTex, tc, 0);
+  if (m.r > 0.99) { return o; }
+  let top = perchTop(vec2u(tc + vec2i(m.gb * 255.0 + 0.5) - PERCH_REACH), u32(m.r * 255.0 + 0.5));
+  let stand = top.xyz + vec3f(cos(h.y * TAU), 0.0, sin(h.y * TAU)) * (0.3 * top.w);
+  o.p = mix(o.p, stand, w) + vec3f(0.0, 1.1 * w * (1.0 - w), 0.0);
+  o.sit = w;
+  o.hd = vec2f(cos(hk.y * TAU), sin(hk.y * TAU));
+  return o;
+}
+
 fn bflySitRem(i: u32, t: f32) -> f32 {
   if (i < 5u) { return 0.0; }
   let c = rnd3(i * 6007u + 101u);
-  let T = 22.0 + 16.0 * c.x;
-  let S = 4.0 + 5.0 * c.y;
+  let T = 26.0 + 14.0 * c.x;
+  let S = 11.0 + 8.0 * c.y;
   let xk = t / T + c.z;
   let k = floor(xk);
   let x = (xk - k) * T;
@@ -79,31 +112,50 @@ fn vBirdP(i: u32, t: f32) -> vec3f {
   return vec3f(p.x, d.r + meadowHeight(d) + 0.5 + 0.7 * (1.0 + sin(a * 9.0 + h.z * 9.0)), p.y);
 }
 
-// Honest physical silhouette spans matching lens_fauna.wgsl:
 const BFLY_FLY_DIAM = array<f32, 5>(0.102, 0.140, 0.109, 0.069, 0.076);
 const BFLY_SIT_DIAM = array<f32, 5>(0.072, 0.098, 0.076, 0.050, 0.055);
-// Honest real blossom head diameters matching SP_R in flora.inc.wgsl (Poppy, Cornflower, Daisy, Buttercup, Foxglove, Moon-Bell):
 const FL_DIAM = array<f32, 6>(0.135, 0.092, 0.100, 0.078, 0.175, 0.145);
 
 struct LocalFlower { p: vec3f, diam: f32, state: f32, valid: bool };
 
-// 5x5 cell grid (25 threads, slots 103..127) centered 2.8m ahead of the camera:
-// Finds the single best ACTUAL visible flower blossom inside each 2m cell (nearest to the center aim ray & foreground!).
+// Exact real flower lookup with flowers.wgsl near-eye ducking (zero ghost mist Moon-Bells!)
+// k = 0..23 -> 12 forward cells x 2 distinct species per cell; k = 24 -> telephoto deep-ray probe (5.5..10.5m)!
 fn findLocalRealFlower(k: u32) -> LocalFlower {
-  var res = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
+  var res0 = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
+  var res1 = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
   let fwd2 = normalize(vec2f(G.camFwd.x, G.camFwd.z) + vec2f(1e-4, 0.0));
-  let centerXZ = G.camPos.xz + fwd2 * 2.8;
-  let baseC = vec2i(floor((centerXZ + HALFW) / CELL));
-  let gx = i32(k % 5u) - 2;
-  let gz = i32(k / 5u) - 2;
-  let tc = baseC + vec2i(gx, gz);
-  if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return res; }
+  var tc = vec2i(0);
+  var pickSecond = false;
+  var maxDist = 7.2;
+
+  if (k < 24u) {
+    let cellIdx = k >> 1u;
+    pickSecond = (k & 1u) == 1u;
+    let baseC = vec2i(floor((G.camPos.xz + fwd2 * 2.4 + HALFW) / CELL));
+    let a = i32(cellIdx % 4u) - 1;  // -1, 0, +1, +2 along dominant forward axis
+    let b = i32(cellIdx / 4u) - 1;  // -1, 0, +1 laterally
+    if (abs(fwd2.x) >= abs(fwd2.y)) {
+      let sx = select(-1, 1, fwd2.x >= 0.0);
+      tc = baseC + vec2i(a * sx, b);
+    } else {
+      let sz = select(-1, 1, fwd2.y >= 0.0);
+      tc = baseC + vec2i(b, a * sz);
+    }
+  } else {
+    // Telephoto deep-ray probe for Foxgloves & Moon-Bells 5.5..10.5m ahead!
+    let probeDist = select(6.5, 8.2, G.camFwd.w < 0.14);
+    tc = vec2i(floor((G.camPos.xz + fwd2 * probeDist + HALFW) / CELL));
+    maxDist = 10.8;
+  }
+
+  if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return res0; }
   let u = vec2u(tc);
   let nFull = cellSlots(cellPeak(u));
-  if (nFull < 1.0) { return res; }
+  if (nFull < 1.0) { return res0; }
   let hc = cellRnd(u);
 
-  var bestScore = -1.0;
+  var sc0 = -1.0; var sp0 = 99u;
+  var sc1 = -1.0;
   for (var sl = 0u; sl < 64u; sl++) {
     if (f32(sl) >= nFull) { break; }
     let xz = slotXZ(u, sl, hc);
@@ -114,11 +166,25 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     let s = plantS(seed);
     if (plantRare(sp, s)) { continue; }
     let r = plantR(seed);
+    let mh = canopyOf(td);
     let base = vec3f(xz.x, td.r, xz.y);
-    let h = stemLength(canopyOf(td), sp, r);
+    var h = stemLength(mh, sp, r);
     let b = stemBend(base, sp, r);
     let bd = normalize(b.xy);
     let bend = bendAngle(b);
+
+    // EXACT flowers.wgsl lines 93-98 near-eye ducking so tall Foxgloves & Moon-Bells NEVER lock in empty mist!
+    let dRest = distance(base + vec3f(0.0, 1.15 * mh, 0.0), G.camPos.xyz);
+    var diamScale = 1.0;
+    if (sp >= 4u && dRest < 4.0) {
+      var nd = 9.0;
+      for (var si = 1; si < 6; si++) {
+        nd = min(nd, distance(stemArc(base, bd, bend, h, 0.2 * f32(si)).p, G.camPos.xyz));
+      }
+      let dk = smoothstep(0.3, 1.0, nd);
+      h *= mix(0.35, 1.0, dk);
+      diamScale *= mix(0.6, 1.0, dk);
+    }
 
     var p = vec3f(0.0);
     if (sp < 4u) {
@@ -130,27 +196,34 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
       p = stemArc(base, bd, bend, h, 0.90).p - vec3f(0.0, 0.05, 0.0);
     }
 
+    // Reject flowers right against the lens (< 1.05m) where nearK shrinks/clips them!
     let clip = G.viewProj * vec4f(p, 1.0);
     let dist = clip.w;
-    if (dist < 0.35 || dist > 6.5) { continue; }
+    if (dist < 1.05 || dist > maxDist) { continue; }
     let ndc = clip.xy / dist;
     let sx = ndc.x * 0.5 + 0.5;
     let sy = 0.5 - ndc.y * 0.5;
-    if (sx < 0.07 || sx > 0.93 || sy < 0.07 || sy > 0.93) { continue; }
+    if (sx < 0.06 || sx > 0.94 || sy < 0.06 || sy > 0.94) { continue; }
 
     let dc = length(vec2f(sx - 0.5, sy - 0.5));
-    let diam = FL_DIAM[sp] * (0.82 + 0.36 * r.y);
-    // Favor foreground flowers closest to the center aim reticle (with slight boost for glowing Moon-Bells at night)
-    let nightBoost = select(1.0, 1.45, sp == 5u && G.night.w > 0.45);
-    let sc = exp(-(dc * dc) / 0.025) * (diam / (dist + 0.30)) * nightBoost;
-    if (sc > bestScore) {
-      bestScore = sc;
-      // Bit-exact encoding in f32: 1.0 + sp * 16384 + (seed & 16383) (max 98,304 << 2^24!)
-      let enc = f32(sp * 16384u + (seed & 16383u)) + 1.0;
-      res = LocalFlower(p, diam, enc, true);
+    let diam = FL_DIAM[sp] * (0.82 + 0.36 * r.y) * diamScale;
+    let nightBoost = select(1.0, 1.65, sp == 5u && G.night.w > 0.45);
+    let sc = exp(-(dc * dc) / 0.030) * (diam / (dist + 0.25)) * nightBoost;
+    let enc = f32(sp * 16384u + (seed & 16383u)) + 1.0;
+
+    if (sc > sc0) {
+      if (sp != sp0 && res0.valid) {
+        sc1 = sc0; res1 = res0;
+      }
+      sc0 = sc; sp0 = sp;
+      res0 = LocalFlower(p, diam, enc, true);
+    } else if (sp != sp0 && sc > sc1) {
+      sc1 = sc;
+      res1 = LocalFlower(p, diam, enc, true);
     }
   }
-  return res;
+  if (pickSecond) { return res1; }
+  return res0;
 }
 
 @compute @workgroup_size(64) fn csVerify(@builtin(global_invocation_id) gid: vec3u) {
@@ -163,7 +236,7 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
   var valid = true;
 
   if (idx < 40u) {
-    let b = butterflyPath(idx, t);
+    let b = lensButterflyPath(idx, t);
     let so = vSpook(idx, t);
     p = b.p + so.xyz;
     if (so.w > 0.001) { p.y = max(p.y, terrainH(p.xz) + 0.45); }
@@ -229,14 +302,14 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
   }
 
   // Exact 4x MSAA averaged reversed-Z occlusion test against depthMS (9 taps x 4 samples = 36 reads)!
-  // Tighter front bias for flowers/Moon-Bells (0.45*diam) so a flower hidden behind foxglove stems is strictly rejected!
+  // Tighter frontBias (0.50 creatures / 0.52 flowers) + tol (1.02) catches wheat/stems occluding butterflies & flowers!
   let near = 0.04;
-  let frontBias = select(0.85, 0.55, idx >= 95u);
+  let frontBias = select(0.50, 0.52, idx >= 95u);
   let frontDist = max(dist - diam * frontBias, 0.05);
   let subjZ = near / frontDist;
-  let tol = select(select(1.06, 1.02, idx >= 95u), 1.25, idx == 94u);
+  let tol = select(1.02, 1.22, idx == 94u);
   let cx = sx * W; let cy = sy * H;
-  let sr = clamp(actualPxR * 0.42, 2.0, min(W, H) * 0.14);
+  let sr = clamp(actualPxR * 0.44, 2.0, min(W, H) * 0.14);
 
   let offs = array<vec2f, 9>(
     vec2f(0.0, 0.0),
