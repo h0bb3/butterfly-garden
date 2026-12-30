@@ -237,6 +237,7 @@ def main():
             print("without WebGPU, and on a phone")
             if not a.live:
                 ctx = b.new_context(viewport={"width": 1440, "height": 900})
+                block_analytics(ctx)
                 page = ctx.new_page()
                 page.goto(f"http://meadow.test:{PORT}/games/glimmer/")
                 page.wait_for_selector('#o a[href="../../"]', timeout=20000)
@@ -246,6 +247,7 @@ def main():
                 ok("Butterfly Meadow" in page.title(), "and its link leads back to the meadow")
                 ctx.close()
             ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+            block_analytics(ctx)
             page = ctx.new_page()
             page.goto(base)
             page.wait_for_selector('#o a[href="../../"]', timeout=20000)

@@ -145,7 +145,7 @@ The release build minifies WGSL and renames its identifiers with `tools/wgslmin.
 | `tools/bench.py <page> [--passes]` | Quick GPU ms at 9 views via timestamp queries; `--passes` adds the time of every pass |
 | `tools/bench.py --modules [--only grass,tree]` | What each module costs, alone and in the whole scene (6–10 minutes); writes `build/bench/modules.md` and `.json` |
 | `tools/bench.py <page> --flight [--gc]` | The real-time 60 s scripted fly-through: average / p99 / max GPU and frame time, CSV log, optional GC trace |
-| `tools/check.py` | Every automatic check in one command, headless, about 50 s: build, landing page, both pages without WebGPU, the meadow with it, the same pixels and sound as `origin/main`, allocations. `--live` checks the published site |
+| `tools/check.py` | Every automatic check in one command, headless, about two minutes: build, landing page, both pages without WebGPU, the meadow with it, the same pixels and sound as `origin/main`, allocations, what the games count. `--live` checks the published site |
 | `tools/countcheck.py [--live]` | What the three games tell GoatCounter (a visit, the first round, the second, a browser without WebGPU), with a stub in place of its script: nothing is sent |
 | `tools/alloccheck.py <page> [--sound]` | Per-frame JS allocation sites (V8 sampling heap profiler), the page's own apart from the browser's |
 | `tools/review.py <page> --out review/N [--query night] [--video 30]` | The blind critic's review package |

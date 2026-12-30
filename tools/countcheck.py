@@ -9,8 +9,8 @@ count.js is replaced by a stub that notes what the page hands it, and every requ
 What is checked for each game: its page carries the landing page's tag, once; a visit is one page view; the first round
 begun is one "<game>-play"; a round played to its end and begun again is one "<game>-again", and a third round adds
 nothing; without WebGPU (plain http on a host that is not localhost) the page sends one "<game>-error" with its message
-and nothing under the meadow's name; a phone, which is only told that the game needs keys, sends no event, and neither does
-Kaleidoscope flying itself (?demo).
+and nothing under the meadow's name, and still shows its way back when the script is blocked or count() throws; a phone,
+which is only told that the game needs keys, sends no event, and neither does Kaleidoscope flying itself (?demo).
 Exit code 1 if anything fails.  The parts with WebGPU are skipped where there is no GPU.
 """
 import argparse, json, pathlib, re, sys, time, urllib.request
@@ -29,6 +29,8 @@ READY = "window.BG && (BG.ready || BG.error)"
 # what count.js does that matters here: one page view when it has loaded, and goatcounter.count() for the events
 STUB = """window.GC = [{path: location.pathname, event: false}];
 window.goatcounter = {count: v => window.GC.push({path: v.path, title: v.title, event: !!v.event})};"""
+# count.js reads localStorage; where the browser refuses that, count() throws
+THROWS = "window.goatcounter = {count() { throw new DOMException('The operation is insecure.', 'SecurityError'); }};"
 fails = []
 
 
@@ -38,10 +40,12 @@ def ok(cond, what, detail=""):
         fails.append(what)
 
 
-def open_page(b, url, w=1440, h=900, phone=False):
+def open_page(b, url, w=1440, h=900, phone=False, stub=STUB):
+    """stub: what stands in for count.js; None: the script is blocked, as an ad blocker does."""
     ctx = b.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, has_touch=phone, is_mobile=phone)
     ctx.route(lambda u: any(x in u for x in BLOCK), lambda r: r.abort())
-    ctx.route("https://gc.zgo.at/count.js", lambda r: r.fulfill(content_type="application/javascript", body=STUB))      # (the last route added is asked first)
+    if stub:
+        ctx.route("https://gc.zgo.at/count.js", lambda r: r.fulfill(content_type="application/javascript", body=stub))      # (the last route added is asked first)
     page = ctx.new_page()
     errors = collect_errors(page)
     page.goto(url)
@@ -155,6 +159,20 @@ def nogpu(b, name, site, w, h):
     page.context.close()
 
 
+def unsent(b, name, site):
+    """The page's way back is there whatever becomes of the counting: its script blocked, or a count() that throws."""
+    for stub, how in ((None, "the script blocked"), (THROWS, "a count() that throws")):
+        page, errors = open_page(b, f"{site}games/{name}/", stub=stub)
+        page.wait_for_function("window.BG && BG.error", timeout=20000)
+        page.wait_for_function("document.readyState === 'complete'")
+        settle(page)
+        text = page.inner_text("#o")
+        back = page.evaluate("""(() => { const a = document.querySelector('#o a[href="../../"]'), r = a && a.getBoundingClientRect();
+            return !!a && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === a; })()""")
+        ok("WebGPU" in text and back and not errors, f"{name}: with {how} the page still says what it needs and leads back", [text[:120], back, errors])
+        page.context.close()
+
+
 def phone(b, name, site):
     page, _ = open_page(b, f"{site}games/{name}/", 390, 844, phone=True)
     page.wait_for_selector('a[href="../../"]', timeout=20000)
@@ -178,6 +196,7 @@ def main():
         if a.live:
             with urllib.request.urlopen(f"{LIVE}games/{g}/?{time.time():.0f}", timeout=30) as r:
                 ok(r.read() == data, f"{g}: the published page is the one here")
+    skipped = ""
     with gpu_lock(), serve(ROOT) as port:
         gpu = has_gpu()       # (a browser of its own: before the one here is started)
         with sync_playwright() as p:
@@ -186,14 +205,15 @@ def main():
                     for g in games:
                         play(b, g, f"{LIVE}games/{g}/" if a.live else f"http://127.0.0.1:{port}/games/{g}/")
             else:
-                print("  skipped: no GPU, so no round is played")
+                skipped = "   skipped: the rounds (no GPU)"
             # WebGPU is really gone only on plain http and a host that is not localhost (AGENTS.md)
             with chrome(p, ["--host-resolver-rules=MAP meadow.test 127.0.0.1"], gpu=False) as b:
                 for g in games:
                     for w, h in ((1440, 900), (390, 844)):
                         nogpu(b, g, f"http://meadow.test:{port}/", w, h)
+                    unsent(b, g, f"http://meadow.test:{port}/")
                     phone(b, g, f"http://meadow.test:{port}/")
-    print("\nall passed" if not fails else f"\n{len(fails)} FAILED: " + "; ".join(fails))
+    print(("\nall passed" if not fails else f"\n{len(fails)} FAILED: " + "; ".join(fails)) + skipped)
     sys.exit(1 if fails else 0)
 
 

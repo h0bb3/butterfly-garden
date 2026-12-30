@@ -89,7 +89,8 @@ HTML = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Meadow Lens — Butterfly Meadow</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='%23121814' stroke='%23f0c96f' stroke-width='2.5'/><circle cx='16' cy='16' r='5' fill='none' stroke='%23f0c96f' stroke-width='2'/></svg>">
-<script>window.gcEvent=function(p,t){var f=function(){var g=window.goatcounter;return g&&g.count?(g.count({path:p,title:t||p,event:true}),1):0};if(!f()&&document.readyState!=='complete')addEventListener('load',f,{once:true})}</script><script data-goatcounter="https://h0bb3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<link rel="canonical" href="https://h0bb3.github.io/butterfly-garden/games/meadow-lens/">
+<script>window.gcEvent=function(p,t){var f=function(){try{var g=window.goatcounter;return g&&g.count?(g.count({path:p,title:t||p,event:true}),1):0}catch(e){return 1}};if(!f()&&document.readyState!=='complete')addEventListener('load',f,{once:true})}</script><script data-goatcounter="https://h0bb3.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 <style>
 *{box-sizing:border-box;user-select:none}
 html,body{margin:0;height:100%;background:#090c08;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#f5efdf}

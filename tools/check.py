@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Every automatic check of the site in one command, headless, in about a minute.  Exit code 0 only if all passed.
+"""Every automatic check of the site in one command, headless, in about two minutes.  Exit code 0 only if all passed.
 
   python tools/check.py                    the working tree, scene compared with origin/main
   python tools/check.py --base HEAD~3      ... with another commit
@@ -17,6 +17,7 @@ Parts (run side by side, each in its own process; at most two use the GPU at onc
   sound     the soundtrack makes the same Web Audio calls as --base (its rendering differs from run to run, the calls do not)
   alloc     no JavaScript allocations per frame from the page's own code (tools/alloccheck.py)
   allocsound   the same with the sound running: at most SOUND_BUDGET
+  games     what the three games tell GoatCounter (tools/countcheck.py): a visit, a round begun, a round begun again
 From play on they need a GPU, and are reported as skipped where there is none.  Screenshots go to shots/check/.
 """
 import argparse, concurrent.futures, contextlib, functools, hashlib, http.server, os, pathlib, re, subprocess, sys, threading, time, urllib.request
@@ -227,9 +228,15 @@ def alloc(folder, url, base, *more):   # its result is the exit code of tools/al
     ok(r.returncode == 0, ("with sound: " if more else "the scene: ") + (got[0] if got else "no result"), r.stdout + r.stderr)
 
 
+def games(folder, url, base):   # its result is the exit code of tools/countcheck.py
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "countcheck.py"), *(["--live"] if url == LIVE else [])], capture_output=True, text=True)
+    bad = [x for x in (r.stdout + r.stderr).splitlines() if "FAIL" in x or "Error" in x]
+    ok(r.returncode == 0, "the three games count a visit, a round begun and a round begun again (tools/countcheck.py)", "\n".join(bad) or r.stdout + r.stderr)
+
+
 PARTS = {"build": build, "landing": landing, "nogpu": nogpu, "play": play, "pixels": pixels, "sound": sound, "alloc": alloc,
-         "allocsound": lambda *a: alloc(*a, "--sound", "--budget", str(SOUND_BUDGET))}
-GPU = ("alloc", "allocsound", "pixels", "play", "sound")
+         "allocsound": lambda *a: alloc(*a, "--sound", "--budget", str(SOUND_BUDGET)), "games": games}
+GPU = ("alloc", "allocsound", "pixels", "play", "sound", "games")
 
 
 def has_gpu():
