@@ -651,7 +651,8 @@ Round 2, the Gemini critic that started at 02:00, never wrote a report.
 | Controls | – | 6 | 6 | 7 | 5 | 6 |
 | Clarity | – | 7 | 7 | 7 | 7 | 8 |
 | Use of the meadow | 9, 10, 10 | 5 | 7 | 8 | 7 | 7 |
-| Brought home in the best round | 4 | 17 | 27 | 47 | 42 | 45 |
+| Largest group brought home | 4 | 17 | 24 | 25 | 16 | 24 |
+| Most brought home in a round | – | – | 27 | 47 | 42 | 45 |
 
 ### Glimmer (Claude Fable 5.2, the night builder)
 
