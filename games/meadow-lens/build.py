@@ -251,8 +251,8 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     <b>Click / Space</b> Shoot · <b>F</b> UV · <b>N</b> Night · <b>R</b> Ping · <b>G</b> Journal · <b>M</b> Mute<br>
     <hr style="border:0;border-top:1px solid rgba(255,255,255,.12);margin:7px 0">
     <b style="color:#f5d380">Compass &amp; Scoring</b><br>
-    <span style="color:#ffd866">● Gold</span> Perched · <span style="color:#58a6ff">● Blue</span> Morpho · <span style="color:#e6dcc2">● Pale</span> Flying · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell · <span style="color:#ff9b42">☀</span> Sun<br>
-    <b>S / S+</b> is earned on living wildlife (stalk close + crouch + hold breath). Flowers &amp; the Oak earn up to <b>A</b>. Retakes score the <b>Upgrade</b>.
+    <span style="color:#ffd866">● Gold</span> Perched (white ring = new species, dim = on roll) · <span style="color:#58a6ff">● Blue</span> Morpho · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell · <span style="color:#ff9b42">☀</span> Sun<br>
+    <b>S / S+</b> needs clear, centered wildlife framing (crouch close + hold breath). Retakes beat your best photo for an <b>Upgrade +N</b>; another individual of the same species pays <b>×0.70</b>.
   </div>
 
   <div class="bot-bar">

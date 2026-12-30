@@ -131,7 +131,8 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
   if (k < 24u) {
     let cellIdx = k >> 1u;
     pickSecond = (k & 1u) == 1u;
-    let baseC = vec2i(floor((G.camPos.xz + fwd2 * 2.4 + HALFW) / CELL));
+    // Center forward grid at +1.4m so cell a=-1 covers right in front of the player's feet (0.35m..5.5m)!
+    let baseC = vec2i(floor((G.camPos.xz + fwd2 * 1.4 + HALFW) / CELL));
     let a = i32(cellIdx % 4u) - 1;  // -1, 0, +1, +2 along dominant forward axis
     let b = i32(cellIdx / 4u) - 1;  // -1, 0, +1 laterally
     if (abs(fwd2.x) >= abs(fwd2.y)) {
@@ -142,7 +143,6 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
       tc = baseC + vec2i(b, a * sz);
     }
   } else {
-    // Telephoto deep-ray probe for Foxgloves & Moon-Bells 5.5..10.5m ahead!
     let probeDist = select(6.5, 8.2, G.camFwd.w < 0.14);
     tc = vec2i(floor((G.camPos.xz + fwd2 * probeDist + HALFW) / CELL));
     maxDist = 10.8;
@@ -196,10 +196,12 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
       p = stemArc(base, bd, bend, h, 0.90).p - vec3f(0.0, 0.05, 0.0);
     }
 
-    // Reject flowers right against the lens (< 1.05m) where nearK shrinks/clips them!
+    // Short flowers (sp < 4) never duck or shrink in flowers.wgsl -> allow down to 0.35m!
+    // Tall Foxgloves & Moon-Bells (sp >= 4) shrink below 0.50m via nearK -> allow down to 0.58m (with exact ducking above)!
+    let minD = select(0.35, 0.58, sp >= 4u);
     let clip = G.viewProj * vec4f(p, 1.0);
     let dist = clip.w;
-    if (dist < 1.05 || dist > maxDist) { continue; }
+    if (dist < minD || dist > maxDist) { continue; }
     let ndc = clip.xy / dist;
     let sx = ndc.x * 0.5 + 0.5;
     let sy = 0.5 - ndc.y * 0.5;
@@ -208,7 +210,8 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     let dc = length(vec2f(sx - 0.5, sy - 0.5));
     let diam = FL_DIAM[sp] * (0.82 + 0.36 * r.y) * diamScale;
     let nightBoost = select(1.0, 1.65, sp == 5u && G.night.w > 0.45);
-    let sc = exp(-(dc * dc) / 0.030) * (diam / (dist + 0.25)) * nightBoost;
+    // Strongly favor giant foreground flowers closest to the crosshair!
+    let sc = exp(-(dc * dc) / 0.032) * (diam / (dist * dist * 0.25 + dist * 0.35 + 0.12)) * nightBoost;
     let enc = f32(sp * 16384u + (seed & 16383u)) + 1.0;
 
     if (sc > sc0) {
@@ -243,6 +246,8 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     let sit = b.sit * (1.0 - smoothstep(0.0, 0.18, so.w));
     p.y += wingBob(idx, t) * (1.0 - sit);
     let sp = idx % 5u;
+    // Center perched butterfly tracking on the RAISED WINGS rather than its feet on the flower cup!
+    p.y += BFLY_FLY_DIAM[sp] * 0.42 * smoothstep(0.55, 0.95, sit);
     diam = mix(BFLY_FLY_DIAM[sp], BFLY_SIT_DIAM[sp], smoothstep(0.55, 0.95, sit));
     if (so.w > 0.15) {
       state = -so.w;
@@ -302,14 +307,14 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
   }
 
   // Exact 4x MSAA averaged reversed-Z occlusion test against depthMS (9 taps x 4 samples = 36 reads)!
-  // Tighter frontBias (0.50 creatures / 0.52 flowers) + tol (1.02) catches wheat/stems occluding butterflies & flowers!
+  // frontBias=0.65 clears a butterfly's own near wingtip (~4-6cm) while still catching grass/stems >10cm in front!
   let near = 0.04;
-  let frontBias = select(0.50, 0.52, idx >= 95u);
+  let frontBias = select(0.65, 0.55, idx >= 95u);
   let frontDist = max(dist - diam * frontBias, 0.05);
   let subjZ = near / frontDist;
-  let tol = select(1.02, 1.22, idx == 94u);
+  let tol = select(1.015, 1.22, idx == 94u);
   let cx = sx * W; let cy = sy * H;
-  let sr = clamp(actualPxR * 0.44, 2.0, min(W, H) * 0.14);
+  let sr = clamp(actualPxR * 0.52, 3.0, min(W, H) * 0.15);
 
   let offs = array<vec2f, 9>(
     vec2f(0.0, 0.0),
