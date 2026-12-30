@@ -228,11 +228,11 @@ function wishStep() {
 // (The rules in three parts: V8 optimizes a function of this size sooner, and a turn it has not seen costs one part.)
 function flockStep(ctx) {
   const dt = S[23], t = ctx.time, x = P[0], y = P[1], z = P[2];
-  // wake a sleeper by flying through its column of light, at any height up to 6 m
+  // wake a sleeper by flying through its column of light, at any height up to 6 m (4.1 m from it are enough, a metre more than its ring shows)
   let nf = S[3] | 0;
   for (let i = 0; i < NS; i++) {
     const o = i * 5, dx = SL[o] - x, dy = SL[o + 1] - y, dz = SL[o + 2] - z;
-    if (SL[o + 4] > 0 && dx * dx + dz * dz < (S[11] - CW[i >> 2] < 4 ? 42 : 10.5) && dy > -6 && dy < 1 && nf < NF) {
+    if (SL[o + 4] > 0 && dx * dx + dz * dz < (S[11] - CW[i >> 2] < 4 ? 42 : 17) && dy > -6 && dy < 1 && nf < NF) {
       const f = nf * 8, c = (i >> 2) * 20;
       FL[f] = SL[o]; FL[f + 1] = SL[o + 1]; FL[f + 2] = SL[o + 2]; FL[f + 3] = P[3]; FL[f + 4] = 0; FL[f + 5] = P[5]; FL[f + 6] = i * 1.7; FL[f + 7] = SL[o + 3];
       nf++; S[3] = nf; SL[o + 4] = 0; CW[i >> 2] = S[11];
@@ -269,7 +269,7 @@ function flockStep(ctx) {
   // home: into the ring of light under the oak with a group
   {
     const dx = x - HOME[0], dy = y - homeY, dz = z - HOME[2];
-    if (dx * dx + dz * dz < 42 && dy > -3 && dy < 6 && nf > 0) {          // the ring and around it: a near miss is not a miss
+    if ((dx * dx + dz * dz < 56 || x * x + z * z < 42) && dy > -3 && dy < 6 && nf > 0) {          // the ring and around it, and the oak itself: a near miss is not a miss
       const pts = nf * (nf + 1) * 50, was = S[4], next = was < GOAL ? GOAL : was < KAL ? KAL : was < 75 ? 75 : was < 110 ? 110 : 1e9;
       // they fly on from where they are into the swarm about the oak, one after the other: the leader sees them stream past
       for (let i = 0; i < nf; i++) { const h = ((S[4] + i | 0) % NHOME) * 5, f = i * 8; HM[h] = S[11] + i * 0.03; HM[h + 1] = FL[f + 7]; HM[h + 2] = FL[f]; HM[h + 3] = FL[f + 1]; HM[h + 4] = FL[f + 2]; }
@@ -309,7 +309,7 @@ function kiteStep(ctx) {
       sp += (9 - sp) * (1 - Math.exp(-dt));
       if (nf > 0) HK[o + 7] -= dt * (1 + 0.05 * nf);        // a big group draws them sooner
       // one at a time, and a breath between them: a warning every other second was noise
-      if (HK[o + 7] <= 0 && i < wave && nf > 1 && !S[12] && S[11] > 8 && S[1] > 3 && S[26] <= 0 && busy < 1 && S[27] < 1) { st = 3; S[27] = 1; HK[o + 12] = HK[o + 13] = HK[o + 14] = HK[o + 15] = 0; ev(4, i); }
+      if (HK[o + 7] <= 0 && i < wave && nf > 1 && !S[12] && S[11] > 8 && S[1] > 3 && S[26] <= 0 && busy < 1 && S[27] < 1) { st = 3; S[27] = 1; HK[o + 12] = HK[o + 13] = HK[o + 14] = HK[o + 15] = 0; S[34] = rnd(); S[34] = S[34] * S[34] * 2.5; ev(4, i); }
     } else if (st === 3) {                        // marking: round to the front of the group and above it, where it is seen; it hangs there a moment, then stoops
       let mx = x + hx / hl * AHEAD, mz = z + hz / hl * AHEAD;
       const mr = Math.sqrt(mx * mx + mz * mz);
@@ -323,7 +323,7 @@ function kiteStep(ctx) {
       // call a dive at a group it could not see, and break it off the next frame without a word)
       if (d < 5) { HK[o + 13] += dt * (1 - S[12]); if (HK[o + 15] < 1 && S[12] < 1) { HK[o + 15] = 1; ev(11, i); } }
       HK[o + 14] = S[12] ? HK[o + 14] + dt : 0;
-      if (nf === 0 || HK[o + 14] > 0.8 + 1.2 * bold + 0.09 * nf) {         // nothing to take, or the group has gone to ground and stayed there (the longer, the bigger it is): it gives up
+      if (nf === 0 || HK[o + 14] > 0.8 + 1.2 * bold + 0.09 * nf + S[34]) {         // nothing to take, or the group has gone to ground and stayed there (the longer, the bigger it is; and some kites are more patient than others, S[34]): it gives up
         st = 2; HK[o + 7] = 8 + 5 * rnd(); S[26] = (6 + 3 * rnd()) * (1 - 0.55 * bold);
         if (nf > 0) ev(7, 0);
       } else if (S[12] < 1 && (HK[o + 13] > 1.1 - 0.4 * bold || HK[o + 12] > 6)) {      // (never at a group it cannot see: over one it waits, and gives up)
@@ -563,7 +563,7 @@ function over() {
   if (document.pointerLockElement) document.exitPointerLock();
   hud.style.opacity = 0; hud.style.visibility = 'hidden'; C.sense = 1;
   const name = rank(home), known = WISHES.filter((_, i) => MASK >> i & 1).length;
-  msg.innerHTML = `Night has fallen. ${S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : home >= GOAL ? 'They are home.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${goal(home) ? ' (' + goal(home) + ' make ' + rank(goal(home)) + ')' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group brought home ${S[5]} &middot; ${S[7]} taken or scared off by the kites<br>${GRANTED.length ? 'the oak was granted: ' + GRANTED.join(', ') : 'the oak ' + (W[0] < 0 ? 'has all it wished for' : 'still wishes for ' + WISHES[W[0]][1])} &middot; ${known} of its ${WISHES.length} wishes granted so far`;
+  msg.innerHTML = `Night has fallen. ${S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : home >= GOAL ? (S[7] > 0 ? 'The swarm is home.' : 'They are home, every one.') : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${goal(home) ? ' (' + goal(home) + ' make ' + rank(goal(home)) + ')' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group brought home ${S[5]} &middot; ${S[7]} taken or scared off by the kites<br>${GRANTED.length ? 'the oak was granted: ' + GRANTED.join(', ') : 'the oak ' + (W[0] < 0 ? 'has all it wished for' : 'still wishes for ' + WISHES[W[0]][1])} &middot; ${known} of its ${WISHES.length} wishes granted so far`;
   extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div><div style="font-size:13px;opacity:.8">next time the sleepers lie somewhere else</div>';
   ov.style.opacity = 1; ov.style.visibility = '';
   if (DEMO) again = setTimeout(go, 6000);
@@ -581,7 +581,7 @@ function orbit(cam, ctx) {
 }
 
 function showHud(ctx) {
-  const sc = Math.round(S[2]), bar = Math.round(Math.max(0, S[1]) / DAY * 300), nf = S[3], st = S[13] > 1 ? 3 : S[13] > 0 ? (S[12] ? 5 : S[32] > 0 ? 6 : 2) : S[12] ? 1 : S[32] > 0 ? 4 : 0;
+  const sc = Math.round(S[2]), bar = Math.round(Math.max(0, S[1]) / DAY * 300), nf = S[3], low = P[25] > 0 ? 1 : 0, st = S[13] > 0 && !low && S[32] > 0 ? 7 : S[13] > 1 ? 3 : S[13] > 0 ? (S[12] ? 5 : S[32] > 0 ? 6 : 2) : low && S[12] ? 1 : low && S[32] > 0 ? 4 : 0;       // (7: under the oak, on the wing: it was told to stay down)
   if (sc !== SHOWN[0] || S[4] !== SHOWN[2]) { SHOWN[0] = sc; SHOWN[2] = S[4]; $('sc').textContent = S[4] + (goal(S[4]) ? ' / ' + goal(S[4]) : ''); $('scl').textContent = (S[4] >= GOAL ? 'home, ' + rank(S[4]) + '  ·  ' : 'home  ·  ') + sc.toLocaleString('en') + ' points' + (sc > BEST ? '  ·  a new best!' : BESTS); }
   if (nf * 8 + st !== SHOWN[1]) {
     // what decides whether butterflies are lost is said in the middle of the screen too, not only under the count
@@ -590,10 +590,11 @@ function showHud(ctx) {
       if (st === 5 && was !== 5) { say('hidden: stay down till it goes', '#bfe6a8', 1); S[20] = 8; }
       else if (st === 6 && was !== 6) say('your group is getting down…', '#ffc08a', 1);
       else if (st === 2 && (was === 5 || was === 6)) say('it sees you again!', '#ffc08a', 1);
+      else if (st === 7 && was !== 7) say('the oak hides you: into the ring!', '#bfe6a8', 1);
     }
     SHOWN[1] = nf * 8 + st; $('ch').textContent = nf;
-    $('chn').textContent = nf === 0 ? 'with you' : st === 3 ? 'a kite is diving!' : st === 2 ? 'a kite has seen you' : st === 5 ? 'hidden: stay down till it goes' : st === 6 ? 'your group is getting down…' : (st === 1 ? 'hidden  ·  ' : st === 4 ? 'getting down  ·  ' : '') + 'worth ' + (nf * (nf + 1) * 50).toLocaleString('en') + ' at the oak';
-    $('chn').style.color = st === 3 ? '#ff8a70' : st === 2 || st === 6 ? '#ffc08a' : st === 1 || st === 5 ? '#bfe6a8' : '';
+    $('chn').textContent = nf === 0 ? 'with you' : st === 7 ? 'the oak hides you' : st === 3 ? 'a kite is diving!' : st === 2 ? 'a kite has seen you' : st === 5 ? 'hidden: stay down till it goes' : st === 6 ? 'your group is getting down…' : (st === 1 ? 'hidden  ·  ' : st === 4 ? 'getting down  ·  ' : '') + 'worth ' + (nf * (nf + 1) * 50).toLocaleString('en') + ' at the oak';
+    $('chn').style.color = st === 3 ? '#ff8a70' : st === 2 || st === 6 ? '#ffc08a' : st === 1 || st === 5 || st === 7 ? '#bfe6a8' : '';
   }
   const wn = W[0] | 0, wp = W[5] > 0 ? 62 : wn < 0 ? 63 : W[1] < 61 ? W[1] | 0 : 61;
   if (wn * 64 + wp !== SHOWN[6]) {
@@ -649,7 +650,7 @@ function stage(j) {
   else if (c === 2) { placePlayer(HOME[0], HOME[1], HOME[2], j, 6); herd(5 + j % 9); }                                                            // home with a group
   else if (c === 4) { placePlayer(j & 16 ? 40 : 17, 3, j & 16 ? 40 : 3, j, 6); herd(6); HK[6] = HK[22] = HK[38] = 0; HK[7] = 0; S[26] = S[27] = 0; S[11] = 20; }                                                              // a kite marks
   else if (c === 6) { const g = (2 + j % 17) * 8; placePlayer(40, 3, 40, j, 6); herd(3 + j % 17); HK[6] = 1; HK[0] = FL[g]; HK[1] = FL[g + 1] + 0.3; HK[2] = FL[g + 2]; HK[3] = 0; HK[4] = -1; HK[5] = 0; }     // it takes one
-  else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); S[32] = 1; HK[6] = j & 16 ? 1 : 3; HK[14] = 3.2; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
+  else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); S[32] = 1; HK[6] = j & 16 ? 1 : 3; HK[14] = 6; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
   else if (c === 10) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = P[0] + 5; HK[1] = P[1] + 1; HK[2] = P[2]; HK[3] = 1; HK[4] = 0; HK[5] = 0; }                // it overshoots
   else if (c === 12) { placePlayer(40, 3, 40, j, 6); herd(j & 16 ? NF : 6); HK[6] = 3; HK[12] = HK[14] = HK[15] = 0; HK[13] = j & 32 ? 1.09 : 0.45; HK[0] = P[0] + P[3] * AHEAD; HK[1] = P[1] + ABOVE; HK[2] = P[2] + P[5] * AHEAD; }  // it hangs, then stoops; and a full group
   else { S[1] = 0.001; SL[4] = SL[9] = SL[14] = 0; SL[19] = 1; placePlayer(SL[15], 0.5, SL[17], j, 6); S[3] = 0; }                                // night falls; the last of a cluster wakes
