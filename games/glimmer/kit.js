@@ -82,9 +82,20 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
 
 // ---------------- sound ----------------
 // Tones go into the meadow's own AudioContext (src/audio.js builds it on the first key or click), so M mutes them too.
-let rev = null, bus = null;
+let rev = null, bus = null, send = null, muted = 0, AC = null, MASTER = null;
 export const QUIET = new Uint8Array(1);            // 1: no tone sounds (while the warm-up rehearses the game)
-export function hush(on) { if (bus) bus.gain.value = on ? 0 : 1; }      // a pause is silent
+// The game's tones go two ways, dry (bus) and into the echo (send).  A pause cuts both off for good, with the tones that
+// were already on their way, and what sounds after it goes two new ways: nothing is heard that the frozen night has
+// not shown yet.
+function lanes() {
+  bus = AC.createGain(); bus.gain.value = muted ? 0 : 1; bus.connect(MASTER);
+  send = AC.createGain(); send.gain.value = muted ? 0 : 1; send.connect(rev);
+}
+export function hush(on) {
+  muted = on ? 1 : 0;
+  if (!bus) return;
+  if (on) { bus.gain.value = 0; send.gain.value = 0; } else lanes();
+}
 export function tone(freq, dur, gain, type, when, pan) {
   if (QUIET[0]) return;
   const a = window.BG && BG.audio && BG.audio();
@@ -93,12 +104,12 @@ export function tone(freq, dur, gain, type, when, pan) {
   if (!rev) {             // a little air around them
     rev = ac.createDelay(0.5); rev.delayTime.value = 0.19;
     const fb = ac.createGain(); fb.gain.value = 0.32; const lp = ac.createBiquadFilter(); lp.frequency.value = 2400;
-    bus = ac.createGain(); bus.connect(a.master);       // the game's tones pass here, so that a pause can silence the ones already on their way
-    rev.connect(lp).connect(fb).connect(rev); lp.connect(bus);
+    rev.connect(lp).connect(fb).connect(rev); lp.connect(a.master);
+    AC = ac; MASTER = a.master; lanes();
   }
   o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.012); g.gain.setTargetAtTime(0, t + dur * 0.7, dur * 0.25 + 0.02);
-  o.connect(g).connect(p); p.connect(bus); p.connect(rev);
+  o.connect(g).connect(p); p.connect(bus); p.connect(send);
   o.start(t); o.stop(t + dur * 2.2 + 0.3);
 }
 
