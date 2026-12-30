@@ -75,7 +75,7 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
     if (d < rr && d > 1e-4) { const q = rr / d; x = RK[i] + ex * q; y = RK[i + 1] + ey * q; z = RK[i + 2] + ez * q; }
   }
   HQ[0] = x; HQ[1] = z; ground();
-  const floor = HQ[2] + 0.25;
+  const floor = HQ[2] + 0.95;                     // over the grass: level flight follows the ground
   cam[0] = x; cam[2] = z; cam[1] = y < floor ? floor : y > WORLD.MAX_ALT ? WORLD.MAX_ALT : y;
 }
 
