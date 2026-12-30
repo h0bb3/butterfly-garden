@@ -7,7 +7,7 @@ struct GameB {
   pos: vec4f,     // xyz, w = wing phase (rad)
   fwd: vec4f,     // xyz = the body's heading (unit), w = bank (rad, positive = leaning right)
   par: vec4f,     // x = wing beat 0..1, y = species, z = size (x the species' own), w = wings held 0..1 ...
-  ext: vec4f,     // x = ... at this angle (rad), y = glow (the night's), zw free
+  ext: vec4f,     // x = ... at this angle (rad), y = pixels added to the smallest size it is drawn at, zw free
 };
 @group(1) @binding(1) var<uniform> GB: array<GameB, GAME_N>;
 
@@ -17,7 +17,7 @@ fn gameB(i: u32) -> Bf {
   let L = WSIZE[sp] * u.par.z;
   var p = u.pos.xyz;
   p.y -= stroke(u.pos.w) * 0.16 * L * u.par.x;                          // the body bobs against the wing stroke
-  let k = max(1.0, 2.4 * G.misc.x * distance(p, G.camPos.xyz) / L);
+  let k = max(1.0, (2.4 + u.ext.y) * G.misc.x * distance(p, G.camPos.xyz) / L);      // never smaller than a few pixels; those at home (ext.y) than a fleck
   return Bf(frame(p, u.fwd.xyz, u.fwd.w), L * k, pow(k, -0.7), u.pos.w, u.par.x, sp, u.par.w, u.ext.x);
 }
 

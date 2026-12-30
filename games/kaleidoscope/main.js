@@ -36,10 +36,11 @@ const PJ = new Float64Array(4);
 //    14 its index | 15 seconds since a kite took one | 16-18 where | 19 seconds the line in the middle still shows | 20 and the kites' line
 //    21 the warm-up's step counter | 22 frames that run whatever step mode says | 23 this frame's step (s)
 //    24 seconds since the nectar's note | 25 on nectar 0/1 | 26 seconds until a kite may mark again | 27 a kite is at it 0/1
-//    28 seconds since the edge was told | 29 how many are drawn at the oak
+//    28 seconds since the edge was told | 29 how many are drawn at the oak | 30 the kites' boldness was told 0/1 | 31 the swarm at the oak in bloom 0..1 (45 are home)
 const S = new Float64Array(32);
 const SHOWN = new Int32Array(8).fill(-1);
-const NHOME = 48, HM = new Float64Array(NHOME * 2);    // those at home, as many as are drawn about the oak: when each came (S[11]), its species
+const PB = new Float64Array(5), PAL = new Float64Array([1, 0.5, 0.12, 0.3, 0.55, 1, 1, 0.85, 0.25, 1, 0.4, 0.7, 0.55, 1, 0.65]);      // the five small rings about the ring home: how lit each is; their colours
+const NHOME = 48, HM = new Float64Array(NHOME * 5);    // those at home, as many as are drawn about the oak: when each sets off for it (S[11]), its species, where it was then
 // What happened this frame, for events() to tell: the rules only note it. A text or a note in the rules themselves would be
 // a branch the warm-up never takes, and the first time V8 meets one it drops the optimized code: every number is boxed then.
 // EV: 0 how many | 1.. codes: 1 woke one, 2 a group came home, 3 and the goal was reached, 4 a kite marks, 5 it stoops,
@@ -47,7 +48,7 @@ const NHOME = 48, HM = new Float64Array(NHOME * 2);    // those at home, as many
 const EV = new Int32Array(20), EA = new Float64Array(16);
 function ev(code, a) { const n = EV[0]; if (n < 15) { EV[1 + n] = code; EA[n] = a; EV[0] = n + 1; } }
 const WVP = new Float32Array(144);                // the warm-up's stand-in for the globals: a view that turns
-let canvas, hud, ov, msg, extra, flash, warn, again = 0, roundSeed = 7, sfx = null, out = null, everLocked = false, C = null, homeY = 0, baseY = 0;
+let canvas, hud, ov, msg, extra, flash, warn, again = 0, roundSeed = 7, ROUNDS = 0, sfx = null, out = null, everLocked = false, C = null, homeY = 0, baseY = 0;
 
 let seed = 7;
 const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -83,7 +84,7 @@ function reset() {
   placePlayer(x0, 2.2, z0, Math.atan2(-x0, z0) + 0.9, 6);
   const warm = S[6];                              // (the warm-up's flag outlives a reset: once it did not, and nothing was warmed at all)
   S.fill(0, 1); S[6] = warm; S[1] = DAY; S[8] = 9; S[15] = 9;
-  SHOWN.fill(-1); HM.fill(0);
+  SHOWN.fill(-1); HM.fill(0); PB.fill(0);
   CL.fill(1e4);
   cluster(0, 1, P[0] + P[3] * 17, P[2] + P[5] * 17);                    // the first four straight ahead
   for (let c = 1; c < NC; c++) cluster(c, 0, 0, 0);
@@ -160,11 +161,14 @@ function flockStep(ctx) {
   P[28] += (back - P[28]) * (1 - Math.exp(-2 * dt));
   P[21] = (nf > 0 ? (nf > 12 ? 3.6 : 0.6 + 0.25 * nf) : 0) + 2.8 * P[15];
   S[24] += dt; S[28] += dt;
+  S[31] += ((S[4] >= 45 ? 1 : 0) - S[31]) * (1 - Math.exp(-0.8 * dt));
   if (IN[14] > 0 && S[28] > 6) { S[28] = 0; ev(12, 0); }
   if (P[15] > 0.5 && S[25] < 1) { S[25] = 1; if (S[24] > 5) { S[24] = 0; ev(10, 0); } } else if (P[15] < 0.25) S[25] = 0;
   for (let i = 0; i < nf; i++) {
     const f = i * 8, w = t * 2.3 + i * 2.4, a = i * 2.39996 + 0.6 * Math.sin(t * 0.7 + i), rad = 0.21 * Math.sqrt(i + 1.5) * wide, bk = 0.1 + 0.06 * Math.sqrt(i + 1);
-    const ox = Math.cos(a) * rad + Math.sin(w) * 0.07, oy = Math.sin(a) * rad * 0.7 + Math.sin(w * 1.31) * 0.07;
+    // beside the leader and over it, where they show against the far meadow and the sky (below it they flew in the grass, unseen);
+    // when the leader goes to ground (P[29]) they close in around it
+    const sa = Math.sin(a), ox = Math.cos(a) * rad * (1.25 - 0.5 * P[29]) + Math.sin(w) * 0.07, oy = rad * (0.6 * sa * P[29] + (0.75 * (sa < 0 ? -sa : sa) + 0.12) * (1 - P[29])) + Math.sin(w * 1.31) * 0.07;
     const tx = x - hx * bk + rx * ox + ux * oy, ty = y - hy * bk + uy * oy, tz = z - hz * bk + rz * ox + uz * oy;
     const k = 1 - Math.exp(-(7.5 - (i % 3)) * dt);
     const px = FL[f] + mx * 0.94, py = FL[f + 1] + my * 0.94, pz = FL[f + 2] + mz * 0.94;
@@ -177,12 +181,13 @@ function flockStep(ctx) {
   // home: into the ring of light under the oak with a group
   {
     const dx = x - HOME[0], dy = y - homeY, dz = z - HOME[2];
-    if (dx * dx + dz * dz < 25 && dy > -3 && dy < 6 && nf > 0) {          // the ring and around it: a near miss is not a miss
+    if (dx * dx + dz * dz < 42 && dy > -3 && dy < 6 && nf > 0) {          // the ring and around it: a near miss is not a miss
       const pts = nf * (nf + 1) * 50, was = S[4];
-      for (let i = 0; i < nf; i++) { const h = ((S[4] + i | 0) % NHOME) * 2; HM[h] = S[11] + i * 0.06; HM[h + 1] = FL[i * 8 + 7]; }      // they go up about the oak, one after the other
+      // they fly on from where they are into the swarm about the oak, one after the other: the leader sees them stream past
+      for (let i = 0; i < nf; i++) { const h = ((S[4] + i | 0) % NHOME) * 5, f = i * 8; HM[h] = S[11] + i * 0.03; HM[h + 1] = FL[f + 7]; HM[h + 2] = FL[f]; HM[h + 3] = FL[f + 1]; HM[h + 4] = FL[f + 2]; }
       S[2] += pts; S[4] += nf; if (nf > S[5]) S[5] = nf;
       S[29] = S[4] < NHOME ? S[4] : NHOME;
-      ev(was < GOAL && S[4] >= GOAL ? 3 : 2, nf);
+      ev(was < 45 && S[4] >= 45 ? 13 : was < GOAL && S[4] >= GOAL ? 3 : 2, nf);
       S[3] = 0; nf = 0; S[8] = 0;
     }
   }
@@ -195,6 +200,9 @@ function kiteStep(ctx) {
   S[13] = 0;
   if (S[26] > 0) S[26] -= dt;
   const busy = S[27];                             // a kite was at it in the last frame
+  // as the light goes they grow bold: they come oftener, hang a shorter while, and wait longer over a group gone to ground
+  const bold = S[1] > 110 ? 0 : S[1] < 30 ? 1 : (110 - S[1]) * 0.0125;
+  if (bold > 0 && S[30] < 1) { S[30] = 1; ev(14, 0); }
   S[27] = 0;
   const wave = 1 + (S[11] > 45 || nf >= 8 ? 1 : 0) + (S[11] > 100 || nf >= 16 ? 1 : 0);
   const L = ctx.sunDir, lx = L[0] / L[1] * 0.5, lz = L[2] / L[1] * 0.5;
@@ -223,10 +231,10 @@ function kiteStep(ctx) {
       if (S[13] < 1) { S[13] = 1; S[14] = i; }
       if (d < 5) { HK[o + 13] += dt; if (HK[o + 15] < 1) { HK[o + 15] = 1; ev(11, i); } }       // it hangs there: the moment to go to ground
       HK[o + 14] = S[12] ? HK[o + 14] + dt : 0;
-      if (nf === 0 || HK[o + 14] > 0.8) {         // nothing to take, or the group has gone to ground: it gives up
-        st = 2; HK[o + 7] = 8 + 5 * rnd(); S[26] = 6 + 3 * rnd();
+      if (nf === 0 || HK[o + 14] > 0.8 + 1.2 * bold) {         // nothing to take, or the group has gone to ground and stayed there: it gives up
+        st = 2; HK[o + 7] = 8 + 5 * rnd(); S[26] = (6 + 3 * rnd()) * (1 - 0.55 * bold);
         if (nf > 0) ev(7, 0);
-      } else if (HK[o + 13] > 1.1 || HK[o + 12] > 6) {
+      } else if (HK[o + 13] > 1.1 - 0.4 * bold || HK[o + 12] > 6) {
         // it tips over and comes down at the last in line: turned at it from the first frame (it flew ahead of the
         // group, its back to it, and a dive that began so was counted as having passed its prey at once)
         const ax = gx - px, ay = gy - py, az = gz - pz, al = Math.sqrt(ax * ax + ay * ay + az * az) + 1e-6;
@@ -235,25 +243,25 @@ function kiteStep(ctx) {
       }
     } else if (st === 1) {                        // the stoop: wings swept, straight at its prey
       const ax = gx - px, ay = gy - py, az = gz - pz, d = Math.sqrt(ax * ax + ay * ay + az * az);
-      // it aims where its prey will be: one that flies on as it flew is taken. Close in it is committed: a hard turn
-      // then, or the grass, shakes it off
+      // it aims where its prey will be, and follows a turn: one that flies on in the open is taken (it missed half of those
+      // who flew on, low over the flowers or in a curve, and nobody could tell why). Only the grass and the oak shake it off.
       const tg = d / (sp + P[6]), lead = (tg > 1.2 ? 1.2 : tg) * P[6];
       wx = ax + P[3] * lead; wy = ay + P[4] * lead; wz = az + P[5] * lead;
       sp += (21 - sp) * (1 - Math.exp(-1.6 * dt));
-      turn = d < 5 ? 1.2 : 4;
+      turn = d < 3 ? 2.2 : 5;
       S[13] = 2; S[14] = i;
       GQ[0] = px; GQ[1] = pz; ground();
       if (S[12] || nf === 0) {                    // gone to ground: it sees nothing to take (asked first: the grass is safe)
         st = 2; HK[o + 7] = 8 + 5 * rnd(); S[26] = 6 + 3 * rnd();
         if (d < 7 && nf > 0) ev(8, 1);
-      } else if (d < 0.8 + sp * dt * 0.6) {       // it took the last in line (the reach grows with the step: a slow frame must not let it pass through)
+      } else if (d < 1.1 + sp * dt * 0.6) {       // it took the last in line (the reach grows with the step: a slow frame must not let it pass through)
         S[16] = gx; S[17] = gy; S[18] = gz; S[15] = 0; S[9] = 1;
         // it takes one, and the fright scatters one in five of the rest for good: the bigger the group, the more a strike costs
         const fled = (nf - 1) * 0.2 | 0;             // (times 0.2, not divided by 5: with groups of six in the warm-up V8 took the division for one of whole numbers)
         nf -= 1 + fled; S[3] = nf; S[7] += 1 + fled;
         ev(6, fled);
-        st = 2; HK[o + 7] = 9 + 5 * rnd(); S[26] = 6 + 3 * rnd();
-      } else if ((dx * ax + dy * ay + dz * az < 0 && d > 2) || py < GQ[2] + GQ[3] + 0.25) {       // past it, or down at the grass: a miss
+        st = 2; HK[o + 7] = 9 + 5 * rnd(); S[26] = (6 + 3 * rnd()) * (1 - 0.55 * bold);
+      } else if ((dx * ax + dy * ay + dz * az < 0 && d > 2.5) || py < GQ[2] + 0.1) {       // past it, or on the ground: a miss
         st = 2; HK[o + 7] = 8 + 5 * rnd(); S[26] = 6 + 3 * rnd();
         if (d < 7) ev(8, 0);
       }
@@ -297,7 +305,7 @@ function drawStep(ctx) {
     BF[b] = FL[f]; BF[b + 1] = FL[f + 1]; BF[b + 2] = FL[f + 2]; BF[b + 3] = FL[f + 6];
     const l = Math.sqrt(FL[f + 3] * FL[f + 3] + FL[f + 4] * FL[f + 4] + FL[f + 5] * FL[f + 5]) + 1e-6;
     BF[b + 4] = FL[f + 3] / l; BF[b + 5] = FL[f + 4] / l + 0.3; BF[b + 6] = FL[f + 5] / l; BF[b + 7] = 0;
-    BF[b + 8] = 1; BF[b + 9] = FL[f + 7]; BF[b + 10] = 1; BF[b + 11] = 0; BF[b + 12] = 0;
+    BF[b + 8] = 1; BF[b + 9] = FL[f + 7]; BF[b + 10] = 1; BF[b + 11] = 0; BF[b + 12] = 0; BF[b + 13] = 0;
   }
   for (let i = 0; i < NS; i++) {
     const o = i * 5, a = i * 2.39;
@@ -306,18 +314,20 @@ function drawStep(ctx) {
     BF[b] = SL[o]; BF[b + 1] = SL[o + 1]; BF[b + 2] = SL[o + 2]; BF[b + 3] = 0;
     BF[b + 4] = Math.cos(a) * 0.98; BF[b + 5] = 0.2; BF[b + 6] = Math.sin(a) * 0.98; BF[b + 7] = 0;
     const open = Math.sin(t * 1.1 + i * 2.2);
-    BF[b + 8] = 0; BF[b + 9] = SL[o + 3]; BF[b + 10] = 1.15; BF[b + 11] = 1; BF[b + 12] = 1.46 - 1.0 * (open > 0.5 ? (open - 0.5) * 2 : 0);
+    BF[b + 8] = 0; BF[b + 9] = SL[o + 3]; BF[b + 10] = 1.15; BF[b + 11] = 1; BF[b + 12] = 1.46 - 1.0 * (open > 0.5 ? (open - 0.5) * 2 : 0); BF[b + 13] = 0;
     b += 16; ns++;
   }
   // those at home fly about the oak: the swarm that has been brought together is there to see, and it grows
-  const nh = S[29] | 0;
+  const nh = S[29] | 0, bloom = 1 + 0.45 * S[31];
   for (let i = 0; i < nh; i++, b += 16) {
-    const age = S[11] - HM[i * 2], g = age < 0 ? 0 : age > 2.5 ? 1 : age / 2.5, dir = i & 1 ? 1 : -1;
-    const a = dir * t * (0.55 + 0.06 * (i % 5)) + i * 2.4, R = (1.2 + 0.75 * (i * 7 % 6)) * (0.25 + 0.75 * g);
-    const hh = (1.2 + 0.75 * (i * 3 % 7)) * g + 0.4 * Math.sin(t * 0.9 + i), ca = Math.cos(a), sa = Math.sin(a);
-    BF[b] = HOME[0] + ca * R; BF[b + 1] = homeY + 0.3 + hh; BF[b + 2] = HOME[2] + sa * R; BF[b + 3] = t * (56 + i % 7) + i;
+    // a wide carousel about the ring, from the grass to under the boughs, big enough to be seen from the meadow; each one
+    // comes into it from where it was when the leader came home
+    const h = i * 5, age = (S[11] - HM[h]) * 0.9, g = age < 0 ? 0 : age > 1 ? 1 : age, e = 1 - (1 - g) * (1 - g) * (1 - g), dir = i & 1 ? 1 : -1;      // off at once and fast, ahead of the leader into the ring: there it sees them
+    const a = dir * t * (0.5 + 0.05 * (i % 5)) + i * 2.4, R = (1.6 + 0.9 * (i * 5 % 7)) * bloom;
+    const hh = (0.6 + 0.65 * (i * 3 % 7)) * bloom + 0.4 * Math.sin(t * 0.9 + i), ca = Math.cos(a), sa = Math.sin(a);
+    BF[b] = HM[h + 2] + (HOME[0] + ca * R - HM[h + 2]) * e; BF[b + 1] = HM[h + 3] + (homeY + hh - HM[h + 3]) * e; BF[b + 2] = HM[h + 4] + (HOME[2] + sa * R - HM[h + 4]) * e; BF[b + 3] = t * (56 + i % 7) + i;
     BF[b + 4] = -sa * dir; BF[b + 5] = 0.25; BF[b + 6] = ca * dir; BF[b + 7] = 0.3 * dir;
-    BF[b + 8] = 1; BF[b + 9] = HM[i * 2 + 1]; BF[b + 10] = 1; BF[b + 11] = 0; BF[b + 12] = 0;
+    BF[b + 8] = 1; BF[b + 9] = HM[h + 1]; BF[b + 10] = 1.5; BF[b + 11] = 0; BF[b + 12] = 0; BF[b + 13] = 7;      // (drawn no smaller than a fleck of colour: the swarm is seen from across the meadow)
   }
   CNT[0] = 1 + nf + ns + nh;
   const night = ctx.NS[0];
@@ -329,6 +339,21 @@ function drawStep(ctx) {
     RU[o + 4] = nx / nl; RU[o + 5] = ny / nl; RU[o + 6] = nz / nl;      // it faces the eye: a place to reach, from any side
     RU[o + 7] = (j === 0 ? (nf > 0 ? 1.3 + 0.35 * Math.sin(t * 5) : 0.4) : age < 0.6 ? 2.5 * (1 - age / 0.6) : 0) * (1.6 - 1.2 * night);
     RU[o + 8] = j === 2 ? 1 : 1 - 0.55 * night; RU[o + 9] = j === 2 ? 0.16 : 0.62 + 0.1 * night; RU[o + 10] = j === 2 ? 0.08 : 0.2 + 0.8 * night; RU[o + 11] = t;
+  }
+  // about the ring home a small ring lights for every nine that are home, five when 45 are: what has been brought together
+  // is seen from across the meadow, and in the dark
+  {
+    const nx = P[17] - HOME[0], ny = P[18] - homeY, nz = P[19] - HOME[2], nl = Math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-6, hl = Math.sqrt(nx * nx + nz * nz) + 1e-6;
+    const tx = -nz / hl, tz = nx / hl, bx = -tz * ny / nl, by = (tz * nx - tx * nz) / nl, bz = tx * ny / nl;
+    const k = 1 - Math.exp(-1.5 * S[23]), R = HOME[3] * (1.05 + 0.3 * S[31]);
+    for (let j = 0; j < 5; j++) {
+      const o = (3 + j) * 12, a = t * 0.35 + j * 1.2566, ca = Math.cos(a) * R, sa = Math.sin(a) * R;
+      PB[j] += ((S[4] >= 9 * (j + 1) ? 1 : 0) - PB[j]) * k;
+      RU[o] = HOME[0] + tx * ca + bx * sa; RU[o + 1] = homeY + by * sa; RU[o + 2] = HOME[2] + tz * ca + bz * sa; RU[o + 3] = HOME[3] * 0.42;
+      RU[o + 4] = nx / nl; RU[o + 5] = ny / nl; RU[o + 6] = nz / nl;
+      RU[o + 7] = PB[j] * (1.1 + 0.3 * Math.sin(t * 2 + j)) * (1.5 - 0.7 * night);
+      RU[o + 8] = PAL[j * 3]; RU[o + 9] = PAL[j * 3 + 1]; RU[o + 10] = PAL[j * 3 + 2]; RU[o + 11] = t + j;
+    }
   }
   // a glow on the grass that hides the leader and the last in line
   LU[0] = x; LU[1] = y; LU[2] = z; LU[3] = 0.55;
@@ -396,18 +421,20 @@ function events() {
   for (let j = 0; j < n; j++) {
     const c = EV[1 + j], a = EA[j];
     if (c === 1) { tone(note(Math.min(a - 1, 13)), note(Math.min(a - 1, 13)), 0.5, 0.09, 'triangle'); say(a + (a === 1 ? ' butterfly follows you' : ' butterflies follow you')); }
-    else if (c === 2 || c === 3) {
-      for (let i = 0; i < Math.min(a, 10); i++) tone(note(i), note(i), 0.7, 0.08, 'triangle', i * 0.07);
-      say(c === 3 ? GOAL + ' are home: a swarm!  45 make a kaleidoscope' : a + ' home  +' + (a * (a + 1) * 50).toLocaleString('en'), '#ffe9a8');
-      flash.style.fontSize = '42px'; S[19] = 3;
+    else if (c === 2 || c === 3 || c === 13) {
+      // the number first, always: the biggest homecoming once showed none
+      for (let i = 0; i < Math.min(a, c === 13 ? 14 : 10); i++) tone(note(i), note(i), c === 13 ? 1.6 : 0.7, 0.08, 'triangle', i * 0.07);
+      say(a + ' home  +' + (a * (a + 1) * 50).toLocaleString('en') + (c === 3 ? '  ·  a swarm!' : c === 13 ? '  ·  a kaleidoscope!' : ''), '#ffe9a8');
+      flash.style.fontSize = c === 13 ? '54px' : '42px'; S[19] = c === 13 ? 6 : c === 3 ? 4.5 : 3;
     }
+    else if (c === 14) say('the light is going: the kites grow bold', '#ffc08a', 1);
     else if (c === 4) { cry(a, 0); say('a kite has seen you', '#ffc08a', 1); }
     else if (c === 5) { tone(2600, 900, 0.5, 0.1, 'sawtooth'); say('it dives!', '#ff8a70', 1); }
     else if (c === 6) { tone(300, 90, 0.25, 0.16, 'sawtooth'); say(a > 0 ? 'a kite took one, and ' + a + ' fled in fright' : 'a kite took one', '#ff9d8a', 1); }
     else if (c === 11) { cry(a, 1); say('it hangs over you: into the grass!', '#ffae8a', 1); }
     else if (c === 12) say('the meadow ends here');
     else if (c === 7) say('it lost sight of you', '#cfe8ff', 1);
-    else if (c === 8) say(a ? 'it lost sight of you' : 'it missed', '#cfe8ff', 1);
+    else if (c === 8) say(a ? 'it lost sight of you' : 'you turned inside its dive: it missed', '#cfe8ff', 1);
     else if (c === 9) over();
     else if (c === 10) { tone(1318, 1976, 0.5, 0.035, 'sine'); tone(1976, 2637, 0.6, 0.02, 'sine', 0.08); }       // nectar
   }
@@ -424,7 +451,7 @@ function over() {
   hud.style.opacity = 0; hud.style.visibility = 'hidden'; C.sense = 1;
   const name = home >= 45 ? 'a kaleidoscope' : home >= GOAL ? 'a swarm' : home >= 8 ? 'a flutter' : 'a few';
   msg.innerHTML = `Night has fallen. ${home >= GOAL ? 'They are home.' : S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${home < GOAL ? ' (' + GOAL + ' make a swarm)' : home < 45 ? ' (45 make a kaleidoscope)' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group ${S[5]} &middot; ${S[7]} lost to the kites`;
-  extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div><div style="font-size:13px;opacity:.8">the sleepers lie elsewhere every day</div>';
+  extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div><div style="font-size:13px;opacity:.8">next time the sleepers lie somewhere else</div>';
   ov.style.opacity = 1; ov.style.visibility = '';
   if (DEMO) again = setTimeout(go, 6000);
 }
@@ -438,14 +465,14 @@ function orbit(cam, ctx) {
 
 function showHud(ctx) {
   const sc = Math.round(S[2]), bar = Math.round(Math.max(0, S[1]) / DAY * 300), nf = S[3], st = S[13] > 1 ? 3 : S[13] > 0 ? 2 : S[12] ? 1 : 0;
-  if (sc !== SHOWN[0] || S[4] !== SHOWN[2]) { SHOWN[0] = sc; SHOWN[2] = S[4]; $('sc').textContent = S[4] + ' / ' + (S[4] >= GOAL ? 45 : GOAL); $('scl').textContent = 'home  ·  ' + sc.toLocaleString('en') + ' points'; }
+  if (sc !== SHOWN[0] || S[4] !== SHOWN[2]) { SHOWN[0] = sc; SHOWN[2] = S[4]; $('sc').textContent = S[4] >= 45 ? S[4] : S[4] + ' / ' + (S[4] >= GOAL ? 45 : GOAL); $('scl').textContent = (S[4] >= 45 ? 'home, a kaleidoscope  ·  ' : S[4] >= GOAL ? 'home, a swarm  ·  ' : 'home  ·  ') + sc.toLocaleString('en') + ' points'; }
   if (nf * 4 + st !== SHOWN[1]) {
     SHOWN[1] = nf * 4 + st; $('ch').textContent = nf;
     $('chn').textContent = nf === 0 ? 'with you' : st === 3 ? 'a kite is diving!' : st === 2 ? 'a kite has seen you' : (st === 1 ? 'hidden  ·  ' : '') + 'worth ' + (nf * (nf + 1) * 50).toLocaleString('en') + ' at the oak';
     $('chn').style.color = st === 3 ? '#ff8a70' : st === 2 ? '#ffc08a' : st === 1 ? '#bfe6a8' : '';
   }
   if (bar !== SHOWN[3]) { SHOWN[3] = bar; $('barf').style.transform = 'scaleX(' + bar / 300 + ')'; $('barl').textContent = S[1] < 32 ? 'night is coming' : 'daylight'; }
-  const keys = S[11] < 25 || S[4] === 0 && S[11] < 60 ? 1 : 0;       // the keys' line goes when they are known: it lay where the followers fly
+  const keys = S[11] < (ROUNDS > 1 ? 8 : 25) || ROUNDS < 2 && S[4] === 0 && S[11] < 60 ? 1 : 0;       // the keys' line goes when they are known: it lay where the followers fly
   if (keys !== SHOWN[5]) { SHOWN[5] = keys; $('keys').style.opacity = keys; }
   const nec = P[15] > 0.5 ? 1 : 0;
   if (nec !== SHOWN[4]) { SHOWN[4] = nec; $('nec').style.opacity = nec; }
@@ -514,6 +541,8 @@ function warm(cam, ctx) {
   if (n % 59 === 0) P[31] = 2;                    // the nose left alone (stage() puts the player anew before a second has passed)
   if (n % 7 === 3) ctx.dt = 0.08;                 // and a slow frame, flown in two steps
   if (n % 61 === 0) S[22] = 2;                    // and a round's first frames
+  if (n % 67 === 0) { S[29] = 6; for (let k = 0; k < 6; k++) HM[k * 5] = S[11] + 1 - k * 0.9; }      // and some at home: one yet to set off, some on their way, some there
+  if (n % 71 === 0) S[4] = n & 1 ? 46 : 3;         // and the swarm at the oak in bloom, and not
   if (n % 41 === 40) stage(n / 41 | 0);
   warmView(n);
   if (S[1] <= 0) S[1] = DAY;
@@ -548,8 +577,8 @@ const game = {
     msg.innerHTML = `Butterflies sleep in the meadow. Wake them, and lead them home to the oak before night: ${GOAL} make a swarm.`;
     extra.innerHTML = `<table><tr><td>Space &middot; left button</td><td>beat your wings: fly on, climb, rise out of the grass</td></tr><tr><td>let go</td><td>glide</td></tr><tr><td>Shift &middot; right button</td><td>fold your wings and dive, into the grass</td></tr><tr><td>mouse &middot; A D &middot; arrows</td><td>steer</td></tr><tr><td>low over the flowers</td><td>nectar: you fly faster</td></tr></table>
 <div class="lg"><span><svg viewBox="-10 -10 20 20"><path d="M0-9Q1.5-1.5 9 0Q1.5 1.5 0 9Q-1.5 1.5-9 0Q-1.5-1.5 0-9Z" fill="#fff1c4"/></svg>a sleeper: fly through its column of light and it follows you</span>
-<span><svg viewBox="-10 -10 20 20"><circle r="6" fill="none" stroke="#ffc04d" stroke-width="2.6"/></svg>home: the ring of light under the oak. A big group counts for far more than two small ones</span>
-<span><svg viewBox="-10 -10 20 20"><path d="M-8 2L0-4L8 2" fill="none" stroke="#ff4b2e" stroke-width="2.8"/></svg>a kite. It comes round in front of you, calls, and dives at the last in your line: fly on as you were and it takes it, and frightens more away the bigger your group. Into the grass, or under the oak</span></div>
+<span><svg viewBox="-10 -10 20 20"><circle r="6" fill="none" stroke="#ffc04d" stroke-width="2.6"/></svg>home: the ring of light under the oak. A big group counts for far more than two small ones; a small ring lights for every nine brought home</span>
+<span><svg viewBox="-10 -10 20 20"><path d="M-8 2L0-4L8 2" fill="none" stroke="#ff4b2e" stroke-width="2.8"/></svg>a kite. It comes round in front of you, calls, and dives at the last in your line: fly on in the open and it takes one, and frightens more away the bigger your group. Hide in the grass, or under the oak</span></div>
 <div class="go">click, or press Enter, to fly</div>`;
     ov.style.opacity = 1; ov.style.visibility = '';
     if (DEMO) go();
@@ -562,6 +591,7 @@ function sound() {                                // the game's notes: after a c
   out.gain.value = localStorage.getItem('bm-sound') === '0' ? 0 : 1;
 }
 function go() {
+  ROUNDS++;
   if (S[0] === 0 || S[0] === 2) {
     if (S[0] === 2 && S[10] < 1.2) return;
     roundSeed = Q.has('seed') ? +Q.get('seed') | 0 : DEMO ? 7 : (Math.random() * 2147483647) | 0;       // another meadow each round (the demo's is always the same)
@@ -613,7 +643,7 @@ async function createGame(ctx) {
   const bg = device.createBindGroup({ layout: bgl, entries: [hb, sb, mb, lb].map((buffer, i) => ({ binding: i + 2, resource: { buffer } })) });
   const rbg = device.createBindGroup({ layout: rbgl, entries: [{ binding: 0, resource: { buffer: rb } }] });
   const [bird, shade, spark, halo, mark, ring] = await Promise.all([
-    ctx.mainPipeline({ label: 'kite', module: mod, vs: 'vsGBird', fs: 'fsBird', layouts: [bgl] }),
+    ctx.mainPipeline({ label: 'kite', module: mod, vs: 'vsGBird', fs: 'fsKite', layouts: [bgl] }),
     ctx.mainPipeline({ label: 'kite-shadow', module: mod, vs: 'vsShade', fs: 'fsShade', layouts: [bgl], ...mul }),
     ctx.mainPipeline({ label: 'spark', module: mod, vs: 'vsSpark', fs: 'fsSpark', layouts: [bgl], ...glow }),
     ctx.mainPipeline({ label: 'hidden', module: mod, vs: 'vsHalo', fs: 'fsHalo', layouts: [bgl], ...glow, depthCompare: 'less' }),

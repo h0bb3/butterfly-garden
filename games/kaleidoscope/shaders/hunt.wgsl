@@ -65,6 +65,63 @@ struct Hawk {
   return o;
 }
 
+// The kite's feathers, for when it comes close (the meadow's bird is drawn to be seen far off, and here it fills the sky):
+// rows of coverts with pale fringes, the flight feathers one by one, a streaked breast and head, the vanes of the tail.
+// The outline and the light are fsBird's; far away, where the pixels cannot carry the feathers, so are the colours.
+@fragment fn fsKite(in: BOut) -> Cov {
+  let part = in.id.x;
+  let x = in.uv.x; let c = in.uv.y;
+  let fing = abs(sin(c * 14.1)) + 0.3 - 1.1 * smoothstep(0.7, 1.0, x);
+  let fork = 0.72 + 0.28 * abs(x) - c;
+  let wx = fwidth(x); let wc = fwidth(c);                              // (before the discard: derivatives want uniform control flow)
+  let alpha = in.lit.y * select(1.0, saturate(fing / max(fwidth(fing), 1e-5) + 0.5), part == 1u)
+            * select(1.0, saturate(fork / max(fwidth(fork), 1e-5) + 0.5), part == 2u);
+  if (alpha < 0.02) { discard; }
+  let V = normalize(G.camPos.xyz - in.wp);
+  var n = normalize(in.n);
+  var under = in.lit.z < 0.0;
+  if (part != 0u) { under = dot(n, V) < 0.0; n = select(n, -n, under); }
+  var alb = select(vec3f(0.07, 0.045, 0.03), vec3f(0.09, 0.045, 0.022), under);
+  var thin = 0.0;
+  if (part == 1u) {
+    let near = saturate(1.6 - 80.0 * wx);
+    // the coverts: seven rows of small feathers, each row half a feather beside the last, dark at the root and pale at the fringe
+    let r = c * 16.0;
+    let sc = abs(fract(x * 38.0 + 0.5 * floor(r)) - 0.5) * 2.0;
+    let fringe = smoothstep(0.3, 1.0, fract(r) + 0.5 * sc * sc - 0.2);
+    let covert = mix(vec3f(0.035, 0.02, 0.012), select(vec3f(0.2, 0.1, 0.045), vec3f(0.24, 0.1, 0.04), under), fringe);
+    // the flight feathers behind them: each overlaps the next, so each has a dark front edge; barred below
+    let fx = fract(x * 26.0);
+    let bars = select(1.0, 0.75 + 0.5 * smoothstep(-0.3, 0.3, sin(c * 46.0 + 2.0 * fx)), under);
+    let quill = select(vec3f(0.045, 0.034, 0.028), vec3f(0.1, 0.085, 0.07), under) * ((0.45 + 0.55 * smoothstep(0.0, 0.3, fx)) * bars);
+    alb = mix(alb, mix(covert, quill, aaStep(0.44, c + 0.02 * sin(x * 38.0 * TAU), 0.05)), near);
+    alb = mix(alb, vec3f(0.26, 0.24, 0.2) * (0.7 + 0.3 * smoothstep(0.0, 0.3, fx)), f32(under) * aaStep(0.5, x, 0.1) * (1.0 - aaStep(0.84, x, 0.08)) * aaStep(0.25, c, 0.2));
+    alb = mix(alb, vec3f(0.02) * (0.6 + 0.8 * smoothstep(0.0, 0.3, fx)), aaStep(0.84, x, 0.08));
+    thin = 0.22 * c;
+  }
+  if (part == 2u) {
+    // the tail: twelve feathers fanned from the root, rufous, dark towards the tips
+    let near = saturate(1.6 - 30.0 * wx);
+    let fx = fract(abs(x) * 6.0 + 0.5);
+    alb = vec3f(0.17, 0.075, 0.03) * mix(1.0, (0.55 + 0.45 * smoothstep(0.0, 0.35, fx)) * (1.15 - 0.5 * aaStep(0.8, c / (0.72 + 0.28 * abs(x)), 0.15)), near);
+    thin = 0.25;
+  }
+  if (part == 0u) {
+    // the body: rufous and streaked dark along its length, the head pale grey and finely streaked, a dark eye and a yellow bill
+    let near = saturate(1.6 - 60.0 * wc);
+    let streak = smoothstep(-0.2, 0.6, sin(c * TAU * 14.0 + 2.5 * sin(x * 37.0)) * sin(x * 60.0 + 9.0 * c));
+    alb = mix(alb, select(vec3f(0.1, 0.05, 0.025), vec3f(0.16, 0.07, 0.028), under) * (0.45 + 0.75 * streak), near);
+    alb = mix(alb, vec3f(0.2, 0.19, 0.17) * mix(1.0, 0.6 + 0.5 * streak, near), aaStep(0.74, x, 0.06));
+    alb = mix(alb, vec3f(0.3, 0.22, 0.03), aaStep(0.955, x, 0.02));
+    let eye = length(vec2f((x - 0.86) * 7.0, (abs(c - 0.5) - 0.2) * 9.0));
+    alb = mix(alb, vec3f(0.006), near * (1.0 - aaStep(0.28, eye, 0.1)));
+  }
+  let L = G.sunDir.xyz; let nl = dot(n, L);
+  let sun = G.sunColor.rgb * in.lit.x;
+  let col = alb * (sun * max(nl, 0.0) + ambientIrr(n)) + alb * sun * (max(-nl, 0.0) * thin);
+  return cover(applyFog(col, in.wp), alpha, 0.5);
+}
+
 // A thin column of light over every sleeping butterfly, to find it by
 struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) col: vec3f, @location(2) foot: f32 };
 @vertex fn vsSpark(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SOut {
