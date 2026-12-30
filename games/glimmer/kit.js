@@ -82,7 +82,7 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
 
 // ---------------- sound ----------------
 // Tones go into the meadow's own AudioContext (src/audio.js builds it on the first key or click), so M mutes them too.
-let rev = null, bus = null, send = null, muted = 0, AC = null, MASTER = null;
+let rev = null, bus = null, send = null, wet = null, muted = 0, AC = null, MASTER = null;
 export const QUIET = new Uint8Array(1);            // 1: no tone sounds (while the warm-up rehearses the game)
 // The game's tones go two ways, dry (bus) and into the echo (send).  A pause cuts both off for good, with the tones that
 // were already on their way, and what sounds after it goes two new ways: nothing is heard that the frozen night has
@@ -94,6 +94,7 @@ function lanes() {
 export function hush(on) {
   muted = on ? 1 : 0;
   if (!bus) return;
+  wet.gain.value = on ? 0 : 1;          // (the echo that is still ringing is not heard either)
   if (on) { bus.gain.value = 0; send.gain.value = 0; } else lanes();
 }
 export function tone(freq, dur, gain, type, when, pan) {
@@ -104,7 +105,7 @@ export function tone(freq, dur, gain, type, when, pan) {
   if (!rev) {             // a little air around them
     rev = ac.createDelay(0.5); rev.delayTime.value = 0.19;
     const fb = ac.createGain(); fb.gain.value = 0.32; const lp = ac.createBiquadFilter(); lp.frequency.value = 2400;
-    rev.connect(lp).connect(fb).connect(rev); lp.connect(a.master);
+    rev.connect(lp).connect(fb).connect(rev); wet = ac.createGain(); wet.gain.value = muted ? 0 : 1; lp.connect(wet); wet.connect(a.master);
     AC = ac; MASTER = a.master; lanes();
   }
   o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
