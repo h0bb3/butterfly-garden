@@ -65,8 +65,10 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
   let x = cam[0] + cam[5] * dt, y = cam[1] + cam[6] * dt, z = cam[2] + cam[7] * dt;
   let r = Math.sqrt(x * x + z * z);
   if (r > WORLD.R) { x *= WORLD.R / r; z *= WORLD.R / r; r = WORLD.R; }
-  if (r < WORLD.TRUNK_R && y < groundY0 + WORLD.TRUNK_H) {
-    if (r < 1e-3) { x = WORLD.TRUNK_R; z = 0; } else { x *= WORLD.TRUNK_R / r; z *= WORLD.TRUNK_R / r; }
+  // out of the oak's wood: wider than the meadow's own cylinder at the roots (where the trunk flares) and all the way up to the limbs
+  const up = y - groundY0, keep = up < WORLD.TRUNK_H + 5 ? WORLD.TRUNK_R + 0.3 + 0.7 * Math.max(0, Math.min(1, (2.6 - up) * 0.7)) : 0;
+  if (r < keep) {
+    if (r < 1e-3) { x = keep; z = 0; } else { x *= keep / r; z *= keep / r; }
   }
   for (let i = 0; i < RK.length; i += 4) {
     const ex = x - RK[i], ey = y - RK[i + 1], ez = z - RK[i + 2], rr = RK[i + 3], d = Math.sqrt(ex * ex + ey * ey + ez * ez);

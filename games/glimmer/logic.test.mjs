@@ -1,14 +1,16 @@
 // node games/glimmer/logic.test.mjs : the tongues of 3000 nights. The examples of every pair single out its rule, no answer
-// is longer than twelve flashes or the call itself, and no two lonely fireflies of a kind call alike.
+// is longer than twelve flashes or the call itself, no two lonely fireflies of a kind call alike, and a violet call shows
+// which of the two tongues comes first.
 import fs from 'fs';
 const src = fs.readFileSync('games/glimmer/main.js', 'utf8');
 const a = src.indexOf('const Q = new URLSearchParams'), b = src.indexOf('const game = {');
 const body = src.slice(a, b);
 const { rng } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync('games/glimmer/kit.js', 'utf8').match(/export function rng[\s\S]*?\n}/)[0]));
-let bad = 0, maxLen = 0; const hist = {};
-for (let seed = 1; seed <= 3000; seed++) {
+let bad = 0, maxLen = 0, soft = 0; const hist = {};
+for (let seed = 1; seed <= 6000; seed++) {
+  const night = seed > 3000 ? 2 : 0;                 // the second half as third nights: the green ones have a tongue too, the old one its own
   const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document',
-    body + '; reset({ heightAt: () => 0 }); return { RULE, EX, CB, CL, ROLE, SPC, PLACES, rule, R2, NP, CALLER, LONELY, RULE_TEXT, elderCall, GS, newCall };');
+    body + '; NIGHT[0] = ' + night + '; reset({ heightAt: () => 0 }); return { RULE, EX, CB, CL, ROLE, SPC, PLACES, rule, R2, NP, CALLER, LONELY, RULE_TEXT, elderCall, GS, newCall };');
   const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {});
   const ans = (k, bits, len) => { g.rule(k, bits, len); return g.R2[0] + ':' + g.R2[1]; };
   hist[g.RULE[1] + ',' + g.RULE[2]] = (hist[g.RULE[1] + ',' + g.RULE[2]] || 0) + 1;
@@ -24,13 +26,14 @@ for (let seed = 1; seed <= 3000; seed++) {
       for (let k = 0; k < 3; k++) { g.rule(g.RULE[sp], g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] < 1) { bad++; console.log('empty answer', seed); } }
     }
     if (g.ROLE[i] === g.LONELY) {
+      if (sp === 3) { const k = g.RULE[3] - 10, sw = 10 + (k & 7) * 8 + (k >> 3); if (ans(g.RULE[3], g.CB[i], g.CL[i]) === ans(sw, g.CB[i], g.CL[i])) { bad++; if (bad < 8) console.log('seed', seed, 'a violet call that both orders answer alike'); } }
       g.rule(g.RULE[sp], g.CB[i], g.CL[i]); maxLen = Math.max(maxLen, g.R2[1]);
       if (g.R2[1] > 12 || g.R2[1] < 1) { bad++; console.log('answer length', g.R2[1], 'seed', seed); }
       if (g.R2[0] === g.CB[i] && g.R2[1] === g.CL[i] && sp > 0) { bad++; if (bad < 8) console.log('seed', seed, 'the answer is the call itself, species', sp, g.RULE[sp]); }
       for (let k = 0; k < i; k++) if (g.ROLE[k] === g.LONELY && g.SPC[k] === sp && g.CB[k] === g.CB[i] && g.CL[k] === g.CL[i]) { bad++; if (bad < 8) console.log('seed', seed, 'two lonely with the same call'); }
     }
   }
-  for (let st = 0; st < 3; st++) { g.GS[4] = st; g.elderCall(g.NP - 1); g.rule(g.RULE[g.SPC[g.NP - 1]], g.CB[g.NP - 1], g.CL[g.NP - 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] > 12) { bad++; console.log("elder answer too long", seed); } }
+  for (let st = 0; st < (night ? 4 : 3); st++) { g.GS[4] = st; g.elderCall(g.NP - 1); if (st >= 2) { const k = g.RULE[3] - 10, sw = 10 + (k & 7) * 8 + (k >> 3); if (ans(g.RULE[3], g.CB[g.NP - 1], g.CL[g.NP - 1]) === ans(sw, g.CB[g.NP - 1], g.CL[g.NP - 1])) { soft++; } } g.rule(g.RULE[g.SPC[g.NP - 1]], g.CB[g.NP - 1], g.CL[g.NP - 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] > 12) { bad++; console.log("elder answer too long", seed); } }
 }
-console.log('seeds 3000, problems', bad, 'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
+console.log('nights 6000, problems', bad, 'old one\'s violet call without order', soft, 'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
 if (bad) process.exitCode = 1;
