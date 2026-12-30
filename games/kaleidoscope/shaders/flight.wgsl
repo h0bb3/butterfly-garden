@@ -71,7 +71,7 @@ struct BackOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @locatio
   let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u)) * 2.0 - 1.0;
   let to = u.pos.xyz - G.camPos.xyz; let d = max(length(to), 1e-3);
   let r = max(WSIZE[u32(u.par.y)] * u.par.z * 2.3, 13.0 * G.misc.x * d);
-  let p = u.pos.xyz + to / d * (0.07 * u.par.z) + (G.camRight.xyz * c.x + G.camUp.xyz * c.y) * r;
+  let p = u.pos.xyz + to / d * (0.5 * r) + (G.camRight.xyz * c.x + G.camUp.xyz * c.y) * r;
   var o: BackOut;
   o.uv = c; o.k = u.ext.z * mix(1.0, 0.6, G.night.w) * saturate(d * 2.0 - 0.6);
   o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), u.ext.z <= 0.0);

@@ -20,7 +20,7 @@ export const IN = new Float64Array(16);
 export const P = new Float64Array(32);
 // CM, the camera's own state: 0-2 where it was to be a frame ago (x, height, z) | 3 how fast it rises (m/s) | 4 its tilt down at a
 //    butterfly that is lower than it (rad) | 5 how fast that turns | 6 how far it has drawn back for the grass 0..1 | 7 the keys' turn (rad/s)
-const CM = new Float64Array(8);
+const CM = new Float64Array(9);
 const T = new Float64Array(8);                     // ground(): in x, z; out ground height, top of the grass, how thick the flowers stand (0..1)
 const RK = new Float64Array(ROCKS.length * 4);
 let hf = null, can = null, flw = null, eye = null, groundY0 = 0;
@@ -67,6 +67,13 @@ export function ground() {
   T[3] = e + (f - e) * tx + (g - e) * tz + (e - f - g + h) * tx * tz;
   T[4] = flw[k];
 }
+// T[0], T[1] = x, z  ->  T[5] = how low the camera may go there: over the top of the grass, smoothed
+function lowest() {
+  let fx = (T[0] + WORLD.HM_HALF) / HCELL - 0.5, fz = (T[1] + WORLD.HM_HALF) / HCELL - 0.5;
+  fx = fx < 0 ? 0 : fx > HN - 1.001 ? HN - 1.001 : fx; fz = fz < 0 ? 0 : fz > HN - 1.001 ? HN - 1.001 : fz;
+  const ix = fx | 0, iz = fz | 0, ux = fx - ix, uz = fz - iz, i = iz * HN + ix, a = eye[i], b = eye[i + 1], c = eye[i + HN], d = eye[i + HN + 1];
+  T[5] = a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz + 0.28;
+}
 export { T as GQ };
 
 // Put the player at x, z, `up` metres over the ground, heading yaw (0 = toward -z), at speed s.
@@ -75,9 +82,12 @@ export function placePlayer(x, up, z, yaw, s) {
   T[0] = x; T[1] = z; ground();
   P[0] = x; P[1] = T[2] + up; P[2] = z;
   P[3] = Math.sin(yaw); P[4] = 0; P[5] = -Math.cos(yaw); P[6] = s; P[7] = yaw; P[12] = 0.25; P[20] = 9;
-  P[17] = x - P[3] * 0.8; P[18] = P[1] + 0.15; P[19] = z - P[5] * 0.8;
+  P[13] = up; P[14] = up - T[3]; IN[15] = 0;
   P[22] = x; P[23] = P[1]; P[24] = z;
-  CM.fill(0); CM[0] = P[17]; CM[1] = P[18]; CM[2] = P[19];
+  // the camera where it would have come to rest: started anywhere else it is thrown there in the first frames
+  CM.fill(0); P[17] = CM[0] = T[0] = x - P[3] * 0.62; P[19] = CM[2] = T[1] = z - P[5] * 0.62; lowest();
+  const free = P[1] + 0.17, u = free - T[5]; P[18] = CM[1] = T[5] + 0.5 * (u + Math.sqrt(u * u + 0.3));
+  CM[4] = CM[8] = 0.42 * Math.atan2(P[18] - free, 0.62); P[30] = -CM[4];
   BF[9] = 1; BF[10] = 1.2;                         // a morpho, a large one
 }
 
@@ -221,10 +231,8 @@ export function flightStep(cam, ctx, live) {
   const gx = x - ax * D, gz = z - az * D, e1 = Math.exp(-26 * dt), wx = (gx - CM[0]) / dt / 26, wz = (gz - CM[2]) / dt / 26;
   let cx = gx - wx + (P[17] - CM[0] + wx) * e1, cz = gz - wz + (P[19] - CM[2] + wz) * e1;
   CM[0] = gx; CM[2] = gz;
-  let fx = (cx + WORLD.HM_HALF) / HCELL - 0.5, fz = (cz + WORLD.HM_HALF) / HCELL - 0.5;
-  fx = fx < 0 ? 0 : fx > HN - 1.001 ? HN - 1.001 : fx; fz = fz < 0 ? 0 : fz > HN - 1.001 ? HN - 1.001 : fz;
-  const ix = fx | 0, iz = fz | 0, ux = fx - ix, uz = fz - iz, i0 = iz * HN + ix, a0 = eye[i0], b0 = eye[i0 + 1], c0 = eye[i0 + HN], d0 = eye[i0 + HN + 1];
-  const low = a0 + (b0 - a0) * ux + (c0 - a0) * uz + (a0 - b0 - c0 + d0) * ux * uz + 0.28;
+  T[0] = cx; T[1] = cz; lowest();
+  const low = T[5];
   const free = y - ay * D + H, up = free - low, gy = low + 0.5 * (up + Math.sqrt(up * up + 0.3));
   const wy = (gy - CM[1]) / dt, O = 20, e2 = Math.exp(-O * dt), r0 = P[18] - CM[1] + 2 * wy / O, q0 = CM[3] - wy, m0 = (q0 + O * r0) * dt;
   let cy = gy - 2 * wy / O + (r0 + m0) * e2;
@@ -232,9 +240,10 @@ export function flightStep(cam, ctx, live) {
   r = Math.sqrt(cx * cx + cz * cz);
   if (r < 1.5 && cy < groundY0 + 6.5 && r > 1e-3) { cx *= 1.5 / r; cz *= 1.5 / r; }
   P[17] = cx; P[18] = cy; P[19] = cz;
-  const dev = cy - free, tl = (dev > 0 ? 0.42 : 0.12) * Math.atan2(dev, D), O2 = 9, e3 = Math.exp(-O2 * dt), r3 = CM[4] - tl, m3 = (CM[5] + O2 * r3) * dt;
-  CM[4] = tl + (r3 + m3) * e3; CM[5] = (CM[5] - O2 * m3) * e3;
-  cam[0] = cx; cam[1] = cy; cam[2] = cz; cam[3] = yaw; cam[4] = P[30] = pitch - CM[4];
+  const dev = cy - free, tl = (dev > 0 ? 0.42 : 0.12) * Math.atan2(dev, D), O2 = 9, e3 = Math.exp(-O2 * dt), wt = (tl - CM[8]) / dt, r3 = CM[4] - CM[8] + 2 * wt / O2, q3 = CM[5] - wt, m3 = (q3 + O2 * r3) * dt;
+  CM[4] = tl - 2 * wt / O2 + (r3 + m3) * e3; CM[5] = wt + (q3 - O2 * m3) * e3; CM[8] = tl;
+  const tilt = pitch - CM[4];                       // (straight down is as far as it goes: beyond it the picture stood on its head)
+  cam[0] = cx; cam[1] = cy; cam[2] = cz; cam[3] = yaw; cam[4] = P[30] = tilt > 1.5 ? 1.5 : tilt < -1.5 ? -1.5 : tilt;
 }
 
 // For a game's warm-up: put the player where the flight takes a turn it seldom takes (the trunk, a boulder, the edge,
@@ -293,7 +302,7 @@ export function bindInput(canvas, press) {
   };
   addEventListener('keydown', e => { if (!e.repeat) { set(e.code, 1); press(e.code, e.key); } if (ACT[e.code]) e.preventDefault(); });
   addEventListener('keyup', e => { set(e.code, 0); if (ACT[e.code]) e.preventDefault(); });
-  addEventListener('blur', () => { held.clear(); IN.fill(0, 0, 8); IN[9] = IN[10] = 0; IN[12] = 0; });
+  addEventListener('blur', () => { held.clear(); IN.fill(0, 0, 8); IN[15] = 0; IN[9] = IN[10] = 0; IN[12] = 0; });
   addEventListener('mousedown', e => { set('Mouse' + e.button, 1); press('Mouse' + e.button, ''); });
   addEventListener('mouseup', e => set('Mouse' + e.button, 0));
   addEventListener('contextmenu', e => e.preventDefault());

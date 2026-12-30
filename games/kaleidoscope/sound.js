@@ -30,6 +30,8 @@ const SINGERS = [
   ['nightingale', 70, 4, -20, 0.6, 8, 18, 6], ['owl', -20, 14, 120, 1, 16, 34, 4],
 ];
 
+const FEAR = [0, 0.5, 0.85, 1], BELLS = [30, 20, 10];
+
 export function createSoundscape() {
   const bank = {}, LAST = {};
   let ac = null, N = null, volume = 0.8, on = true, ready = false;
@@ -39,7 +41,8 @@ export function createSoundscape() {
   const gain = v => { const g = ac.createGain(); g.gain.value = v; return g; };
   // (once a block of 128 samples is often enough for these: moved sample by sample, as is the rule, the filters cost most of the sound)
   const slow = p => { p.automationRate = 'k-rate'; return p; };
-  const filt = (type, f, q) => { const n = ac.createBiquadFilter(); for (const p of [n.frequency, n.Q, n.gain, n.detune]) slow(p); n.type = type; n.frequency.value = f; n.Q.value = q ?? 0.7; return n; };
+  const filt = (type, f, q) => { const n = ac.createBiquadFilter(); for (const p of [n.frequency, n.Q, n.gain, n.detune]) slow(p); n.type = type; n.frequency.value = Math.min(f, top()); n.Q.value = q ?? 0.7; return n; };
+  const top = () => ac.sampleRate * 0.48;         // (a headset's telephone line runs at 16 kHz)
   const pan = p => { const n = new StereoPannerNode(ac, { pan: p }); slow(n.pan); return n; };
   const hz = semi => Math.pow(2, semi / 12);
 
@@ -72,7 +75,8 @@ export function createSoundscape() {
     if (o.lp) n = n.connect(filt('lowpass', o.lp, 0.5));
     n = n.connect(g).connect(pan(Math.max(-1, Math.min(1, o.pan ?? 0))));
     n.connect(o.to || N.near);
-    if (o.rv) n.connect(gain(o.rv)).connect(N.room);
+    const rg = o.rv ? n.connect(gain(o.rv)) : null; if (rg) rg.connect(N.room);
+    s.onended = () => { n.disconnect(); if (rg) rg.disconnect(); };
     if (o.cut) { g.gain.setValueAtTime(g.gain.value, t + o.cut * 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + o.cut); }
     s.start(t); if (o.cut) s.stop(t + o.cut + 0.05);
     return s;
@@ -127,6 +131,7 @@ export function createSoundscape() {
     // night: four crickets, each somewhere
     N.crick = gain(0); N.crick.connect(N.world);
     chord(0, true);
+    for (let i = 5; i < 10; i++) T[i] = rnd(1, 5);   // (not everything at once in the first moment)
     N.master.gain.setTargetAtTime(level(), 0, 0.8);
   }
   // (the convolver takes only an impulse of the context's own rate)
@@ -139,15 +144,15 @@ export function createSoundscape() {
   const level = () => on ? 1.05 * volume * volume : 0;
 
   // ---- the harmony ----
-  let now = DAY[0], prev = -1, nextChord = 15;
+  let now = DAY[0], LADDER = [0, 2, 4, 7], prev = -1, nextChord = 15;
   function chord(t, first) {
     const set = I[12] > 0.45 ? EVE : DAY;
     let i = first ? 0 : Math.random() * set.length | 0; if (i === prev) i = (i + 1) % set.length; prev = i;
-    now = set[i]; nextChord = t + rnd(13, 18);
+    now = set[i]; LADDER = now.map(x => x % 12).sort((a, b) => a - b); nextChord = t + rnd(13, 18);
     N.voices.forEach((v, k) => { v.f.setTargetAtTime(hz(now[k % 4] + 12 * (k >> 2) - (k === 0 ? 12 : 0) - (k > 7 ? 12 : 0)), t + 0.12 * k, first ? 0.001 : 0.35); });
   }
   // the ladder of the chord's notes, up and up: rung 0 is its lowest over c5
-  const rung = k => { const n = now.length, o = Math.floor(k / n), s = now.map(x => x % 12).sort((a, b) => a - b); return hz(s[((k % n) + n) % n] + 12 * o); };
+  const rung = k => { const n = LADDER.length, o = Math.floor(k / n); return hz(LADDER[((k % n) + n) % n] + 12 * o); };
 
   // ---- the mix, 15 times a second: where everything is, and how loud ----
   const T = new Float64Array(16);                 // 0 time of the last mix | 1 threat, eased | 2 hidden, eased | 3 the next heartbeat | 4 the next brush of a stem | 5 the next bee | 6 the next hopper | 7 the next far kite | 8 the next call of a sleeper | 9 the next cricket | 10 brightness after a homecoming | 11 the daylight at the last mix | 12 in the grass at the last mix | 13 the kite's distance at the last mix | 14 speed at the last mix | 15 loss of the swarm, for a moment
@@ -166,7 +171,7 @@ export function createSoundscape() {
   function tick(t) {
     const dt = Math.min(0.3, Math.max(0.001, t - T[0])); T[0] = t;
     const st = I[0], flown = st === 1, nf = flown ? I[1] : 0, threat = flown && nf > 0 ? I[4] : 0, hid = flown ? I[5] : 0, grass = flown ? I[6] : 0, night = I[12], v = flown ? I[7] : 2.5, low = Math.max(0, 1 - I[8] / 9);
-    T[1] += ([0, 0.5, 0.85, 1][threat | 0] - T[1]) * (1 - Math.exp(-dt / (threat ? 0.35 : 0.9)));
+    T[1] += (FEAR[threat | 0] - T[1]) * (1 - Math.exp(-dt / (threat ? 0.35 : 0.9)));
     T[2] += ((grass || hid) - T[2]) * (1 - Math.exp(-dt / 0.16));
     T[10] *= Math.exp(-dt / 3);
     const dread = T[1], under = T[2];
@@ -179,7 +184,7 @@ export function createSoundscape() {
       to(N.hiss[i][1].gain, (0.03 + 0.17 * low) * gust * gust, t, 0.3); to(N.hiss[i][0].frequency, 1500 + 1500 * gust, t, 0.3);
       if (i) { const o = hear(0, 0, 9); to(N.leaves.gain, 0.34 * far(o.dist, 9) * (0.3 + gust) + 0.12 * T[10], t, 0.3); to(N.leavesP.pan, o.pan, t); }
     }
-    to(N.worldF.frequency, 15000 * Math.pow(0.055, under), t, 0.09); to(N.world.gain, (1 - 0.3 * under) * (1 - 0.25 * dread), t, 0.15);
+    to(N.worldF.frequency, Math.min(top(), 15000 * Math.pow(0.055, under)), t, 0.09); to(N.world.gain, (1 - 0.3 * under) * (1 - 0.25 * dread), t, 0.15);
     to(N.birds.gain, (st === 2 ? 0.8 : 1) * (1 - 0.94 * dread), t, dread > 0.2 ? 0.25 : 1.2);
     // one's own flight
     const s = Math.min(1, v / 16);
@@ -231,9 +236,9 @@ export function createSoundscape() {
       if (flown && I[22] && dread < 0.4 && nf < 40) { const h = hear(I[20], I[21], I[19]); if (h.dist < 45) { const g = 0.085 * far(h.dist, 9), k = 4 + (Math.random() * 4 | 0); play('glass', t + 0.02, { g, rate: rung(k), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); play('glass', t + 0.02 + rnd(0.13, 0.2), { g: g * 0.6, rate: rung(k + 1), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); } }
     }
     // the last of the light is counted: a bell at 30, 20 and 10 seconds
-    if (flown) for (const q of [30, 20, 10]) if (T[11] > q && I[3] <= q) { play('bell', t, { g: 0.3 + (30 - q) * 0.008, rate: 0.75, rv: 0.8, to: N.music }); if (q < 30) play('bell', t + 0.55, { g: 0.2, rate: 0.75, rv: 0.8, to: N.music }); }
+    if (flown) for (const q of BELLS) if (T[11] > q && I[3] <= q) { play('bell', t, { g: 0.3 + (30 - q) * 0.008, rate: 0.75, rv: 0.8, to: N.music }); if (q < 30) play('bell', t + 0.55, { g: 0.2, rate: 0.75, rv: 0.8, to: N.music }); }
     T[11] = I[3];
-    to(N.all.frequency, st === 3 ? 480 : 16000, t, 0.15);
+    to(N.all.frequency, st === 3 ? 480 : Math.min(top(), 16000), t, 0.15);
     to(N.master.gain, level() * (st === 3 ? 0.4 : 1), t, 0.12);
   }
 
@@ -295,28 +300,34 @@ export function createSoundscape() {
     } else if (code === 20) { [0, 2, 4, 6].forEach((k, i) => play(i & 1 ? 'kalimba' : 'harp', t + i * 0.09, { g: 0.24, rate: rung(k) * (i & 1 ? 1 : 2), pan: 0.3 * (i - 1.5), rv: 0.7, to: N.music, spread: 0.12 })); play('flutter', t, { g: 0.4 }); }      // a round begins
   }
 
-  const save = () => { try { localStorage.setItem('bm-sound', on ? '1' : '0'); localStorage.setItem('bm-volume', volume.toFixed(2)); } catch (e) {} if (ac && ac.state === 'running') N.master.gain.setTargetAtTime(level(), ac.currentTime, 0.05); };
+  const save = () => { try { localStorage.setItem('bm-sound', on ? '1' : '0'); localStorage.setItem('bm-volume', volume.toFixed(2)); } catch (e) {} if (ac) N.master.gain.setTargetAtTime(level(), ac.currentTime, 0.05); };
+  let woke = 0;
   const E = new Float64Array(2), rec = { on: false, track: [], hits: [] };
   return {
     prepare,
-    wake() { if (!ready || !window.AudioContext || document.hidden) return; if (!ac) { build(); T[0] = 0; } if (ac.state === 'suspended') ac.resume(); },
-    sleep(v) { if (!ac) return; if (v) ac.suspend(); else ac.resume(); },
-    hit(code, a) { if (rec.on) rec.hits.push([rec.track.length, code, a]); if (ac && ac.state === 'running') hit(code, a, ac.currentTime + 0.005); },
-    due(dt) { E[0] += dt; if (E[0] < 0.066) return false; E[0] = 0; return true; },
+    // (no sound is no reason not to fly: a browser that gives none, or not yet, throws or refuses here. Safari has a third state, 'interrupted')
+    wake() {
+      if (!ready || !window.AudioContext || document.hidden) return;
+      try { if (!ac) { woke = performance.now(); build(); T[0] = 0; } if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) { ac = null; ready = false; }
+    },
+    sleep(v) { if (ac) (v ? ac.suspend() : ac.resume()).catch(() => {}); },
+    // (Firefox and Safari need a moment to start: what is asked for in that moment is played when they have)
+    hit(code, a) { if (rec.on) rec.hits.push([rec.track.length, code, a]); if (ac && (ac.state === 'running' || performance.now() - woke < 600)) hit(code, a, ac.currentTime + 0.01); },
+    due(c) { E[0] += c.dt; if (E[0] < 0.066) return false; E[0] = E[0] < 0.132 ? E[0] - 0.066 : 0; return true; },
     tick() { if (rec.on) rec.track.push(Array.from(I)); if (ac && ac.state === 'running') tick(ac.currentTime); },
     get on() { return on; }, get volume() { return volume; },
-    mute() { on = !on; save(); },
-    turn(v) { volume = Math.max(0, Math.min(1, v)); on = volume > 0; save(); },
+    mute() { on = !on; if (on && volume === 0) volume = 0.8; save(); },
+    turn(v) { volume = Math.max(0, Math.min(1, Math.round(v * 100) / 100)); on = volume > 0; save(); },
     state: () => [ac ? ac.state : 'none', ac ? N.master.gain.value : -1], rec,
     // tooling: a track of I (one row every `step` s) and the events of it ([row, code, number]) -> 16-bit stereo WAV, base64
     async render(track, hits, step = 1 / 15, rate = 44100) {
-      const keep = [ac, N, I.slice()]; T.fill(0); lastWake = -99; for (let i = 0; i < NEXT.length; i++) NEXT[i] = rnd(0.5, SINGERS[i][5] * 0.8); songs = 0;
+      const keep = [ac, N, I.slice()], was2 = [T.slice(), NEXT.slice(), nextChord, lastWake, songs]; T.fill(0); lastWake = -99; for (let i = 0; i < NEXT.length; i++) NEXT[i] = rnd(0.5, SINGERS[i][5] * 0.8); songs = 0;
       const was = [on, volume]; on = true; volume = 0.8;
       build(new OfflineAudioContext(2, Math.ceil((track.length * step + 3) * rate), rate));
       let h = 0; for (let i = 0; i < track.length; i++) { I.set(track[i]); while (h < hits.length && hits[h][0] <= i) { hit(hits[h][1], hits[h][2], i * step + 0.005); h++; } tick(i * step); }
       const b = await ac.startRendering(), n = b.length, L = b.getChannelData(0), R = b.getChannelData(1), o = new Int16Array(n * 2);
       let peak = 0; for (let i = 0; i < n; i++) { const l = L[i], r = R[i]; peak = Math.max(peak, Math.abs(l), Math.abs(r)); o[i * 2] = Math.max(-1, Math.min(1, l)) * 32767; o[i * 2 + 1] = Math.max(-1, Math.min(1, r)) * 32767; }
-      [ac, N] = keep; I.set(keep[2]); [on, volume] = was;
+      [ac, N] = keep; I.set(keep[2]); T.set(was2[0]); for (let i = 0; i < NEXT.length; i++) NEXT[i] = was2[1][i]; [, , nextChord, lastWake, songs] = was2; [on, volume] = was;
       const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
       return { pcm: btoa(s), rate, peak };
     },

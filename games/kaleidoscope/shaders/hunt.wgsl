@@ -134,7 +134,7 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1
     // on the ground tells how far away it is; the column alone, drawn no thinner than a few pixels, does not.
     var f: SOut;
     let q = vec2f(c.x * 2.0 - 1.0, c.y * 2.0 - 1.0);
-    let w = s.xyz + vec3f(q.x * 3.5, 0.22, q.y * 3.5);
+    let w = s.xyz + vec3f(q.x * 4.2, 0.22, q.y * 4.2);          // (wider than the ring: its glow was cut off along the edge of the square)
     f.uv = q; f.foot = 1.0;
     f.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * mix(1.0, fogTransmittance(w), 0.5));
     f.pos = select(G.viewProj * vec4f(w, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
@@ -152,7 +152,7 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1
 }
 @fragment fn fsSpark(in: SOut) -> @location(0) vec4f {
   if (in.foot > 0.5) {
-    let r = length(in.uv);
+    let r = length(in.uv) * 1.2;
     let ring = exp(-(r - 0.9) * (r - 0.9) * 160.0) + 0.2 * saturate(1.0 - r / 0.9);
     return vec4f(in.col * (ring * 1.5), 0.0);
   }
