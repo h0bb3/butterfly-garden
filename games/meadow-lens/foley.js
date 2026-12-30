@@ -113,13 +113,13 @@ export function createCameraFoley() {
       W.setValueAtTime(1, t1);
       let at = t1;
       for (let k = 0; k < n; k++) {
-        hiss(at, 0.01, 2400 + (k % 3) * 400, 1900, 2.2, last ? 0.03 : 0.042, 0.002, w);
+        hiss(at, 0.01, 2400 + (k % 3) * 400, 1900, 2.2, last ? 0.0225 : 0.052, 0.002, w);
         at += last ? 0.03 - k * 0.00018 : 0.019;          // (the film runs back from 33 teeth a second to 50)
       }
       w.connect(out);
       if (last) {
         hiss(t1, 1.4, 1900, 3000, 2, 0.008, 0.2);
-        whine(t1, 1.42, 700, 820, 0.0035);
+        whine(t1, 1.42, 700, 820, 0.0055);
         hiss(t1 + 1.46, 0.008, 3600, 3000, 3, 0.11, 0.001); tone(t1 + 1.46, 190, 'sine', 0.003, 0.04, 0.006, 0.014);        // the end of the film snaps free
       }
     },
@@ -172,7 +172,7 @@ export function createCameraFoley() {
         const n = c.sampleRate, gear = c.createBuffer(1, n, n), d = gear.getChannelData(0), src = noise.getChannelData(0);
         for (let i = 0; i < n; i++) {
           const ph = (i * 45 / n) % 1 * (n / 45) / n;          // seconds since the last tooth
-          d[i] = src[i] * (0.16 + Math.exp(-ph / 0.0025));
+          d[i] = src[i] * (0.3 + 0.8 * Math.exp(-ph / 0.004));
         }
         const f = c.createBiquadFilter(), lp = c.createBiquadFilter();
         motor = c.createBufferSource(); motorG = c.createGain(); motorG.gain.value = 0;
@@ -193,7 +193,7 @@ export function createCameraFoley() {
         const f = [1300, 900, 500][down ? k : 2 - k];
         hiss(t + k * 0.075 + Math.random() * 0.02, 0.15, f * 1.15, f * 0.85, 1.2, 0.05 - k * 0.006, 0.035, null, f * 1.7);
       }
-      for (let k = 0; k < 2; k++) { const f = 2500 + Math.random() * 1500; hiss(t + 0.06 + k * 0.11 + Math.random() * 0.04, 0.04, f, f * 0.8, 1.2, 0.012, 0.012); }
+      for (let k = 0; k < 2; k++) { const f = 2500 + Math.random() * 1500; hiss(t + 0.06 + k * 0.11 + Math.random() * 0.04, 0.05, f, f * 0.8, 1.2, 0.0085, 0.02); }
     },
     // I draw breath and hold it (1); I let it out (0).  Air through an open mouth: two narrow bands, the mouth's own
     // (the upper one rises as I breathe in and sinks as I breathe out), not a hiss.

@@ -172,7 +172,7 @@ export async function createMeadowLensGame(ctx) {
   const lowCrouch = () => crouch && altOffset < 1.3;
   // When I crouch or stand with a subject locked, the lens stays on the point it was aimed at.
   const aimPt = new Float64Array(3);
-  let aimHold = 0, aimPitch0 = 0, awayId = null, awayT = 0, awaySeen = 0, looks = 0;      // (looks: how many times the live view has been judged; a slow machine has few a second)
+  let aimHold = 0, aimPitch0 = 0, aimId = null, aimUntil = 0, awayId = null, awayT = 0, awaySeen = 0, looks = 0;      // (looks: how many times the live view has been judged; a slow machine has few a second)
   // A hand-held lens is never quite still: about a pixel and a half on the screen whatever the zoom, less crouched,
   // nothing while I hold my breath.  It is laid over the aim each frame and taken off again: it never moves the aim itself.
   let swayYaw = 0, swayPitch = 0, swayGain = 0, swayT = 0;
@@ -365,7 +365,7 @@ export async function createMeadowLensGame(ctx) {
     const cy = Math.max(ctx.heightAt(cx, cz) + 1.52, target.y + 0.32);
     ctx.cam[0] = cx; ctx.cam[1] = cy; ctx.cam[2] = cz;
     altOffset = cy - ctx.heightAt(cx, cz); trim = altOffset - 1.52; groundSnap = true;
-    swayYaw = swayPitch = 0; aimHold = 0;
+    swayYaw = swayPitch = 0; aimHold = 0; aimId = null;
     armTime = ctx.time;
     const dx = target.x - cx, dy = target.y - cy, dz = target.z - cz;
     ctx.cam[3] = Math.atan2(dx, -dz);
@@ -786,6 +786,12 @@ export async function createMeadowLensGame(ctx) {
       const staleMine = bestById.has(mine.id) && !bestById.has(primary.id) && primary.dc <= mine.dc + 0.05;
       if (!aimedAway && !staleMine) primary = mine;
     }
+    // Crouching or standing up, the lens is held on what it had: the lock is its own again as soon as it is seen
+    // (the grass hides it for a moment on the way down, and a flower in the middle is not what I went down for).
+    if (liveMode && aimId && nowS < aimUntil) {
+      const had = candidates.find(c => c.id === aimId && c.retW >= 2.0 && c.dc <= 0.42);
+      if (had) primary = had;
+    }
     if (activeManualId) {       // T: my own choice stands for as long as it stays near the reticle
       const picked = lockable.find(c => c.id === activeManualId);
       if (picked) {
@@ -821,7 +827,7 @@ export async function createMeadowLensGame(ctx) {
     }
     const idx = pool.findIndex(c => c.id === curId);
     const next = pool[(idx + 1) % pool.length];
-    manualTargetId = next.id;
+    manualTargetId = next.id; aimId = null;
     manualTargetTimer = 0.8;
     liveStickyId = next.id;
     lastHudEval = evaluateSubjects(verifier.liveItems, true);
@@ -1468,10 +1474,10 @@ export async function createMeadowLensGame(ctx) {
 
     const lookScale = Math.tan(ctx.fovY * 0.5) / Math.tan(50 * DEG * 0.5);
     const arrowSpeed = 1.35 * lookScale;
-    if (keys[9]) { aimHold = 0; ctx.cam[3] -= arrowSpeed * dt; }
-    if (keys[10]) { aimHold = 0; ctx.cam[3] += arrowSpeed * dt; }
-    if (keys[7]) { aimHold = 0; ctx.cam[4] = Math.min(1.35, ctx.cam[4] + arrowSpeed * 0.8 * dt); }
-    if (keys[8]) { aimHold = 0; ctx.cam[4] = Math.max(-1.25, ctx.cam[4] - arrowSpeed * 0.8 * dt); }
+    if (keys[9]) { aimHold = 0; aimId = null; ctx.cam[3] -= arrowSpeed * dt; }
+    if (keys[10]) { aimHold = 0; aimId = null; ctx.cam[3] += arrowSpeed * dt; }
+    if (keys[7]) { aimHold = 0; aimId = null; ctx.cam[4] = Math.min(1.35, ctx.cam[4] + arrowSpeed * 0.8 * dt); }
+    if (keys[8]) { aimHold = 0; aimId = null; ctx.cam[4] = Math.max(-1.25, ctx.cam[4] - arrowSpeed * 0.8 * dt); }
 
     const cy = Math.cos(ctx.cam[3]), sy = Math.sin(ctx.cam[3]);
     const fwd = keys[0] - keys[1], str = keys[3] - keys[2];
@@ -1652,8 +1658,8 @@ export async function createMeadowLensGame(ctx) {
           if (p && p.dist < 14 && p.dist > 0.8) {
             const f = ctx.camFwd;
             aimPt[0] = ctx.cam[0] + f[0] * p.dist; aimPt[1] = ctx.cam[1] + f[1] * p.dist; aimPt[2] = ctx.cam[2] + f[2] * p.dist;
-            aimHold = 1.2; aimPitch0 = ctx.cam[4];
-          } else aimHold = 0;
+            aimHold = 1.2; aimPitch0 = ctx.cam[4]; aimId = p.id; aimUntil = performance.now() * 0.001 + 2.2;
+          } else { aimHold = 0; aimId = null; }
         }
         break;
       case 'KeyF': case 'KeyV': if (!e.repeat) toggleUV(); break;
@@ -1727,7 +1733,7 @@ export async function createMeadowLensGame(ctx) {
     if (!started || journalOpen) return;
     const sens = 0.0021 * (Math.tan(ctx.fovY * 0.5) / Math.tan(50 * DEG * 0.5));
     if (document.pointerLockElement === ctx.canvas || (!dragging && !e.isTrusted && (e.movementX || e.movementY))) {
-      if (e.movementX || e.movementY) aimHold = 0;
+      if (e.movementX || e.movementY) { aimHold = 0; aimId = null; }
       ctx.cam[3] += e.movementX * sens;
       ctx.cam[4] = Math.max(-1.25, Math.min(1.35, ctx.cam[4] - e.movementY * sens));
     } else if (dragging) {
@@ -1735,7 +1741,7 @@ export async function createMeadowLensGame(ctx) {
       lastMX = e.clientX; lastMY = e.clientY;
       // A press that moves no more than 5 pixels is a click: it fires the shutter and does not nudge the aim.
       if (!dragMoved) { if (Math.hypot(e.clientX - downMX, e.clientY - downMY) > 5) { dragMoved = true; dx = e.clientX - downMX; dy = e.clientY - downMY; } else return; }
-      aimHold = 0;
+      aimHold = 0; aimId = null;
       ctx.cam[3] += dx * sens * 1.65;
       ctx.cam[4] = Math.max(-1.25, Math.min(1.35, ctx.cam[4] - dy * sens * 1.65));
     }

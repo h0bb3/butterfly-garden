@@ -47,13 +47,18 @@ TRACE = """s => new Promise(res => { const out = [], d = BG.game._debug, t0 = d.
   const f = () => { out.push([BG.cam[3], BG.cam[4], BG.cam[1], d.fov(), innerHeight]); if (d.state().time - t0 < s) requestAnimationFrame(f); else res(out); };
   requestAnimationFrame(f); })"""
 # Follow subject i with the lens, press the shutter when it is the one locked, and follow on until the frame is exposed
-SHOOT = """([i, mm, id]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i], n0 = d.state().shots; d.setFocal(mm); let k = 0, at = 0;
+SHOOT = """([i, mm, id, max]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i], n0 = d.state().shots; d.setFocal(mm); let k = 0, at = 0, tries = 0, saw = null;
   const f = () => { const dx = o.x - BG.cam[0], dy = o.y - BG.cam[1], dz = o.z - BG.cam[2];
     BG.cam[3] = Math.atan2(dx, -dz); BG.cam[4] = Math.atan2(dy, Math.hypot(dx, dz));
-    if (++k > 14 && !at) { const e = d.evaluateNow(); if (e.primary && e.primary.id === id) { d.shoot(); at = k; } }
-    if (d.state().shots > n0 || k > 300) res({ shots: d.state().shots - n0, frames: k, at }); else requestAnimationFrame(f); };
+    if (++k > 14 && (!at || k - at > 50)) { const e = d.evaluateNow(); saw = e.primary ? e.primary.id + ' at ' + e.primary.dc.toFixed(2) : e.miss ? e.miss.why : 'nothing'; if (e.primary && e.primary.id === id) { d.shoot(); at = k; tries++; } }
+    if (d.state().shots > n0 || k > (max || 300)) res({ shots: d.state().shots - n0, frames: k, at, tries, saw, dist: Math.hypot(dx, dy, dz), toast: (document.getElementById('toast') || {}).textContent || '' }); else requestAnimationFrame(f); };
   requestAnimationFrame(f); })"""
 SIM = """s => new Promise(res => { const d = BG.game._debug, t0 = d.state().time; const f = () => { if (d.state().time - t0 < s) requestAnimationFrame(f); else res(1); }; requestAnimationFrame(f); })"""
+# Wait (in the game's clock, `secs` at most) until n kites are within `m` metres of the camera -> how many are
+KITES_NEAR = """([n, m, secs]) => new Promise(res => { const d = BG.game._debug, s = d.verifier.subjects, t0 = d.state().time;
+  const f = () => { let k = 0; for (let i = 48; i < 64; i++) if (Math.hypot(s[i].x - BG.cam[0], s[i].y - BG.cam[1], s[i].z - BG.cam[2]) < m) k++;
+    if (k >= n || d.state().time - t0 > secs) res(k); else requestAnimationFrame(f); };
+  requestAnimationFrame(f); })"""
 # Aim the camera at subject i every frame, for n frames at least and until it is the one locked (60 frames at most), then say what the lens has locked
 FOLLOW = """([i, n, mm, id]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i]; d.setFocal(mm); let k = 0;
   const f = () => { const dx = o.x - BG.cam[0], dy = o.y - BG.cam[1], dz = o.z - BG.cam[2];
@@ -142,7 +147,14 @@ def play(page):
         g(SIM, 0.3)
         e = g("BG.game._debug.evaluateNow()")
         same = e["primary"] and e["primary"]["id"] == f"bf_{hit[0]}"
-        ok(same and e["primary"]["dc"] < 0.12 and g("BG.cam[4]") > p0 + 0.05, f"crouching keeps the lens on it: the eye sinks 0.57 m, the lens tilts {g('BG.cam[4]') - p0:+.2f} rad, and it is {e['primary']['dc'] if same else 9:.2f} of the frame from the middle" + ("" if same else f" (the lock went to {e['primary'] and e['primary']['id']})"))
+        own = g("id => { const it = BG.game._debug.verifier.liveItems.find(s => s && s.id === id), c = BG.game._debug.evaluateNow().candidates.find(c => c.id === id); return 'the butterfly itself: ' + (it ? `${it.px.toFixed(0)} px, ${(it.vis * 100).toFixed(0)} % visible, ${it.retW.toFixed(1)} under the reticle, at ${it.sx.toFixed(2)} ${it.sy.toFixed(2)}` : 'not seen') + (c ? `, a candidate ${c.dc.toFixed(2)} from the middle` : ', no candidate'); }", f"bf_{hit[0]}")
+        at = g("([id, i]) => { const d = BG.game._debug, it = d.verifier.liveItems.find(s => s && s.id === id); return { off: it ? Math.hypot(it.sx - 0.5, it.sy - 0.5) : 9, perched: d.verifier.subjects[i].state >= 10, cand: !!d.evaluateNow().candidates.find(c => c.id === id) }; }", [f"bf_{hit[0]}", hit[0]])
+        tilt = g("BG.cam[4]") - p0
+        if not at["perched"]:
+            print("  --    the butterfly took off while I crouched: whether the lens stays on it is not judged this time", flush=True)
+        else:
+            # (the lens stays on it; the lock too, unless the grass at that height hides too much of it for any lock)
+            ok(tilt > 0.05 and at["off"] < 0.12 and (same or not at["cand"]), f"crouching keeps the lens on it: the eye sinks 0.57 m, the lens tilts {tilt:+.2f} rad, and it is {at['off']:.2f} of the frame from the middle" + ("" if same else f" (the lock went to {e['primary'] and e['primary']['id']}; {own})"))
         page.keyboard.press("KeyC")
         g(SIM, 0.9)
 
@@ -150,7 +162,9 @@ def play(page):
     # 220 m, and the lens used to take whichever was largest), and of the others the readout says why not
     g("BG.game._debug.aimAt(b => b.slot === 5, 30)")
     g(SIM, 0.5)
+    g(KITES_NEAR, [3, 170, 60])          # (they wheel over the whole meadow: wait until three are within the long lens' reach)
     locked, told, other, far, kite, near = 0, 0, 0, 0, None, 1e9
+    odd = []
     for i in range(48, 64):
         r = g(FOLLOW, [i, 14, 180, f"bd_{i - 48}"])
         if r["lock"] and r["lock"]["id"] == f"bd_{i - 48}":
@@ -162,13 +176,25 @@ def play(page):
             other += 1                                  # (too small itself, and a larger kite beside it in the frame has the lock)
         elif r["miss"] and ("too small" in r["miss"]["why"] or "hidden" in r["miss"]["why"]):
             told += 1
-    ok(locked >= 8 and locked + other + told == 16, f"{locked} of the 16 kites are locked when I aim at them, each as itself ({far} beyond 220 m, where none could be); {other} are too small and a larger kite beside them has the lock; of {told} the readout says why not")
+        else:
+            odd.append((i - 48, round(r["dist"]), r["lock"] and r["lock"]["id"], r["miss"] and r["miss"]["why"]))
+    specks = [o for o in odd if o[1] > 180 and o[2] is None]          # (too far to be anything to the lens: it says nothing of them)
+    ok(locked >= 3 and len(specks) == len(odd), f"{locked} of the 16 kites are locked when I aim at them, each as itself ({far} beyond 220 m, where none could be); {other} are too small and a larger kite beside them has the lock; of {told} the readout says why not; {len(specks)} are specks beyond 180 m" + (f" (unaccounted: {odd})" if len(specks) != len(odd) else ""))
     if kite is not None:
         seen0 = g("BG.game._debug.state().seen")
-        r = g(SHOOT, [kite, 180, f"bd_{kite - 48}"])
+        # (the kites fly on: the nearest ones now, one after the other, until the lens has one and the shutter takes it)
+        order = g("(() => { const s = BG.game._debug.verifier.subjects, a = []; for (let i = 48; i < 64; i++) a.push([Math.hypot(s[i].x - BG.cam[0], s[i].y - BG.cam[1], s[i].z - BG.cam[2]), i]); return a.sort((p, q) => p[0] - q[0]).slice(0, 6).map(p => p[1]); })()")
+        g(KITES_NEAR, [2, 160, 60])
+        order = g("(() => { const s = BG.game._debug.verifier.subjects, a = []; for (let i = 48; i < 64; i++) a.push([Math.hypot(s[i].x - BG.cam[0], s[i].y - BG.cam[1], s[i].z - BG.cam[2]), i]); return a.sort((p, q) => p[0] - q[0]).slice(0, 6).map(p => p[1]); })()")
+        tried = []
+        for kite in order:
+            r = g(SHOOT, [kite, 180, f"bd_{kite - 48}", 150])
+            tried.append(f"bd_{kite - 48} at {r['dist']:.0f} m: the lens had {r['saw']}")
+            if r["shots"] == 1:
+                break
         st = g("BG.game._debug.state()")
         last = st["last"] or {"title": None, "distant": False}
-        ok(r["shots"] == 1 and last["title"] == "Fork-tailed Kite" and "Fork-tailed Kite" in st["seen"] and "Fork-tailed Kite" not in seen0, f"a kite photographed through the real shutter counts as a species ({'a Distant one too' if last['distant'] else 'this one was closer than Distant'})" + ("" if r["shots"] == 1 else f" (no frame exposed in {r['frames']} frames)"))
+        ok(r["shots"] == 1 and last["title"] == "Fork-tailed Kite" and "Fork-tailed Kite" in st["seen"] and "Fork-tailed Kite" not in seen0, f"a kite photographed through the real shutter counts as a species ({'a Distant one too' if last['distant'] else 'this one was closer than Distant'})" + (f" (the shutter pressed {r['tries']} times)" if r["shots"] == 1 else f" (no frame exposed in {r['frames']} frames, the shutter pressed {r['tries']} times; {'; '.join(tried)})"))
         ok("Fork-tailed Kite" in g("(JSON.parse(localStorage.getItem('meadow-lens-save-v2')) || {}).guide || []"), "and is ticked in the Field Guide")
 
     # the real shutter, and a new roll

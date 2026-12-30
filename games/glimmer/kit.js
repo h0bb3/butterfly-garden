@@ -220,12 +220,12 @@ function voiceBell(dest, t, f, d, gain, sp, long) {
   }
 }
 // where a sound comes from: the farther off (dist in metres), the duller, the nearer the middle (pan -1 to 1), and the
-// more of it is the air around it and the less the thing itself
-function place(pan, dist) {
+// more of it is the air around it and the less the thing itself (air: more of the night around it anyway: the old one under its oak)
+function place(pan, dist, air) {
   const far = Math.min(1, dist / 25), k = pan * (1 - 0.4 * far);
   const lp = AC.createBiquadFilter(), p = new StereoPannerNode(AC, { pan: k < -1 ? -1 : k > 1 ? 1 : k }), w = AC.createGain(), dry = AC.createGain();
   lp.frequency.value = Math.max(800, 7500 / (1 + dist / 9)); lp.Q.value = 0.4;
-  w.gain.value = 0.4 + 0.6 * far; dry.gain.value = 1 - 0.4 * far;
+  w.gain.value = 0.4 + 0.6 * far + (air || 0); dry.gain.value = 1 - 0.4 * far;
   const out = AC.createGain();
   lp.connect(p); p.connect(out); out.connect(dry).connect(bus); out.connect(w); w.connect(send); lastG = out;
   return lp;
@@ -234,7 +234,7 @@ function place(pan, dist) {
 // (after a pause: the rest).  sp 5 is my own light.
 export function phrase(sp, bits, len, from, gain, pan, dist, who) {
   if (QUIET[0] || !ready()) return;
-  const dest = place(pan, dist), t0 = AC.currentTime + 0.005, hz = sp === 5 ? 440 : HZ[sp];
+  const dest = place(pan, dist, sp === 4 ? 0.5 : 0), t0 = AC.currentTime + 0.005, hz = sp === 5 ? 440 : HZ[sp];
   if (who >= 0) SAID[who] = lastG;
   let s = 0;
   for (let k = 0; k < len; k++) {
@@ -283,7 +283,7 @@ export function sting(kind, sp, pan) {
       o.connect(g).connect(dest); o.start(a); o.stop(a + 9);
     }
   } else if (kind === 6) {                         // the old one turns to another tongue: its own note, twice, low
-    const dest = place(pan, 10);
+    const dest = place(pan, 10, 0.5);
     bell(dest, t + 0.9, 165, 0.3, 0.1, 4, 1); bell(dest, t + 1.25, 220, 0.5, 0.1, 4, 1);
   } else if (kind === 7) {                         // a new night
     const dest = place(0, 12);
