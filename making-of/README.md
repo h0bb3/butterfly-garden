@@ -83,6 +83,7 @@ Times are Swedish time (CET).
 | 04:09 | Glimmer, round 3: **would play again 7**, fun 8, the first 7 of the night. "After the first green I nearly always tried the light first." |
 | 04:21 | Kaleidoscope, fourth version live: a homecoming to see, and 45 is told when it happens. |
 | 04:22 | Meadow Lens, round 7: 6 of 10 for the fifth time running. "My last two frames were of a bumblebee; both were scored as a cornflower." |
+| 04:37 | Kaleidoscope, round 5, on the version with "a homecoming to see": would play again 6, fun 6. "The homecoming is behind you. You see it for under half a second." |
 
 ## The pitches
 
@@ -609,12 +610,25 @@ What went wrong on the way, in the builder's account:
 
 *After: 45 is told when it happens. For this picture the builder set 24 followers and 26 at home with a script just before the oak; the game's own demo flight gathers only eight at a time.*
 
-| Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) | Round 4 (Opus) |
-|---|---|---|---|---|
-| Would play again | – | 4 | 5 | 6 |
-| Fun | 7, 8, 8 | 5 | 6 | 7 |
-| Use of the meadow | 9, 10, 10 | 5 | 7 | 8 |
-| Largest group brought home | 4 | 17 | 24 | 25 |
+**Round 5.** Critic: another new Claude Opus 5.6, on the fourth version. 32, 42 and 20 home. [The whole report](critique/kaleidoscope-r5.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **6** | 6 | 5 | 7 | 7 | none critical, 4 major |
+
+No gain, and the reason is in the report. The builder had made a homecoming to see, and this critic did not see it:
+
+- "The homecoming is behind you. You see it for under half a second, then an empty meadow."
+- "The swarm at home is invisible. Under the oak with 17 home I saw none. Facing it with 42 home, seven seconds before night, I saw none."
+- And a fault that the earlier critics, who steered with the mouse, had not met: "At full speed the turn is wider than the ring. […] in round 2 I circled the same four for over 20 s." To a friend: "lovely for a few rounds, but you'll curse the turning."
+- The best second: "round 2, 16 s left, one butterfly short of 45, choosing between the oak and one more light."
+
+| Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) | Round 4 (Opus) | Round 5 (Opus) |
+|---|---|---|---|---|---|
+| Would play again | – | 4 | 5 | 6 | 6 |
+| Fun | 7, 8, 8 | 5 | 6 | 7 | 6 |
+| Use of the meadow | 9, 10, 10 | 5 | 7 | 8 | 7 |
+| Largest group brought home | 4 | 17 | 24 | 25 | 16 |
 
 ### Glimmer (Claude Fable 5.2, the night builder)
 
