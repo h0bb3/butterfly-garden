@@ -44,8 +44,8 @@ def start(page, url, errors):
 
 
 def wait(page, s):
-    """Let the game's own clock run s seconds (it stands still when the tab draws no frames)."""
-    page.wait_for_function("t => BG.game.now() >= t", arg=page.evaluate("BG.game.now()") + s, timeout=120000)
+    """Let the engine's clock run s seconds (it stands still when the tab draws no frames)."""
+    page.wait_for_function("t => BG.game.tick() >= t", arg=page.evaluate("BG.game.tick()") + s, timeout=120000)
 
 
 def beside(page, i, dx=3.5):
@@ -72,16 +72,24 @@ def play(page, name):
     page.keyboard.press("Enter")
     wait(page, 0.5)
     ok(g("BG.game.GS[0] === 1 && document.getElementById('menu').style.display === 'none'"), f"{name}: Enter starts the night")
+    # a pause: nothing moves, the night's clock stands still, an answer I had begun waits with me
     wait(page, 1.2)
+    page.keyboard.down("KeyW")
+    wait(page, 0.6)
+    page.keyboard.press("KeyJ")
+    wait(page, 0.2)
     page.keyboard.press("KeyP")
     wait(page, 0.3)
-    c0 = g("BG.game.GT[7] - BG.game.GT[0]")
-    wait(page, 3)
-    c1 = g("BG.game.GT[7] - BG.game.GT[0]")
-    ok("Paused" in g("document.getElementById('menuin').textContent") and abs(c1 - c0) < 0.05, f"{name}: P pauses: the night's clock stands still")
+    snap = "JSON.stringify([BG.game.GT[7], BG.game.GS[6], BG.game.GS[2], BG.game.LOG.length, BG.game.GS[4], [...BG.cam].slice(0, 5)])"
+    c0 = g(snap)
+    wait(page, 4)
+    ok("Paused" in g("document.getElementById('menuin').textContent") and g(snap) == c0 and g("BG.game.GS[6]") == 1, f"{name}: P pauses: I stand still, the clock too, and the answer I had begun waits")
+    page.keyboard.up("KeyW")
     page.keyboard.press("KeyP")
     wait(page, 0.5)
-    ok(g("document.getElementById('menu').style.display === 'none'"), f"{name}: P again, and the night goes on")
+    ok(g("document.getElementById('menu').style.display === 'none'") and g("BG.game.GS[6]") == 1, f"{name}: P again, and the night goes on where it was")
+    wait(page, 1.5)
+    ok(g("BG.game.GS[6]") == 0 and g("BG.game.GS[2]") == 0, f"{name}: the flash nobody saw is not a wrong answer")
     role = g("[...BG.game.ROLE]")
     lonely = [i for i, r in enumerate(role) if r == 2]
     callers = [i for i, r in enumerate(role) if r == 0]
