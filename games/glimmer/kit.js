@@ -50,6 +50,7 @@ export function setupFlight(ctx) {
   hf = ctx.heightField; groundY0 = ctx.heightAt(0, 0);
   for (let i = 0; i < ROCKS.length; i++) { const R = ROCKS[i]; RK[i * 4] = R[0]; RK[i * 4 + 1] = ctx.heightAt(R[0], R[1]) + R[2] * 0.25; RK[i * 4 + 2] = R[1]; RK[i * 4 + 3] = R[2] * 1.08 + 0.1; }
 }
+export function hold(cam) { MOUSE[0] = 0; MOUSE[1] = 0; cam[5] = 0; cam[6] = 0; cam[7] = 0; }     // a pause: no travel, no turning
 export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number handed to a call is boxed, one object a frame)
   const dt = ctx.dt;
   let yaw = cam[3] + MOUSE[0] * 0.0021 + (HELD[8] - HELD[7]) * 1.7 * dt, pitch = cam[4] - MOUSE[1] * 0.0021 + (HELD[9] - HELD[10]) * 1.3 * dt;

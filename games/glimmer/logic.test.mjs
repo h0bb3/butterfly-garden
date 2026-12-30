@@ -37,7 +37,8 @@ for (let seed = 1; seed <= 6000; seed++) {
   for (let st = 0; st < (night ? 4 : 3); st++) { g.GS[4] = st; g.elderCall(g.NP - 1); if (st >= 2) { const k = g.RULE[3] - 10, sw = 10 + (k & 7) * 8 + (k >> 3); if (ans(g.RULE[3], g.CB[g.NP - 1], g.CL[g.NP - 1]) === ans(sw, g.CB[g.NP - 1], g.CL[g.NP - 1])) { bad++; if (bad < 8) console.log('seed', seed, 'the old one, call', st, ': both orders answer alike'); } } g.rule(g.RULE[g.SPC[g.NP - 1]], g.CB[g.NP - 1], g.CL[g.NP - 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] > 12) { bad++; console.log("elder answer too long", seed); } }
 }
 // the night after: none of the plain tongues of the night before
-for (let seed = 1; seed <= 600; seed++) {
+for (let seed = 1; seed <= 601; seed++) {
+  if (seed === 601) seed = 1248979;                  // (a seed whose fourth night once repeated a tongue)
   const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document',
     body + '; NIGHT[0] = 2; reset({ heightAt: () => 0 }); return { RULE, reset, NIGHT };');
   const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {});
