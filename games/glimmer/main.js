@@ -47,6 +47,11 @@ function pattern(len, k) {          // a random call that the rule k changes, an
     if ((k === 0 || R2[1] !== len || R2[0] !== b) && b !== 0 && b !== (1 << len) - 1) return b;
   }
 }
+function mixed(bits, len) {         // short and long both ways in it: only such a call tells "backwards" from "the longs first"
+  let up = 0, down = 0;
+  for (let k = 1; k < len; k++) { const a = (bits >> (k - 1)) & 1, b = (bits >> k) & 1; if (a < b) up = 1; else if (a > b) down = 1; }
+  return up && down;
+}
 function alike(a, b) {              // do two tongues give the same answer to every call there is?
   for (let len = 3; len <= 5; len++) for (let bits = 0; bits < 1 << len; bits++) {
     rule(a, bits, len); const o = R2[0], n = R2[1]; rule(b, bits, len);
@@ -183,15 +188,18 @@ function reset(ctx) {
     NEXT[i] = 1e9;
     if (p[1] === CALLER) {
       MATE[i] = i + 1; NEXT[i] = 1.5 + rand() * 2;
-      for (let n = 0; n < 300; n++) {            // three calls whose answers no other plain tongue would give
+      // three calls whose answers no other plain tongue would give, and for violet no other two tongues in a row either
+      // (unless they are the same tongue in other words); the two calls of four flashes are mixed ones, so that a
+      // tongue nobody speaks ("the longs first") does not fit them as well
+      for (let n = 0; n < 600; n++) {
         for (let k = 0; k < 3; k++) { const l = 3 + (k > 0); EX[i * 6 + k * 2] = pattern(l, RULE[sp]); EX[i * 6 + k * 2 + 1] = l; }
-        let clear = EX[i * 6 + 2] !== EX[i * 6 + 4];
-        for (let q = 0; q < 9 && clear; q++) {        // (for violet also: not the two in the other order)
-          const o = q < 8 ? q : RULE[sp] >= 10 ? 10 + ((RULE[sp] - 10) & 7) * 8 + ((RULE[sp] - 10) >> 3) : RULE[sp];
-          if (o === RULE[sp]) continue;
+        let clear = EX[i * 6 + 2] !== EX[i * 6 + 4] && (n >= 400 || (mixed(EX[i * 6 + 2], 4) && mixed(EX[i * 6 + 4], 4)));
+        for (let q = 0; q < (RULE[sp] >= 10 ? 72 : 8) && clear; q++) {
+          const o = q < 8 ? q : 10 + (q - 8);
+          if (o === RULE[sp] || (o >= 10 && ((o - 10) >> 3 === 0 || ((o - 10) & 7) === 0 || (o - 10) >> 3 === ((o - 10) & 7)))) continue;
           let same = true;
           for (let k = 0; k < 3; k++) { rule(RULE[sp], EX[i * 6 + k * 2], EX[i * 6 + k * 2 + 1]); const b = R2[0], l = R2[1]; rule(o, EX[i * 6 + k * 2], EX[i * 6 + k * 2 + 1]); if (b !== R2[0] || l !== R2[1]) same = false; }
-          if (same) clear = false;
+          if (same && (o < 10 || n < 200 || o === 10 + ((RULE[sp] - 10) & 7) * 8 + ((RULE[sp] - 10) >> 3)) && !alike(o, RULE[sp])) clear = false;
         }
         if (clear) break;
       }
@@ -366,13 +374,13 @@ const game = {
       EVN[0] = 0;
       return;
     }
-    // the night's clock, and its step: ctx.dt in play; in the warm-up control() is called every third step only, and the clock runs on between
-    const t = ctx.time - GT[10], dt = t - GT[7] > 0.1 ? 0.1 : t - GT[7];
     // (the flight step comes before the rehearsal: in the warm-up the engine has just put the camera into the trunk, a boulder or
     // beyond the edge, and flyStep() has to meet each of them there, or it is thrown away the first time the player bumps into one)
     flyStep(cam, ctx, (!GS[0] || GS[5] === 2) && live);
-    GT[7] = t;
     if (!live) rehearse(cam, ctx);
+    // the night's clock, and its step: ctx.dt in play; in the warm-up control() is called every third step only, and the clock runs on between
+    const t = ctx.time - GT[10], dt = t - GT[7] > 0.1 ? 0.1 : t - GT[7];
+    GT[7] = t;
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]);
     const rx = Math.cos(cam[3]), rz = Math.sin(cam[3]), ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;      // right, up
     const th = 0.65, ta = th * ctx.width / ctx.height;     // the picture's half height and half width at one metre (62 degrees, and a little more: a glow is wide)
@@ -441,7 +449,7 @@ const game = {
     // ---- my answer is given when I have been dark for a second ----
     if (GS[6] > 0 && t - GT[1] > 1.0) {
       if (GS[17] === -2) hint('You flew off before your answer was done: it did not see the end of it.');
-      else if (GS[17] === -3) hint(tg >= 0 ? 'It did not see the beginning of that. Flash your answer again, from the start.' : GS[20] ? 'It did not see that: it was out of your sight. Turn to it, then flash your answer.' : GS[10] >= 0 ? `No one that waits is near enough to see that. The nearest is ${GT[6] | 0} m away.` : 'No one is left to see that.');
+      else if (GS[17] === -3) hint(tg >= 0 ? 'It did not see the beginning of that: you were not turned to it yet. Flash your answer again, from the start.' : GS[20] ? 'It did not see that: it was out of your sight. Turn to it, then flash your answer.' : GS[10] >= 0 ? `No one that waits is near enough to see that. The nearest is ${GT[6] | 0} m away.` : 'No one is left to see that.');
       else {
         const sp = SPC[tg]; rule(RULE[sp], CB[tg], CL[tg]);
         const right = R2[0] === GS[7] && R2[1] === GS[6];
