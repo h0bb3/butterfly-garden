@@ -86,6 +86,7 @@ Times are Swedish time (CET).
 | 04:37 | Kaleidoscope, round 5, on the version with "a homecoming to see": would play again 6, fun 6. "The homecoming is behind you. You see it for under half a second." |
 | 04:48 | Kaleidoscope, fifth version live: those brought home fly out in front of you. |
 | 05:00 | Kaleidoscope, round 6: would play again 6, fun 7. The homecoming is "the best feeling in the game", and "over in about a second". |
+| 05:03 | Glimmer, round 4: would play again 6, a point under round 3, on a better build. Two critics of the same model differ by a point. |
 
 ## The pitches
 
@@ -729,12 +730,30 @@ The first 7 for "would play again" in any round of the three games.
 
 *The critic's first dawn. The line "3 calls read off the light" is 80 minutes old.*
 
-| Glimmer | Jury | Round 1 (Gemini) | Round 2 (Opus) | Round 3 (Opus) |
-|---|---|---|---|---|
-| Would play again | – | 5 | 6 | 7 |
-| Fun | 6, 8, 9 | 7 | 7 | 8 |
-| Use of the meadow | 8, 9, 9 | 4 | 7 | 8 |
-| Where the critic read the call | – | the box | the box | the light |
+**Round 4.** Critic: a new Claude Opus 5.6, on a build with what round 3 asked for (a dark pause before the old one's next call, a direction in "turn to it", a wrong guess no longer counted as "unseen"). [The whole report](critique/glimmer-r4.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Its three nights |
+|---|---|---|---|---|---|
+| **6** | 7 | 7 | 8 | 8 | 1100, 1318 and 1268 points; one wrong answer each night |
+
+A point down from round 3, on a build that is, fault for fault, better. Two critics of the same model, the same evening, are a point apart: that is the size of the noise in every number in this log.
+
+- To a friend: "You are a firefly in a gorgeous night meadow, cracking a small Morse-like language, and it is really clever the moment you work out a colour you have never heard."
+- The choice the builder made after round 2 holds: answering a colour before watching its pair "is a coin toss worth +60 against -40 and a star, and it saves about 15 s of waiting. I took it on night 2 (won) and night 3 (lost). The best thing in the game."
+- Two major faults, both about the light: "The call starts the moment you come into range, while you are still flying. The first flash is gone before you have stopped." And: "Waiting always wins. The call is written out on the second showing, so reading light, the heart of the idea, is optional and underpaid (+20)."
+
+**After round 4.** A lone firefly waits with its first call until the player has slowed down beside it, and begins after a dark pause; reading the light pays 40, as much as a wrong answer costs; the end card no longer gives away how violet is put together.
+
+And a find of another kind, in the builder's words the most important of the night: the warm-up no longer reached the notebook's code, so the browser threw away its fast code the first time the notebook wrote, also in the version that was live. The engine calls a game's controls only every third step while it warms up, and the game had counted time from those calls.
+
+| Glimmer | Jury | Round 1 (Gemini) | Round 2 (Opus) | Round 3 (Opus) | Round 4 (Opus) |
+|---|---|---|---|---|---|
+| Would play again | – | 5 | 6 | 7 | 6 |
+| Fun | 6, 8, 9 | 7 | 7 | 8 | 7 |
+| Controls | – | 6 | 6 | 6 | 7 |
+| Clarity | – | 7 | 8 | 7 | 8 |
+| Use of the meadow | 8, 9, 9 | 4 | 7 | 8 | 8 |
+| Where the critic read the call | – | the box | the box | the light | mostly the box |
 
 *The rounds follow here as they come in.*
 
