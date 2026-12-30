@@ -684,11 +684,10 @@ export async function createMeadowLensGame(ctx) {
       const sx = s.sx, sy = s.sy, dist = s.dist;
       // A tier holds for a moment: the size and the visible share I go by are the largest of the last third of a
       // second (wings beat, a blade of grass sways), so the grade does not flicker, and the shutter gets what I see.
-      let px = s.px;
-      const vis = s.vis;
+      let px = s.px, vis = s.vis;
       if (liveMode) {
-        const h = held.get(s.id);           // (the size only: what is hidden is judged as it is now; and nothing older than a third of a second)
-        if (h && nowS - h[2] < 0.34) { px = Math.max(px, h[0] * Math.exp(-(nowS - h[2]) * 3)); h[0] = px; h[2] = nowS; }
+        const h = held.get(s.id);           // (nothing older than a third of a second: a subject that comes back is judged anew)
+        if (h && nowS - h[2] < 0.34) { const k = Math.exp(-(nowS - h[2]) * 3); px = Math.max(px, h[0] * k); vis = Math.max(vis, h[1] - (1 - k) * 0.5); h[0] = px; h[1] = vis; h[2] = nowS; }
         else held.set(s.id, [px, vis, nowS]);
       }
 
@@ -1797,7 +1796,7 @@ export async function createMeadowLensGame(ctx) {
       setFocus(v) { focusing = !!v; },
       fov: () => ctx.fovY,
       setCrouch(v) { crouch = !!v; trim = 0; },
-      foley, state: () => ({ time: ctx.time, shots: shots.length, score: totalScore, night: nightOn, uv: uvOn, altOffset, trim, crouch, low: lowCrouch(), swayGain, swayYaw, swayPitch, focal, seen: [...seenSpecies], paid: [...paidSpecies], manualTargetId, sticky: liveStickyId, miss: lastMiss }),
+      foley, shoot: takePhoto, state: () => ({ time: ctx.time, last: shots.length ? { title: shots[shots.length - 1].title, score: shots[shots.length - 1].score, distant: !!(shots[shots.length - 1].primary && shots[shots.length - 1].primary.isDistant) } : null, shots: shots.length, score: totalScore, night: nightOn, uv: uvOn, altOffset, trim, crouch, low: lowCrouch(), swayGain, swayYaw, swayPitch, focal, seen: [...seenSpecies], paid: [...paidSpecies], manualTargetId, sticky: liveStickyId, miss: lastMiss }),
       setUV(v) { uvOn = !!v; ctx.setSenseTarget(uvOn ? 1 : 0); updatePills(); },
       setNight(v) { nightOn = !!v; ctx.setNightTarget(nightOn ? 1 : 0); updatePills(); },
       aimAt(filterFn, dist = 2.0, altBias = 0.16) {

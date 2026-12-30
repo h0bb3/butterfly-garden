@@ -46,6 +46,13 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 TRACE = """s => new Promise(res => { const out = [], d = BG.game._debug, t0 = d.state().time;
   const f = () => { out.push([BG.cam[3], BG.cam[4], BG.cam[1], d.fov(), innerHeight]); if (d.state().time - t0 < s) requestAnimationFrame(f); else res(out); };
   requestAnimationFrame(f); })"""
+# Follow subject i with the lens, press the shutter when it is the one locked, and follow on until the frame is exposed
+SHOOT = """([i, mm, id]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i], n0 = d.state().shots; d.setFocal(mm); let k = 0, at = 0;
+  const f = () => { const dx = o.x - BG.cam[0], dy = o.y - BG.cam[1], dz = o.z - BG.cam[2];
+    BG.cam[3] = Math.atan2(dx, -dz); BG.cam[4] = Math.atan2(dy, Math.hypot(dx, dz));
+    if (++k > 14 && !at) { const e = d.evaluateNow(); if (e.primary && e.primary.id === id) { d.shoot(); at = k; } }
+    if (d.state().shots > n0 || k > 300) res({ shots: d.state().shots - n0, frames: k, at }); else requestAnimationFrame(f); };
+  requestAnimationFrame(f); })"""
 SIM = """s => new Promise(res => { const d = BG.game._debug, t0 = d.state().time; const f = () => { if (d.state().time - t0 < s) requestAnimationFrame(f); else res(1); }; requestAnimationFrame(f); })"""
 # Aim the camera at subject i every frame, for n frames at least and until it is the one locked (60 frames at most), then say what the lens has locked
 FOLLOW = """([i, n, mm, id]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i]; d.setFocal(mm); let k = 0;
@@ -139,25 +146,27 @@ def play(page):
         page.keyboard.press("KeyC")
         g(SIM, 0.9)
 
-    # the birds overhead (kites and swallows, sixteen): each one I aim at with the long lens is the one that is locked
+    # the kites overhead, sixteen: each one that is large enough in the long lens is locked as itself (none could be beyond
+    # 220 m, and the lens used to take whichever was largest), and of the others the readout says why not
     g("BG.game._debug.aimAt(b => b.slot === 5, 30)")
     g(SIM, 0.5)
-    kites = g("BG.game._debug.verifier.subjects.slice(48, 64).filter(b => b.kind === 'kite').map(b => b.slot)")
-    locked, far, kite = 0, 0, None
-    for i in kites:
+    locked, told, far, kite, near = 0, 0, 0, None, 1e9
+    for i in range(48, 64):
         r = g(FOLLOW, [i, 14, 180, f"bd_{i - 48}"])
         if r["lock"] and r["lock"]["id"] == f"bd_{i - 48}":
             locked += 1
             far += r["dist"] > 220
-            if kite is None or r["lock"]["distant"]:
-                kite = i
-    ok(locked >= len(kites) * 0.6, f"{locked} of the {len(kites)} kites can be locked from where I stand, each as itself" + (f" ({far} of them beyond 220 m, where none could be)" if far else ""))
+            if r["dist"] < near:
+                kite, near = i, r["dist"]
+        elif r["miss"] and ("too small" in r["miss"]["why"] or "hidden" in r["miss"]["why"]):
+            told += 1
+    ok(locked >= 3 and told >= (16 - locked) * 0.7, f"{locked} of the 16 kites are large enough in the long lens to be locked, each as itself ({far} beyond 220 m); of the other {16 - locked} the readout says why not ({told})")
     if kite is not None:
-        g(FOLLOW, [kite, 14, 180, f"bd_{kite - 48}"])
         seen0 = g("BG.game._debug.state().seen")
-        rec = g("(() => { const r = BG.game._debug.snapSync(); return { title: r.title, score: r.score, tier: r.primary && r.primary.isDistant }; })()")
+        r = g(SHOOT, [kite, 180, f"bd_{kite - 48}"])
         st = g("BG.game._debug.state()")
-        ok(rec["title"] == "Fork-tailed Kite" and "Fork-tailed Kite" in st["seen"] and "Fork-tailed Kite" not in seen0, f"a photographed kite counts as a species ({'a Distant one too' if rec['tier'] else 'this one was closer than Distant'})")
+        last = st["last"] or {"title": None, "distant": False}
+        ok(r["shots"] == 1 and last["title"] == "Fork-tailed Kite" and "Fork-tailed Kite" in st["seen"] and "Fork-tailed Kite" not in seen0, f"a kite photographed through the real shutter counts as a species ({'a Distant one too' if last['distant'] else 'this one was closer than Distant'})" + ("" if r["shots"] == 1 else f" (no frame exposed in {r['frames']} frames)"))
         ok("Fork-tailed Kite" in g("JSON.parse(localStorage.getItem('meadow-lens-save-v2')).guide"), "and is ticked in the Field Guide")
 
     # the real shutter, and a new roll
