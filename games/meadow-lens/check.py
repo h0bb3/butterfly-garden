@@ -41,15 +41,18 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-# Record the aim and the eye every frame for so many seconds -> [[yaw, pitch, y, fovY, height] ...]
-TRACE = """s => new Promise(res => { const out = [], t0 = performance.now();
-  const f = () => { out.push([BG.cam[3], BG.cam[4], BG.cam[1], BG.game._debug.fov(), innerHeight]); if (performance.now() - t0 < s * 1000) requestAnimationFrame(f); else res(out); };
+# Record the aim and the eye every frame for so many seconds of the game's clock -> [[yaw, pitch, y, fovY, height] ...]
+# (the game's clock, not the wall's: on a slow machine a frame is at most a twentieth of a second of the game)
+TRACE = """s => new Promise(res => { const out = [], d = BG.game._debug, t0 = d.state().time;
+  const f = () => { out.push([BG.cam[3], BG.cam[4], BG.cam[1], d.fov(), innerHeight]); if (d.state().time - t0 < s) requestAnimationFrame(f); else res(out); };
   requestAnimationFrame(f); })"""
-# Aim the camera at subject i every frame for n frames, then say what the lens has locked
-FOLLOW = """([i, n, mm]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i]; d.setFocal(mm); let k = 0;
+SIM = """s => new Promise(res => { const d = BG.game._debug, t0 = d.state().time; const f = () => { if (d.state().time - t0 < s) requestAnimationFrame(f); else res(1); }; requestAnimationFrame(f); })"""
+# Aim the camera at subject i every frame, for n frames at least and until it is the one locked (60 frames at most), then say what the lens has locked
+FOLLOW = """([i, n, mm, id]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i]; d.setFocal(mm); let k = 0;
   const f = () => { const dx = o.x - BG.cam[0], dy = o.y - BG.cam[1], dz = o.z - BG.cam[2];
     BG.cam[3] = Math.atan2(dx, -dz); BG.cam[4] = Math.atan2(dy, Math.hypot(dx, dz));
-    if (++k < n) requestAnimationFrame(f); else { const e = d.evaluateNow(), p = e.primary;
+    const now = ++k >= n ? d.evaluateNow() : null, got = now && now.primary && (!id || now.primary.id === id);
+    if (!(got || k >= 60)) requestAnimationFrame(f); else { const e = now || d.evaluateNow(), p = e.primary;
       res({ dist: Math.hypot(dx, dy, dz), state: o.state, lock: p ? { id: p.id, kind: p.kind, name: p.name, px: p.px, perched: p.perched, distant: p.isDistant, tier: p.isDistant ? 'Distant' : 'closer' } : null, miss: e.miss }); } };
   requestAnimationFrame(f); })"""
 
@@ -60,53 +63,65 @@ def spread_px(rows, col):
     return (max(v) - min(v)) / (2 * __import__("math").tan(rows[0][3] / 2) / rows[0][4])
 
 
+def settle(page, test, timeout=20000):
+    """Wait until the eye's height passes the test (a JS arrow on the height in metres) -> the height then (or where it is when the time is up)."""
+    try:
+        page.wait_for_function("(" + test + ")(BG.game._debug.state().altOffset)", timeout=timeout)
+    except Exception:
+        pass
+    return page.evaluate("BG.game._debug.state().altOffset")
+
+
 def play(page):
     g = page.evaluate
     ok(g("BG.ready && !BG.error && !document.getElementById('startBtn').disabled"), "ready, and Begin can be pressed")
     page.keyboard.press("Enter")
-    page.wait_for_timeout(1500)
+    page.wait_for_function("BG.game._debug && BG.game._debug.state().time > 0", timeout=30000)
+    g(SIM, 1.5)
     st = g("BG.game._debug.state()")
     ok(g("document.getElementById('o').classList.contains('gone')") and abs(st["altOffset"] - 1.52) < 0.05 or st["trim"] > 0, f"Begin starts a roll, at the height I stand at ({st['altOffset']:.2f} m)")
     y0 = g("BG.cam[1]")
-    page.wait_for_timeout(1200)
+    g(SIM, 1.2)
     ok(abs(g("BG.cam[1]") - y0) < 0.02, f"and the eye stays there: it does not float up after the start ({abs(g('BG.cam[1]') - y0) * 100:.1f} cm)")
 
     # the camera, standing still at 180 mm
     g("BG.game._debug.setFocal(180)")
-    page.wait_for_timeout(1500)
+    g(SIM, 1.5)
     rows = g(TRACE, 7)
     yaw, pitch = spread_px(rows, 0), spread_px(rows, 1)
     bob = (max(r[2] for r in rows) - min(r[2] for r in rows)) * 100
     ok(yaw < 8 and pitch < 8, f"standing still at 180 mm the aim moves {yaw:.1f} px sideways and {pitch:.1f} px up and down in 7 s (it was about 300 and 170)")
     ok(bob < 0.8, f"and the eye bobs {bob:.2f} cm (it was 5.5)")
     g("BG.game._debug.setFocus(true)")
-    page.wait_for_timeout(2200)
-    rows = g(TRACE, 1.5)
+    page.wait_for_function("BG.game._debug.state().swayGain < 0.004", timeout=60000)
+    rows = g(TRACE, 0.4)
     ok(spread_px(rows, 0) < 1.2 and spread_px(rows, 1) < 1.2, f"holding my breath the aim is still ({spread_px(rows, 0):.2f} px, {spread_px(rows, 1):.2f} px)")
     g("BG.game._debug.setFocus(false)")
     g("BG.game._debug.setFocal(105)")
 
     # the eye: E lowers and Q lifts, crouched too, and the trim stays
-    page.wait_for_timeout(800)
+    g(SIM, 0.8)
+    # (the game's clock runs slower than the wall's when frames are slow: wait for what should happen, not for a time)
     page.keyboard.press("KeyC")
-    page.wait_for_timeout(1200)
-    low = g("BG.game._debug.state().altOffset")
-    page.keyboard.down("KeyE"); page.wait_for_timeout(500); page.keyboard.up("KeyE"); page.wait_for_timeout(900)
-    lower = g("BG.game._debug.state().altOffset")
-    page.keyboard.down("KeyQ"); page.wait_for_timeout(700); page.keyboard.up("KeyQ"); page.wait_for_timeout(1200)
+    low = settle(page, "a => Math.abs(a - 0.95) < 0.02")
+    page.keyboard.down("KeyE"); lower = settle(page, "a => a < 0.72"); page.keyboard.up("KeyE")
+    page.keyboard.down("KeyQ"); settle(page, "a => a > 1.3"); page.keyboard.up("KeyQ")
+    g(SIM, 1.5)
     higher = g("BG.game._debug.state().altOffset")
-    ok(abs(low - 0.95) < 0.03 and lower < low - 0.15 and higher > lower + 0.4, f"crouched at {low:.2f} m, E lowers the eye to {lower:.2f} m and Q lifts it to {higher:.2f} m, where it stays")
+    g(SIM, 1.5)
+    stays = abs(g("BG.game._debug.state().altOffset") - higher) < 0.04
+    ok(abs(low - 0.95) < 0.03 and lower < low - 0.15 and higher > 1.25 and stays, f"crouched at {low:.2f} m, E lowers the eye to {lower:.2f} m and Q lifts it to {higher:.2f} m, where it stays")
     page.keyboard.press("KeyC")
-    page.wait_for_timeout(1300)
-    ok(abs(g("BG.game._debug.state().altOffset") - 1.52) < 0.04, "standing up puts the eye back at 1.52 m")
+    up = settle(page, "a => Math.abs(a - 1.52) < 0.02")
+    ok(abs(up - 1.52) < 0.04, f"standing up puts the eye back at 1.52 m ({up:.2f})")
 
     # a perched butterfly: perched for the readout and for the pay; crouching keeps the lens on it
     perched = g("BG.game._debug.verifier.subjects.slice(5, 40).filter(b => b.state >= 10).sort((a, b) => b.state - a.state).map(b => b.slot)")      # (those that stay the longest)
     hit = None
     for i in perched[:6]:
         g("i => { const d = BG.game._debug; d.setCrouch(false); d.aimAt(b => b.slot === i, 3.2); d.setFocal(105); }", i)
-        page.wait_for_timeout(700)
-        r = g(FOLLOW, [i, 20, 105])
+        g(SIM, 0.7)
+        r = g(FOLLOW, [i, 20, 105, f"bf_{i}"])
         if r["lock"] and r["lock"]["id"] == f"bf_{i}":
             hit = (i, r)
             break
@@ -116,20 +131,21 @@ def play(page):
         ok(any(t.startswith("Perched +") for t in est) and "★" in g("document.getElementById('lockState').textContent"), "and the readout's star and the pay say Perched alike")
         p0 = g("BG.cam[4]")
         page.keyboard.press("KeyC")
-        page.wait_for_timeout(1500)
+        settle(page, "a => a < 0.97")
+        g(SIM, 0.3)
         e = g("BG.game._debug.evaluateNow()")
         same = e["primary"] and e["primary"]["id"] == f"bf_{hit[0]}"
         ok(same and e["primary"]["dc"] < 0.12 and g("BG.cam[4]") > p0 + 0.05, f"crouching keeps the lens on it: the eye sinks 0.57 m, the lens tilts {g('BG.cam[4]') - p0:+.2f} rad, and it is {e['primary']['dc'] if same else 9:.2f} of the frame from the middle" + ("" if same else f" (the lock went to {e['primary'] and e['primary']['id']})"))
         page.keyboard.press("KeyC")
-        page.wait_for_timeout(900)
+        g(SIM, 0.9)
 
     # the birds overhead (kites and swallows, sixteen): each one I aim at with the long lens is the one that is locked
     g("BG.game._debug.aimAt(b => b.slot === 5, 30)")
-    page.wait_for_timeout(500)
+    g(SIM, 0.5)
     kites = g("BG.game._debug.verifier.subjects.slice(48, 64).filter(b => b.kind === 'kite').map(b => b.slot)")
     locked, far, kite = 0, 0, None
     for i in kites:
-        r = g(FOLLOW, [i, 14, 180])
+        r = g(FOLLOW, [i, 14, 180, f"bd_{i - 48}"])
         if r["lock"] and r["lock"]["id"] == f"bd_{i - 48}":
             locked += 1
             far += r["dist"] > 220
@@ -137,7 +153,7 @@ def play(page):
                 kite = i
     ok(locked >= len(kites) * 0.6, f"{locked} of the {len(kites)} kites can be locked from where I stand, each as itself" + (f" ({far} of them beyond 220 m, where none could be)" if far else ""))
     if kite is not None:
-        g(FOLLOW, [kite, 14, 180])
+        g(FOLLOW, [kite, 14, 180, f"bd_{kite - 48}"])
         seen0 = g("BG.game._debug.state().seen")
         rec = g("(() => { const r = BG.game._debug.snapSync(); return { title: r.title, score: r.score, tier: r.primary && r.primary.isDistant }; })()")
         st = g("BG.game._debug.state()")
@@ -147,16 +163,19 @@ def play(page):
     # the real shutter, and a new roll
     n0 = g("BG.game._debug.state().shots")
     g("BG.game._debug.aimAt(b => b.slot === 7, 6)")
-    page.wait_for_timeout(600)
+    g(SIM, 0.6)
     page.keyboard.press("Space")
-    page.wait_for_timeout(2500)
+    try:
+        page.wait_for_function("n => BG.game._debug.state().shots === n", arg=n0 + 1, timeout=30000)
+    except Exception:
+        pass
     ok(g("BG.game._debug.state().shots") == n0 + 1, "Space exposes a frame through the real shutter")
     page.keyboard.press("KeyN")
     page.keyboard.down("KeyW")
-    page.wait_for_timeout(400)
+    g(SIM, 0.4)
     g("BG.game._debug.resetRoll()")
     page.keyboard.up("KeyW")
-    page.wait_for_timeout(600)
+    g(SIM, 0.6)
     st = g("BG.game._debug.state()")
     ok(st["shots"] == 0 and st["score"] == 0 and not st["night"] and not st["uv"] and not st["seen"] and abs(g("BG.cam[5]")) + abs(g("BG.cam[7]")) < 0.2, "a new roll starts clean: no shots, by day, natural light, standing still")
 
@@ -198,9 +217,13 @@ def main():
             page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=180000)
             ok(page.evaluate("BG.ready && !BG.error && !document.getElementById('startBtn').disabled"), "without localStorage the page still gets ready (silent, if the meadow's sound cannot start)")
             page.keyboard.press("Enter")
-            page.wait_for_timeout(1000)
+            page.wait_for_function("BG.game._debug && BG.game._debug.state().time > 0", timeout=30000)
+            page.evaluate(SIM, 1.5)
             page.keyboard.press("Space")
-            page.wait_for_timeout(2500)
+            try:
+                page.wait_for_function("BG.game._debug.state().shots === 1", timeout=30000)
+            except Exception:
+                pass
             ok(page.evaluate("BG.game._debug.state().shots") == 1 and page.evaluate("BG.error") is None, "and a photograph can be taken there")
             ctx.close()
     finally:

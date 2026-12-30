@@ -1797,7 +1797,7 @@ export async function createMeadowLensGame(ctx) {
       setFocus(v) { focusing = !!v; },
       fov: () => ctx.fovY,
       setCrouch(v) { crouch = !!v; trim = 0; },
-      foley, state: () => ({ shots: shots.length, score: totalScore, night: nightOn, uv: uvOn, altOffset, trim, crouch, low: lowCrouch(), swayGain, swayYaw, swayPitch, focal, seen: [...seenSpecies], paid: [...paidSpecies], manualTargetId, sticky: liveStickyId, miss: lastMiss }),
+      foley, state: () => ({ time: ctx.time, shots: shots.length, score: totalScore, night: nightOn, uv: uvOn, altOffset, trim, crouch, low: lowCrouch(), swayGain, swayYaw, swayPitch, focal, seen: [...seenSpecies], paid: [...paidSpecies], manualTargetId, sticky: liveStickyId, miss: lastMiss }),
       setUV(v) { uvOn = !!v; ctx.setSenseTarget(uvOn ? 1 : 0); updatePills(); },
       setNight(v) { nightOn = !!v; ctx.setNightTarget(nightOn ? 1 : 0); updatePills(); },
       aimAt(filterFn, dist = 2.0, altBias = 0.16) {
