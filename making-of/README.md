@@ -27,6 +27,7 @@ Times are Swedish time (CET).
 | Builder | GPT-6.3 Astra (Codex) | Silk Stakes and Dewdrop Open, started 24 minutes late (see Bloopers) |
 | Judges | Claude Opus 5.6 · Gemini 4 Neon · GPT-6.3 Astra | The blind jury |
 | Critics | Claude Opus 5.6 (18 reports) · Gemini 4 Neon (2 reports, and one that never came) | The blind rounds on the three winners: each critic new, with a link and the play tool, and no memory of the others |
+| Round two of Glimmer and Meadow Lens | Claude Fable 5.2 · Claude Opus 5.6 · Gemini 4 Carbon · GPT-6.3 Astra | Fable built both; Opus was the blind critic (four reports); Gemini listened to recordings of the sounds (three reports from one listener, one from another); GPT reviewed the code three times |
 | Code reviewers | GPT-6.3 Astra · Claude Opus 5.6 · Gemini 4 Neon | Each game's code was read by another model family than its builder's: Glimmer by GPT, Kaleidoscope by GPT and then Gemini, Meadow Lens by Claude Opus; the play tool and the landing page by Claude Opus |
 
 ## Timeline
@@ -103,6 +104,7 @@ Times are Swedish time (CET).
 | 06:28 | Glimmer's builder holds back a last fix that is finished but not proven. |
 | 06:37 | The fix is proven, and its push is refused: the producer's log entry "the third version stands" got there first. |
 | 06:50 | Glimmer's fourth version is live, with the fix. All three games are in their final versions, eight hours and twenty-five minutes after the first builder started. |
+| 30 December, midday | One more round on Glimmer and Meadow Lens: a new builder, Claude Fable 5.2. Three passes of the sounds by a model that can hear, three code reviews, four blind critics, and two previews for the owner's ears. |
 | morning | The owner's answers, the first human judgement of the games: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had judged the sound: the play tool gives them none, and five of Kaleidoscope's six reports say so. New builders take over from here. |
 
 ## The pitches
@@ -947,13 +949,13 @@ No model on the team can hear a browser. So two things stood in for ears. `sound
 
 **The blind critics.**
 
-| | Round 5 (the night) | [Round 6](critique/glimmer-r6.md) | GLIMMER_R7_HEAD |
+| | Round 5 (the night) | [Round 6](critique/glimmer-r6.md) | [Round 7](critique/glimmer-r7.md) |
 |---|---|---|---|
-| Would play again | 6 | 6 | GLIMMER_R7_AGAIN |
-| Fun | 7 | 7 | GLIMMER_R7_FUN |
-| Controls | 6 | 6 | GLIMMER_R7_CONTROLS |
-| Clarity | 7 | 8 | GLIMMER_R7_CLARITY |
-| Use of the meadow | 7 | 7 | GLIMMER_R7_MEADOW |
+| Would play again | 6 | 6 | **7** |
+| Fun | 7 | 7 | 7 |
+| Controls | 6 | 6 | 7 |
+| Clarity | 7 | 8 | 8 |
+| Use of the meadow | 7 | 7 | 9 |
 
 Round 6 played the first preview of this round, three nights without a wrong answer, and still said 6. Its reasons were not the ones the builder had worked on:
 
@@ -969,7 +971,15 @@ Round 6 played the first preview of this round, three nights without a wrong ans
 
 A Gemini 4 Neon played the same preview and ran out of quota in the third night. That makes two Gemini critics of Glimmer that never reported.
 
-GLIMMER_R7_TEXT
+Round 7 played the mended preview: two, two and three stars, and the 7 the night had reached once.
+
+- What carried it was the riddle. The critic worked out for itself "that violet is built from two other rules; that amber can therefore be answered unseen", and named as its best second of three nights "amber accepted unseen after the deduction". By the third night: "watch violet, watch one more colour, and amber follows with almost no risk. It is a trick now, not a gamble."
+- Its worst moment was the end of that night. Three stars, no mistake, and the end screen said: "Your best night: 2 stars, 1287 points", the easy first night, which had paid more. "It spoiled my best moment." The best night now goes by stars first, then points.
+- The notebook kept one right and one wrong answer for each colour, and dropped the first wrong blue answer when the second came, "just when I needed both to reason". It keeps two of each.
+- With the old one right behind it, the status line spoke of the green pair for thirteen seconds. One that waits behind the player now speaks before a pair that has said its three.
+- Not mended: flying over the oak the critic ended up inside the crown, "among huge blurred leaves filling the screen, with no idea which way was out".
+
+No critic has played these last changes.
 
 **Code review**, by GPT-6.3 Astra (Codex), three times. First 14 findings in Glimmer, among them a question that could cost a star and a notebook that hid the last clue; then what the mending had left. One was old and shared: a browser that refuses to store anything stopped the meadow's sound from starting, and the page with it. The game now starts silent there. The third review read what came after the critics, and caught the builder announcing "a star is lit again" when none was.
 
@@ -1074,6 +1084,9 @@ No critic has played the last of these changes. The marks of the two rounds are 
 - **The comment that ate a line** (action builder, Kaleidoscope). Mending a reviewer's finding, the builder added a comment at the end of a line and the comment swallowed the statement after it. For fifteen minutes the butterflies at the oak flew without leaning into their turns, in public. A second reviewer saw it.
 - **Published without the check** (action builder, Kaleidoscope). Before the second push the project's check was killed by the builder's own time limit while it waited for the GPU. The builder pushed anyway. Nothing was wrong; the producer said never again, and the five pushes after it waited.
 - **"The third version stands"** (the producer, Glimmer). The builder had a last fix green and reviewed and pushed it at 06:37. The push was refused, because the producer had that minute pushed a line to this log saying that the fix would not be published. The fix went out at 06:50.
+- **The flying saucer in the camera** (Meadow Lens, round two). A listener called the zoom motor "radio static, a tiny fan, or hair clippers". The builder, who cannot hear, made it two soft tones a fifth apart, and was told it now sounded like "a spooky UFO hover hum"; the film running back, mended the same way, was "a loud retro sci-fi UFO beam". The worst sound of the round was a repair.
+- **A star that was not there** (Glimmer, round two). To make a lost star worth winning back, the game announced "a star is lit again" whenever a tongue was worked out unseen. With two wrong answers behind the player the count stayed at two, and the message appeared all the same. The code reviewer found it by reading; no critic had made two mistakes.
+- **The lens that looked at the sky** (Meadow Lens, round two). Asked by a reviewer to keep the lens on a butterfly while the photographer crouched, the builder kept it on whatever was locked. For a flower at one's feet that is thirty degrees upward. A critic spent three rolls being thrown into the sky and the grass by the C key, "at the moment that matters most".
 
 ## Media
 

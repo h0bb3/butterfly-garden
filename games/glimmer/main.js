@@ -309,7 +309,7 @@ function drawBook() {
   for (let q = f >= 0 ? -1 : 0; q < 5; q++) {
     const sp = q < 0 ? f : q;
     if (q >= 0 && sp === f) continue;
-    const seen = LOG.filter(e => e[0] === sp && e[5] === 0), asked = LOG.filter(e => e[0] === sp && e[5] === 3).slice(-2), mine = LOG.filter(e => e[0] === sp && e[5] === 1).slice(-1), miss = LOG.filter(e => e[0] === sp && e[5] === 2).slice(-1);
+    const seen = LOG.filter(e => e[0] === sp && e[5] === 0), asked = LOG.filter(e => e[0] === sp && e[5] === 3).slice(-2), mine = LOG.filter(e => e[0] === sp && e[5] === 1).slice(-2), miss = LOG.filter(e => e[0] === sp && e[5] === 2).slice(-2);      // (my two last right and wrong answers: both are needed to reason from)
     const lines = seen.concat(asked, mine, miss);
     if (!lines.length) continue;
     s += `<div class="sp" id="bk${sp}" style="color:${SPECIES[sp].css}">${SPECIES[sp].name}</div>`;
@@ -409,7 +409,7 @@ function endScreen() {
   if (!GS[9]) return;
   const secs = (GT[2] - GT[0]) | 0, won = GS[13], n = GS[1], m = GS[2], swift = won ? Math.max(0, 240 - (secs >> 1)) : 0;
   const bold = GS[22] * 60, eye = GS[25] * 40, old = won ? (NIGHT[0] >= 1 ? 400 : 300) : 0, score = Math.max(0, n * 100 + old - m * 40 + swift + bold + eye), st = starsNow();
-  const better = score > BEST.score;
+  const better = st > BEST.stars || (st === BEST.stars && score > BEST.score);      // (the best night is the one with most stars, then most points: a clean, harder night is not beaten by an easy one that paid more)
   if (better) { BEST.score = score; BEST.stars = st; BEST.time = secs; try { localStorage.setItem('glimmer.best', JSON.stringify(BEST)); } catch (e) { /* kept for this visit */ } }
   const a = RULE[1], b = RULE[2], had = KNOWN[0];
   let vio = GS[4] >= 3 ? 1 : 0;                      // the violet tongue is told only to one who has answered in it
@@ -578,7 +578,8 @@ const game = {
       NEXT[tg] = Math.max(NEXT[tg], Math.min(t + wait, GT[8] + 4));
     }
     // what the box says when no one listens: the pair I read; a pair I look at from too far off; the one that waits here, or close by; a pair that is near
-    const st = tg >= 0 || GS[5] ? 0 : GS[19] > 0 && GS[19] < 5 ? 9 + GS[19] : behind ? behind : GS[29] ? 29 + GS[29] : close >= 0 ? 40 + close : GS[19] > 4 ? 15 + GS[19] : 0;
+    const rd = GS[19] > 0 && GS[19] < 5 ? GS[19] : 0, done = rd ? (NW[rd - 1] >= 3 ? 1 : 0) : 0;      // (a pair that has said its three does not speak over one that waits right behind me)
+    const st = tg >= 0 || GS[5] ? 0 : rd && !(done && behind) ? 9 + rd : behind ? behind : GS[29] ? 29 + GS[29] : close >= 0 ? 40 + close : GS[19] > 4 ? 15 + GS[19] : 0;
     if (st !== GS[26]) { GS[26] = st; GS[8] |= 1; }
     if (tg >= 0) {                                    // its call is in its light; what the box writes of it
       if (UT[tg] > GT[8] - 0.2 && UT[tg] !== GT[9]) {     // a call begun while I listened, and not yet counted
