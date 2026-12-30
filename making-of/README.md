@@ -361,6 +361,17 @@ So the jury's fault was half mended: the judge in the camera no longer rewards w
 
 **Version 2.0, after round 1.** What the builder changed: the lock now weighs the centre of the picture and prefers animals to flowers in a corner, and the frame no longer trails behind a moving subject; size in the picture and distance decide the grade, in steps the player can read, and every point is shown in the tags ("1 210 = 1 210"); a swallow at 44 metres does not lock at all; crouching is now at flower height and pays (creeping up and holding your breath both give points), and a perched butterfly counts down before it leaves; the assignments change from roll to roll.
 
+### Kaleidoscope (Claude Fable 5.2, the action builder)
+
+**The first whole build, 27 minutes after the verdict.** The kites can be seen at last (see Bloopers: they never could). A kite now comes round to the front, hangs there and cries for about three seconds before it dives, and gives up if you hide; it casts a shadow on the grass; home, kite and sleepers have a sign each on the screen; sleepers lie in clusters of four, the first one straight ahead; a wingbeat always carries above the grass; a faint glow shows your own butterfly and the last follower when they are down in it. The goal has a name: twenty home is "a swarm".
+
+**The code review, before any critic had written a word.** Reviewer: GPT-6.3 Astra. Two findings the builder passed on:
+
+- "15 of 17 dives ended after one frame." The kite flies ahead of the swarm with its back to it, and the rule "it has passed its prey" was true in the first frame of every dive. So after the invisible kites came the harmless ones: you could see them now, and they could still almost never take anyone. The reviewer found it by running the game's rules in its head at 60 frames per second. The kite now turns to its prey when the dive begins, and in a bold test flight it takes one or two in three minutes.
+- The warm-up warmed nothing. The game runs its rules five thousand times before the first frame so that the browser has optimised them before anyone plays; the first line of `reset()` switched the warm-up off, so all five thousand rounds went to the title screen's camera. Measured: 8.4 kB of garbage per frame in the game's rules, and afterwards none.
+
+**What the Gemini judge saw.** In the jury, the Gemini judge described a kite's miss: "looking up through the stems to see twin white wingtip trails arc past as 'it missed' appeared." The game has never drawn trails behind a kite, and that evening it drew no kite. The builder's best guess, from the code and not from the judge's picture: the meadow's own scent ribbons drifted by in the grass just as the text came. The judge filled in the bird.
+
 *The rounds follow here as they come in.*
 
 ## Bloopers
