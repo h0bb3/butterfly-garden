@@ -97,15 +97,16 @@ export function flightStep(cam, ctx, live) {
   let yaw = P[7], pitch = P[8];
   if (live > 0) {
     if (IN[8] > 0) { yaw += IN[0] * 0.0021; pitch -= IN[1] * 0.0021; if (IN[1] !== 0) P[31] = 0; }
-    else {                                          // no mouse lock: the cursor steers by how far from the middle it is
+    else if (IN[4] === IN[5]) {                       // (a cursor left at the side turned along with the keys, twice as fast as they)
+                                                    // no mouse lock: the cursor steers by how far from the middle it is
       const cx = IN[9], cy = IN[10], ex = Math.abs(cx) < 0.07 ? 0 : cx, ey = Math.abs(cy) < 0.07 ? 0 : cy;
       yaw += ex * Math.abs(ex) * 2.8 * dt; pitch -= ey * Math.abs(ey) * 2.2 * dt;
       if (ey !== 0) P[31] = 0;
     }
     // the keys: a tap is a small correction, a held key swings round, tighter the longer it is held; the turn itself starts and
     // ends softly, for it turns the whole picture
-    IN[15] += (Math.abs(IN[5] - IN[4]) - IN[15]) * (1 - Math.exp(-6 * dt));
-    CM[7] += ((IN[5] - IN[4]) * (1.7 + 1.9 * IN[15]) - CM[7]) * (1 - Math.exp(-22 * dt));
+    IN[15] += (Math.abs(IN[5] - IN[4]) - IN[15]) * (1 - Math.exp(-4.5 * dt));
+    CM[7] += ((IN[5] - IN[4]) * (1.3 + 1.9 * IN[15]) - CM[7]) * (1 - Math.exp(-22 * dt));
     yaw += CM[7] * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
     // left alone for a second, the nose comes back to level: a climb that was never ended carried players over everything
     if (IN[6] > 0 || IN[7] > 0) P[31] = 0;
@@ -169,10 +170,10 @@ export function flightStep(cam, ctx, live) {
     if (r > WORLD.R - 0.5) { x *= (WORLD.R - 0.5) / r; z *= (WORLD.R - 0.5) / r; }
   }
   if (y > 38) hy -= (y - 38) / 8 * 5 * dt;
-  if (r < 1.3 && y < groundY0 + 6.5) {
-    if (r < 1e-3) { x = 1.3; z = 0; r = 1.3; }
+  if (r < 1.8 && y < groundY0 + 6.5) {
+    if (r < 1e-3) { x = 1.8; z = 0; r = 1.8; }
     const nx = x / r, nz = z / r, d = hx * nx + hz * nz;
-    x = nx * 1.3; z = nz * 1.3;
+    x = nx * 1.8; z = nz * 1.8;
     if (d < 0) { hx -= d * nx; hz -= d * nz; bump = 1; }
   }
   for (let i = 0; i < RK.length; i += 4) {
@@ -238,7 +239,7 @@ export function flightStep(cam, ctx, live) {
   let cy = gy - 2 * wy / O + (r0 + m0) * e2;
   CM[3] = wy + (q0 - O * m0) * e2; CM[1] = gy;
   r = Math.sqrt(cx * cx + cz * cz);
-  if (r < 1.5 && cy < groundY0 + 6.5 && r > 1e-3) { cx *= 1.5 / r; cz *= 1.5 / r; }
+  if (r < 2.1 && cy < groundY0 + 6.5 && r > 1e-3) { cx *= 2.1 / r; cz *= 2.1 / r; }
   P[17] = cx; P[18] = cy; P[19] = cz;
   const dev = cy - free, tl = (dev > 0 ? 0.42 : 0.12) * Math.atan2(dev, D), O2 = 9, e3 = Math.exp(-O2 * dt), wt = (tl - CM[8]) / dt, r3 = CM[4] - CM[8] + 2 * wt / O2, q3 = CM[5] - wt, m3 = (q3 + O2 * r3) * dt;
   CM[4] = tl - 2 * wt / O2 + (r3 + m3) * e3; CM[5] = wt + (q3 - O2 * m3) * e3; CM[8] = tl;
@@ -268,10 +269,11 @@ export async function createFlock(ctx) {
   const buf = device.createBuffer({ size: BF.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   const bg = device.createBindGroup({ layout: bgl, entries: [{ binding: 1, resource: { buffer: buf } }] });
   const over1 = { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' };
-  const [wing, tube, back] = await Promise.all([
+  const [wing, tube, back, through] = await Promise.all([
     ctx.mainPipeline({ label: 'game-wing', module, vs: 'vsGWing', fs: 'fsWing', layouts: [bgl] }),
     ctx.mainPipeline({ label: 'game-tube', module, vs: 'vsGTube', fs: 'fsTube', layouts: [bgl] }),
     ctx.mainPipeline({ label: 'game-back', module, vs: 'vsBack', fs: 'fsBack', layouts: [bgl], depthWrite: false, blend: { color: over1, alpha: over1 } }),
+    ctx.mainPipeline({ label: 'game-through', module, vs: 'vsThrough', fs: 'fsThrough', layouts: [bgl], depthWrite: false, depthCompare: 'less', blend: { color: over1, alpha: over1 } }),
   ]);
   return {
     name: 'flock',
@@ -284,7 +286,7 @@ export async function createFlock(ctx) {
     },
     drawTransparent(pass) {
       const n = CNT[0];
-      if (n > 1) { pass.setPipeline(back); pass.setBindGroup(1, bg); pass.draw(6, n - 1, 0, 1); }
+      if (n > 1) { pass.setPipeline(back); pass.setBindGroup(1, bg); pass.draw(6, n - 1, 0, 1); pass.setPipeline(through); pass.draw(6, n - 1, 0, 1); }
     },
   };
 }

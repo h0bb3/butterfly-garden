@@ -11,7 +11,7 @@ struct Hawk {
   shd: vec4f,     // xyz = where its shadow falls on the grass, w = the shadow's half size (m)
 };
 @group(1) @binding(2) var<uniform> HK: array<Hawk, HAWK_N>;
-@group(1) @binding(3) var<uniform> SK: array<vec4f, SPARK_N>;     // xyz = foot of the spark, w = brightness
+@group(1) @binding(3) var<uniform> SK: array<vec4f, SPARK_N>;     // xyz = foot of the spark, w = brightness + 2 * the kind that sleeps there; the last: the middle of home
 
 // vsBird of fauna.wgsl with the game's kite in place of bird(ii)
 @vertex fn vsGBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BOut {
@@ -124,11 +124,28 @@ struct Hawk {
 
 // A thin column of light over every sleeping butterfly, to find it by
 struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) col: vec3f, @location(2) foot: f32 };
+// the colour of a column by day: orange for monarchs, yellow for swallowtails, white, and a red for peacocks
+const KIND = array<vec3f, 5>(vec3f(1.0, 0.55, 0.14), vec3f(1.0, 0.8, 0.35), vec3f(1.0, 0.86, 0.22), vec3f(0.95, 0.95, 0.85), vec3f(1.0, 0.42, 0.36));
+const SPARK_NS = 20u;
 @vertex fn vsSpark(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SOut {
-  let s = SK[ii % SPARK_N];
+  var s = SK[ii % SPARK_N];
   let k = vi % 6u;
   let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u));
+  let kind = u32(s.w * 0.5); s.w -= 2.0 * f32(kind);
   let d = distance(s.xyz, G.camPos.xyz);
+  let tone = mix(KIND[min(kind, 4u)], mix(vec3f(0.55, 0.75, 1.0), KIND[min(kind, 4u)], 0.35), G.night.w);
+  if (ii >= SPARK_N + SPARK_NS) {
+    // home: a circle of light on the grass, 7.5 m about the ring, in 64 pieces that follow the ground
+    var h: SOut;
+    let m = SK[SPARK_N - 1u];
+    let a = (f32(ii - SPARK_N - SPARK_NS) + c.x) * 6.2831853 / 64.0;
+    let xz = m.xz + vec2f(cos(a), sin(a)) * (7.5 + (c.y - 0.5) * 1.1);
+    let w = vec3f(xz.x, terrainH(xz) + 0.42, xz.y);
+    h.uv = vec2f(0.0, c.y * 2.0 - 1.0); h.foot = 2.0;
+    h.col = mix(vec3f(1.0, 0.8, 0.4), vec3f(0.7, 0.82, 1.0), G.night.w) * (m.w * mix(1.0, fogTransmittance(w), 0.5));
+    h.pos = G.viewProj * vec4f(w, 1.0);
+    return h;
+  }
   if (ii >= SPARK_N) {
     // its foot: a ring of light lying on the grass, as wide as the column reaches (3.2 m from its middle). A thing of a known size
     // on the ground tells how far away it is; the column alone, drawn no thinner than a few pixels, does not.
@@ -136,7 +153,7 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1
     let q = vec2f(c.x * 2.0 - 1.0, c.y * 2.0 - 1.0);
     let w = s.xyz + vec3f(q.x * 4.2, 0.22, q.y * 4.2);          // (wider than the ring: its glow was cut off along the edge of the square)
     f.uv = q; f.foot = 1.0;
-    f.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * mix(1.0, fogTransmittance(w), 0.5));
+    f.col = tone * (s.w * mix(1.0, fogTransmittance(w), 0.5));
     f.pos = select(G.viewProj * vec4f(w, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
     return f;
   }
@@ -146,11 +163,12 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1
   let p = s.xyz + right * ((c.x * 2.0 - 1.0) * hs) + vec3f(0.0, 0.05 + c.y * H, 0.0);
   var o: SOut;
   o.uv = vec2f(c.x * 2.0 - 1.0, c.y); o.foot = 0.0;
-  o.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * (0.8 + 0.3 * sin(G.camPos.w * 4.0 + f32(ii) * 2.4)) * (0.4 + 0.6 * 0.14 / hs) * mix(1.0, fogTransmittance(p), 0.5));
+  o.col = tone * (s.w * (0.8 + 0.3 * sin(G.camPos.w * 4.0 + f32(ii) * 2.4)) * (0.4 + 0.6 * 0.14 / hs) * mix(1.0, fogTransmittance(p), 0.5));
   o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
   return o;
 }
 @fragment fn fsSpark(in: SOut) -> @location(0) vec4f {
+  if (in.foot > 1.5) { return vec4f(in.col * (exp(-in.uv.y * in.uv.y * 7.0) * 0.9), 0.0); }
   if (in.foot > 0.5) {
     let r = length(in.uv) * 1.2;
     let ring = exp(-(r - 0.9) * (r - 0.9) * 160.0) + 0.2 * saturate(1.0 - r / 0.9);

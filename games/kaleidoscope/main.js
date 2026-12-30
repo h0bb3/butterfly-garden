@@ -271,7 +271,7 @@ function flockStep(ctx) {
   // home: into the ring of light under the oak with a group
   {
     const dx = x - HOME[0], dy = y - homeY, dz = z - HOME[2];
-    if ((dx * dx + dz * dz < 81 || x * x + z * z < 64) && dy > -3 && dy < 6 && nf > 0) {          // the ring and around it, and the oak itself: a near miss is not a miss
+    if (dx * dx + dz * dz < 56.25 && dy > -3 && dy < 6 && nf > 0) {          // the circle of light on the ground about the ring (SU's last place): home is just what is drawn
       const pts = nf * (nf + 1) * 50, was = S[4], next = was < GOAL ? GOAL : was < KAL ? KAL : was < 75 ? 75 : was < 110 ? 110 : 1e9;
       // they fly on from where they are into the swarm about the oak, one after the other: the leader sees them stream past
       for (let i = 0; i < nf; i++) { const h = ((S[4] + i | 0) % NHOME) * 5, f = i * 8; HM[h] = S[11] + i * 0.03; HM[h + 1] = FL[f + 7]; HM[h + 2] = FL[f]; HM[h + 3] = FL[f + 1]; HM[h + 4] = FL[f + 2]; }
@@ -419,11 +419,13 @@ function drawStep(ctx) {
     BF[b] = FL[f]; BF[b + 1] = FL[f + 1]; BF[b + 2] = FL[f + 2]; BF[b + 3] = FL[f + 6];
     const l = Math.sqrt(FL[f + 3] * FL[f + 3] + FL[f + 4] * FL[f + 4] + FL[f + 5] * FL[f + 5]) + 1e-6;
     BF[b + 4] = FL[f + 3] / l; BF[b + 5] = FL[f + 4] / l + 0.3; BF[b + 6] = FL[f + 5] / l; BF[b + 7] = 0;
-    BF[b + 8] = 1; BF[b + 9] = FL[f + 7]; BF[b + 10] = 1.65; BF[b + 11] = 0; BF[b + 12] = 0; BF[b + 13] = 5; BF[b + 14] = 1;      // (larger than life and set off from the flowers: one has to see the swarm one leads)
+    BF[b + 8] = 1; BF[b + 9] = FL[f + 7]; BF[b + 10] = 1.8; BF[b + 11] = 0; BF[b + 12] = 0; BF[b + 13] = 5; BF[b + 14] = 1;      // (larger than life and set off from the flowers: one has to see the swarm one leads)
   }
+  SU[124] = HOME[0]; SU[126] = HOME[2]; SU[127] = nf > 0 ? 1 : 0.3;
   for (let i = 0; i < NS; i++) {
     const o = i * 5, a = i * 2.39;
     SU[i * 4] = SL[o]; SU[i * 4 + 1] = SL[o + 1]; SU[i * 4 + 2] = SL[o + 2]; SU[i * 4 + 3] = SL[o + 4] > 0 ? (nf < NF ? 1 : 0.2) : 0;
+    SU[i * 4 + 3] += 2 * SL[o + 3];               // (its kind with it: the column has its colour)
     if (SL[o + 4] <= 0) continue;
     BF[b] = SL[o]; BF[b + 1] = SL[o + 1]; BF[b + 2] = SL[o + 2]; BF[b + 3] = 0;
     BF[b + 4] = Math.cos(a) * 0.98; BF[b + 5] = 0.2; BF[b + 6] = Math.sin(a) * 0.98; BF[b + 7] = 0;
@@ -728,7 +730,7 @@ const game = {
 };
 function go() {
   if (S[0] === 0 || S[0] === 2) {
-    if (S[0] === 2 && S[10] < 1.2) return;
+    if (S[0] === 2 && S[10] < 0.9) return;          // (what was held as night fell must not begin the next round)
     ROUNDS++;
     // counted with the page's GoatCounter: the first round begun, and the second (not the game flying itself)
     if (!DEMO && ROUNDS < 3 && window.gcEvent) window.gcEvent(ROUNDS < 2 ? 'kaleidoscope-play' : 'kaleidoscope-again');
@@ -771,6 +773,7 @@ async function createGame(ctx) {
     if (code === 'KeyM') { snd.mute(); snd.wake(); showVolume(1); return; }
     snd.wake();
     if (key === '-' || key === '+' || key === '=') { snd.turn(snd.volume + (key === '-' ? -0.1 : 0.1)); showVolume(1); return; }
+    if (code === 'Enter' && S[0] === 2) S[10] = 9;    // (Enter is no key of the flight: it always means this)
     if (code === 'Mouse0' || code === 'Enter' || (code === 'Space' && S[0] !== 1)) { if (S[0] !== 1) go(); }
     else if (code === 'KeyP' && S[0] === 1) { S[0] = 3; if (document.pointerLockElement) document.exitPointerLock(); pause(); }
     else if (code === 'KeyP' && S[0] === 3) go();
@@ -808,7 +811,7 @@ async function createGame(ctx) {
       if (S[0] === 0) return;
       pass.setBindGroup(1, bg);
       pass.setPipeline(shade); pass.draw(6, NH);
-      pass.setPipeline(spark); pass.draw(6, 32 + NS);            // the columns, and after the buffer's 32 places their feet
+      pass.setPipeline(spark); pass.draw(6, 32 + NS + 64);       // the columns, after the buffer's 32 places their feet, and the circle that is home
       pass.setPipeline(halo); pass.draw(6, 2);
       pass.setPipeline(ring); pass.setBindGroup(1, rbg); pass.draw(6, RING_N * 2);
       if (S[0] !== 2) { pass.setPipeline(mark); pass.setBindGroup(1, bg); pass.draw(6, 3); }

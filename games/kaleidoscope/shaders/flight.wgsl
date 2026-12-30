@@ -65,7 +65,7 @@ fn gameB(i: u32) -> Bf {
 
 // Behind each butterfly that follows the player (ext.z) lies a soft light in a faint shade, just farther away than its wings: over the flowers orange, yellow and white wings were petals among petals, and nobody could see the swarm they led.
 struct BackOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) k: f32 };
-@vertex fn vsBack(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BackOut {
+fn back(vi: u32, ii: u32) -> BackOut {
   let u = GB[ii];
   let k = vi % 6u;
   let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u)) * 2.0 - 1.0;
@@ -77,8 +77,20 @@ struct BackOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @locatio
   o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), u.ext.z <= 0.0);
   return o;
 }
+@vertex fn vsBack(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BackOut { return back(vi, ii); }
 @fragment fn fsBack(in: BackOut) -> @location(0) vec4f {
   let r = length(in.uv);
   let f = saturate(1.0 - r);
   return vec4f(vec3f(1.0, 0.74, 0.36) * (exp(-r * r * 9.0) * f * 0.55 * in.k), 0.34 * f * f * (3.0 - 2.0 * f) * in.k);
+}
+// and where grass or flowers hide a follower, its light comes through them: down in the foxgloves one saw three of twenty
+@vertex fn vsThrough(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BackOut {
+  var o = back(vi, ii);
+  let u = GB[ii];
+  if (u.ext.y > 6.0) { o.pos = vec4f(2.0, 2.0, 2.0, 1.0); }
+  return o;
+}
+@fragment fn fsThrough(in: BackOut) -> @location(0) vec4f {
+  let r2 = dot(in.uv, in.uv);
+  return vec4f(vec3f(1.0, 0.7, 0.3) * ((exp(-r2 * 42.0) * 0.8 + exp(-r2 * 9.0) * 0.16) * saturate(1.0 - r2) * in.k), 0.0);
 }
