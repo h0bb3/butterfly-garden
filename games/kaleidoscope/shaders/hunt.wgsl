@@ -164,7 +164,7 @@ const SPARK_NS = 20u;
   var o: SOut;
   o.uv = vec2f(c.x * 2.0 - 1.0, c.y); o.foot = 0.0;
   o.col = tone * (s.w * (0.8 + 0.3 * sin(G.camPos.w * 4.0 + f32(ii) * 2.4)) * (0.4 + 0.6 * 0.14 / hs) * mix(1.0, fogTransmittance(p), 0.5));
-  o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
+  o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0 || ii >= SPARK_NS);
   return o;
 }
 @fragment fn fsSpark(in: SOut) -> @location(0) vec4f {

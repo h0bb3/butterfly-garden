@@ -102,16 +102,15 @@ export function flightStep(cam, ctx, live) {
   let yaw = P[7], pitch = P[8];
   if (live > 0) {
     if (IN[8] > 0) { yaw += IN[0] * 0.0021; pitch -= IN[1] * 0.0021; if (IN[1] !== 0) P[31] = 0; }
-    else if (IN[4] === IN[5]) {                       // (a cursor left at the side turned along with the keys, twice as fast as they)
-                                                    // no mouse lock: the cursor steers by how far from the middle it is
+    else if (IN[11] > 0) {                          // no mouse lock: the cursor steers by how far from the middle it is, once it has moved; a steering key takes over from it (a cursor left at the side turned along with the keys, twice as fast as they)
       const cx = IN[9], cy = IN[10], ex = Math.abs(cx) < 0.07 ? 0 : cx, ey = Math.abs(cy) < 0.07 ? 0 : cy;
       yaw += ex * Math.abs(ex) * 2.8 * dt; pitch -= ey * Math.abs(ey) * 2.2 * dt;
       if (ey !== 0) P[31] = 0;
     }
     // the keys: a tap is a small correction, a held key swings round, tighter the longer it is held; the turn itself starts and
     // ends softly, for it turns the whole picture
-    IN[15] += (Math.abs(IN[5] - IN[4]) - IN[15]) * (1 - Math.exp(-4.5 * dt));
-    CM[7] += ((IN[5] - IN[4]) * (1.3 + 1.9 * IN[15]) - CM[7]) * (1 - Math.exp(-22 * dt));
+    IN[15] += (IN[5] - IN[4] - IN[15]) * (1 - Math.exp(-4.5 * dt));
+    CM[7] += ((IN[5] - IN[4]) * (1.3 + 1.9 * (IN[15] * (IN[5] - IN[4]) > 0 ? Math.abs(IN[15]) : 0)) - CM[7]) * (1 - Math.exp(-22 * dt));
     yaw += CM[7] * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
     // left alone for a second, the nose comes back to level: a climb that was never ended carried players over everything
     if (IN[6] > 0 || IN[7] > 0) P[31] = 0;
@@ -243,8 +242,13 @@ export function flightStep(cam, ctx, live) {
   const wy = (gy - CM[1]) / dt, O = 20, e2 = Math.exp(-O * dt), r0 = P[18] - CM[1] + 2 * wy / O, q0 = CM[3] - wy, m0 = (q0 + O * r0) * dt;
   let cy = gy - 2 * wy / O + (r0 + m0) * e2;
   CM[3] = wy + (q0 - O * m0) * e2; CM[1] = gy;
-  r = Math.sqrt(cx * cx + cz * cz);
-  if (r < 2.1 && cy < groundY0 + 6.5 && r > 1e-3) { cx *= 2.1 / r; cz *= 2.1 / r; }
+  // the trunk: the camera stays on the player's side of it (thrown out to the nearest side, it could look at the bark from behind)
+  const tr = groundY0 + 7.5 - cy, R = tr < 0 ? 0 : tr > 1.5 ? 1.6 : 1.0667 * tr;
+  r = Math.sqrt(x * x + z * z) + 1e-3;
+  const al = (cx * x + cz * z) / r;
+  if (R > 0 && al < 0.9 && r < 5) { cx += x / r * (0.9 - al); cz += z / r * (0.9 - al); }
+  r = Math.sqrt(cx * cx + cz * cz) + 1e-3;
+  if (r < R) { cx *= R / r; cz *= R / r; }
   P[17] = cx; P[18] = cy; P[19] = cz;
   const dev = cy - free, tl = (dev > 0 ? 0.42 : 0.12) * Math.atan2(dev, D), O2 = 9, e3 = Math.exp(-O2 * dt), wt = (tl - CM[8]) / dt, r3 = CM[4] - CM[8] + 2 * wt / O2, q3 = CM[5] - wt, m3 = (q3 + O2 * r3) * dt;
   CM[4] = tl - 2 * wt / O2 + (r3 + m3) * e3; CM[5] = wt + (q3 - O2 * m3) * e3; CM[8] = tl;
@@ -260,10 +264,10 @@ export function warmFlight(j) {
   else if (c === 1) { placePlayer(RK[i] + 0.1, 0.3, RK[i + 2] + 0.1, j, 9); P[1] = RK[i + 1] + 0.1; }
   else if (c === 2) { placePlayer(WORLD.R + 3, 2, 7, j, 9); }
   else if (c === 3) { placePlayer(9, 2, 7, j, 9); P[1] = 45; }
-  else if (c === 4) { placePlayer(30, 2, 30, j, 9); P[1] -= 3; P[4] = -0.8; }
+  else if (c === 4) { placePlayer(30, 2, 30, j, 9); P[1] -= 3; P[4] = -0.8; if (j & 8) { placePlayer(30, 0.08, 30, j, 1.2); P[4] = -0.99; P[3] = 0.1; P[5] = 0; } }
   else if (c === 5) { placePlayer(40, 0.05, 40, j, 3); P[8] = -0.2; IN[2] = 1; IN[3] = 0; }
   else if (c === 6) { placePlayer(40, 6, 40, j, 4); P[21] = 3; IN[2] = 0; IN[3] = 0; }
-  else { placePlayer(1e-4, 1, 0, j, 9); }
+  else { placePlayer(0, 1, 0, j, 0); }
 }
 
 // The butterflies of BF, drawn with the meadow's own wings and bodies.
@@ -307,14 +311,15 @@ export function bindInput(canvas, press) {
     for (const c of held) if (ACT[c]) IN[ACT[c]] = 1;
     IN[12] = held.size;
   };
-  addEventListener('keydown', e => { if (!e.repeat) { set(e.code, 1); press(e.code, e.key); } if (ACT[e.code]) e.preventDefault(); });
+  addEventListener('keydown', e => { if (!e.repeat) { if (ACT[e.code] > 3) IN[11] = 0; set(e.code, 1); press(e.code, e.key); } if (ACT[e.code]) e.preventDefault(); });
   addEventListener('keyup', e => { set(e.code, 0); if (ACT[e.code]) e.preventDefault(); });
-  addEventListener('blur', () => { held.clear(); IN.fill(0, 0, 8); IN[15] = 0; IN[9] = IN[10] = 0; IN[12] = 0; });
+  addEventListener('blur', () => { held.clear(); IN.fill(0, 0, 8); IN[15] = 0; IN[9] = IN[10] = IN[11] = 0; IN[12] = 0; });
   addEventListener('mousedown', e => { set('Mouse' + e.button, 1); press('Mouse' + e.button, ''); });
   addEventListener('mouseup', e => set('Mouse' + e.button, 0));
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
     if (document.pointerLockElement === canvas) { IN[0] += e.movementX; IN[1] += e.movementY; }
+    else IN[11] = 1;
     IN[9] = e.clientX / innerWidth * 2 - 1; IN[10] = e.clientY / innerHeight * 2 - 1;
   });
   document.addEventListener('pointerlockchange', () => { IN[8] = document.pointerLockElement === canvas ? 1 : 0; });

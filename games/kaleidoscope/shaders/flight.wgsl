@@ -65,19 +65,19 @@ fn gameB(i: u32) -> Bf {
 
 // Behind each butterfly that follows the player (ext.z) lies a soft light in a faint shade, just farther away than its wings: over the flowers orange, yellow and white wings were petals among petals, and nobody could see the swarm they led.
 struct BackOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) k: f32 };
-fn back(vi: u32, ii: u32) -> BackOut {
+fn back(vi: u32, ii: u32, side: f32) -> BackOut {          // side: 1 behind the butterfly, -1 before it
   let u = GB[ii];
   let k = vi % 6u;
   let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u)) * 2.0 - 1.0;
   let to = u.pos.xyz - G.camPos.xyz; let d = max(length(to), 1e-3);
   let r = max(WSIZE[u32(u.par.y)] * u.par.z * 2.3, (2.4 + u.ext.y) * 1.76 * G.misc.x * d);
-  let p = u.pos.xyz + to / d * (0.6 * r) + (G.camRight.xyz * c.x + G.camUp.xyz * c.y) * r;
+  let p = u.pos.xyz + to / d * (side * min(0.6 * r, max(0.0, d - 0.12))) + (G.camRight.xyz * c.x + G.camUp.xyz * c.y) * r;
   var o: BackOut;
   o.uv = c; o.k = u.ext.z * mix(1.0, 0.6, G.night.w) * saturate(d * 2.0 - 0.6);
   o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), u.ext.z <= 0.0);
   return o;
 }
-@vertex fn vsBack(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BackOut { return back(vi, ii); }
+@vertex fn vsBack(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BackOut { return back(vi, ii, 1.0); }
 @fragment fn fsBack(in: BackOut) -> @location(0) vec4f {
   let r = length(in.uv);
   let f = saturate(1.0 - r);
@@ -85,7 +85,7 @@ fn back(vi: u32, ii: u32) -> BackOut {
 }
 // and where grass or flowers hide a follower, its light comes through them: down in the foxgloves one saw three of twenty
 @vertex fn vsThrough(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BackOut {
-  var o = back(vi, ii);
+  var o = back(vi, ii, -1.0);      // (before it: only what hides the butterfly, not its own wings)
   let u = GB[ii];
   if (u.ext.y > 6.0) { o.pos = vec4f(2.0, 2.0, 2.0, 1.0); }
   return o;

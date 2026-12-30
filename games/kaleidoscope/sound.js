@@ -76,11 +76,11 @@ export function createSoundscape() {
     if (o.lp) n = n.connect(filt('lowpass', o.lp, 0.5));
     n = n.connect(g).connect(pan(Math.max(-1, Math.min(1, o.pan ?? 0))));
     n.connect(o.to || N.near);
-    const rg = o.rv ? n.connect(gain(o.rv)) : null; if (rg) rg.connect(N.room);
+    const rg = o.rv ? n.connect(gain(o.rv)) : null; if (rg) rg.connect(o.to === N.birds ? N.birdsW : N.room);
     s.onended = () => { n.disconnect(); if (rg) rg.disconnect(); };
     if (o.cut) { g.gain.setValueAtTime(g.gain.value, t + o.cut * 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + o.cut); }
     s.start(t); if (o.cut) s.stop(t + o.cut + 0.05);
-    return s;
+    if (o.keep) o.keep.push([s, g]);
   }
   function loop(name, i, to, rate = 1) { const s = ac.createBufferSource(); s.buffer = bank[name][i]; s.loop = true; s.playbackRate.value = rate; s.connect(to); s.start(0, Math.random() * s.buffer.duration); return s; }
 
@@ -96,13 +96,13 @@ export function createSoundscape() {
     N.near = gain(1); N.near.connect(N.all);
     // what matters is heard because the rest gives way for a moment: duck()
     N.worldD = gain(1); N.musicD = gain(1); N.musicF = filt('lowpass', 15000, 0.4);
-    N.birds = gain(1); N.birds.connect(N.world);
+    N.birds = gain(1); N.birds.connect(N.world); N.birdsW = gain(1);
     N.worldF.connect(N.worldD).connect(N.all); N.music = gain(1); N.music.connect(N.musicF).connect(N.musicD).connect(N.all);
     N.room = ac.createConvolver(); N.room.normalize = true;
     const ir = new AudioBuffer({ length: bank.space[0].length, numberOfChannels: 2, sampleRate: RATE });
     ir.copyToChannel(bank.space[0].getChannelData(0), 0); ir.copyToChannel(bank.space[1].getChannelData(0), 1);
     N.room.buffer = resample(ir);
-    N.roomG = gain(0.9); N.room.connect(N.roomG).connect(N.all);
+    N.roomG = gain(0.9); N.roomF = filt('lowpass', 15000, 0.4); N.roomD = gain(1); N.room.connect(N.roomG).connect(N.roomF).connect(N.roomD).connect(N.all); N.birdsW.connect(N.room);      // (what the air gives back goes dull and gives way with the rest)
 
     // wind: two airs, one for each ear, and a gust reaches one ear before the other
     N.wind = []; N.hiss = [];
@@ -133,11 +133,9 @@ export function createSoundscape() {
     for (const [f, a] of [[65.41, 0.5], [69.3, 0.42], [98, 0.2]]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(gain(a)).connect(N.dreadF); o.start(); }
     N.dreadF.connect(N.dread).connect(N.music);
     N.stoopF = filt('bandpass', 700, 3); N.stoop = gain(0); N.stoopP = pan(0); loop('air', 0, N.stoopF, 1.5); N.stoopF.connect(N.stoop).connect(N.stoopP).connect(N.near); N.stoopP.connect(N.room);
-    // night: four crickets, each somewhere
-    N.crick = gain(0); N.crick.connect(N.world);
     chord(0, true);
     for (let i = 5; i < 10; i++) T[i] = rnd(1, 5); T[7] = rnd(14, 34);   // (not everything at once in the first moment)
-    N.master.gain.setTargetAtTime(level(), 0, 0.8);
+    N.master.gain.setTargetAtTime(level(), ac.currentTime, 0.8);
   }
   // (the convolver takes only an impulse of the context's own rate)
   function resample(b) {
@@ -146,8 +144,16 @@ export function createSoundscape() {
     for (let c = 0; c < 2; c++) { const a = b.getChannelData(c), d = o.getChannelData(c); for (let i = 0; i < n; i++) { const x = i * k, j = x | 0; d[i] = a[j] + ((a[j + 1] || 0) - a[j]) * (x - j); } }
     return o;
   }
-  const duck = (n, v, t, sec) => { const g = n.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, 0.02); g.setTargetAtTime(1, t + sec, 0.25); };
+  // (while one holds it down deeper, a lighter one does not lift it, nor end it sooner)
+  const duck = (n, v, t, sec) => {
+    const g = n.gain;
+    if (t < n.until && v > n.low) { v = n.low; sec = Math.max(sec, n.until - t); }
+    n.low = v; n.until = t + sec;
+    g.cancelScheduledValues(t); g.setTargetAtTime(v, t, 0.02); g.setTargetAtTime(1, t + sec, 0.25);
+  };
   const level = () => on ? 1.2 * volume * volume : 0;
+
+  const NIGHT = [];
 
   // ---- the harmony ----
   let now = DAY[0], LADDER = [0, 2, 4, 7], prev = -1, nextChord = 15;
@@ -191,7 +197,8 @@ export function createSoundscape() {
       if (i) { const o = hear(0, 0, 9); to(N.leaves.gain, 0.2 * far(o.dist, 9) * (0.3 + gust) + 0.12 * T[10], t, 0.3); to(N.leavesP.pan, o.pan, t); }
     }
     to(N.worldF.frequency, Math.min(top(), 15000 * Math.pow(0.055, under)), t, 0.09); to(N.world.gain, (1 - 0.3 * under) * (1 - 0.25 * dread), t, 0.15);
-    to(N.birds.gain, (st === 2 ? 0.8 : 1) * (1 - 0.94 * dread), t, dread > 0.2 ? 0.25 : 1.2);
+    for (const b of [N.birds, N.birdsW]) to(b.gain, (st === 2 ? 0.8 : 1) * (1 - 0.94 * dread), t, dread > 0.2 ? 0.25 : 1.2);
+    to(N.roomF.frequency, Math.min(top(), 15000 * Math.pow(0.1, under)), t, 0.1);
     to(N.musicF.frequency, Math.min(top(), 15000 * Math.pow(0.12, under)), t, 0.1); to(N.shelter.gain, 0.2 * under * (1 - 0.5 * dread), t, 0.25);
     // one's own flight
     const s = Math.min(1, v / 16);
@@ -239,17 +246,17 @@ export function createSoundscape() {
     if (under > 0.5 && t >= T[4]) { play('rustle', t + 0.01, { lp: 3600, g: Math.min(0.12, 0.03 + 0.01 * v), pan: rnd(-0.8, 0.8), rate: rnd(0.8, 1.25) }); T[4] = t + rnd(0.6, 1.5) / Math.max(0.8, v * 0.55); }
     if (flown && grass !== T[12]) {               // into the grass, and out of it
       const h = Math.min(1, T[14] / 13);
-      if (grass) { play('rustle', t, { g: 0.1 + 0.1 * h, lp: 3400, rate: rnd(0.75, 0.95), pan: -0.25 }); play('rustle', t + 0.05, { g: 0.08 + 0.08 * h, lp: 3400, rate: rnd(0.9, 1.15), pan: 0.3 }); play('thud', t + 0.03, { g: 0.1 + 0.25 * h }); }
-      else { play('rustle', t, { g: 0.07, lp: 4000, rate: rnd(1.1, 1.35) }); play('flutter', t + 0.02, { g: 0.26 }); }
+      if (grass) { play('rustle', t + 0.01, { g: 0.1 + 0.1 * h, lp: 3400, rate: rnd(0.75, 0.95), pan: -0.25 }); play('rustle', t + 0.05, { g: 0.08 + 0.08 * h, lp: 3400, rate: rnd(0.9, 1.15), pan: 0.3 }); play('thud', t + 0.03, { g: 0.1 + 0.25 * h }); }
+      else { play('rustle', t + 0.01, { g: 0.07, lp: 4000, rate: rnd(1.1, 1.35) }); play('flutter', t + 0.02, { g: 0.26 }); }
     }
     T[12] = flown ? grass : 0; T[14] = Math.max(v, T[14] * 0.8);
     // the nearest sleeper calls: a small glass note from where it sleeps
     if (t >= T[8]) {
       T[8] = t + rnd(1.7, 3.1);
-      if (flown && I[22] && dread < 0.4 && nf < 40) { const h = hear(I[20], I[21], I[19]); if (h.dist < 45) { const g = 0.085 * far(h.dist, 9), k = 4 + (Math.random() * 4 | 0); play('glass', t + 0.02, { g, rate: rung(k), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); play('glass', t + 0.02 + rnd(0.13, 0.2), { g: g * 0.6, rate: rung(k + 1), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); } }
+      if (flown && I[22] && dread < 0.4 && nf < 40) { const h = hear(I[20], I[21], I[19]); if (h.dist < 45) { const g = 0.085 * far(h.dist, 9), k = 4 + (Math.random() * 4 | 0); play('glass', t + 0.02, { to: N.music, g, rate: rung(k), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); play('glass', t + 0.02 + rnd(0.13, 0.2), { g: g * 0.6, rate: rung(k + 1), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); } }
     }
     // the last of the light is counted: a bell at 30, 20 and 10 seconds
-    if (flown) for (const q of BELLS) if (T[11] > q && I[3] <= q) { play('bell', t, { g: 0.3 + (30 - q) * 0.008, rate: 0.75, rv: 0.8, to: N.music }); if (q < 30) play('bell', t + 0.55, { g: 0.2, rate: 0.75, rv: 0.8, to: N.music }); }
+    if (flown) for (const q of BELLS) if (T[11] > q && I[3] <= q) { play('bell', t + 0.01, { g: 0.3 + (30 - q) * 0.008, rate: 0.75, rv: 0.8, to: N.music }); if (q < 30) play('bell', t + 0.55, { g: 0.2, rate: 0.75, rv: 0.8, to: N.music }); }
     T[11] = I[3];
     to(N.all.frequency, st === 3 ? 480 : Math.min(top(), 16000), t, 0.15);
     to(N.master.gain, level() * (st === 3 ? 0.4 : 1), t, 0.12);
@@ -257,7 +264,7 @@ export function createSoundscape() {
 
   // ---- what happens: the game's events (codes of main.js) ----
   function hit(code, a, t) {
-    if (t < T[15] && (code === 1 || code === 2 || code === 3 || code === 13 || code === 15)) t = T[15];        // (first the loss, then what is glad)
+    if (t < T[15] && (code === 1 || code === 2 || code === 3 || code === 10 || code === 13 || code === 15)) t = T[15];        // (first the loss, then what is glad)
     const sideK = () => { const h = hear(I[16], I[18], I[17]); return { pan: h.pan, d: h.dist }; };
     if (code === 1) {                             // one more follows: the next note of a phrase, higher the more they are
       if (t - lastWake > 5 || step > 3) { let p = PHRASES[Math.random() * PHRASES.length | 0]; if (p === phrase) p = PHRASES[(PHRASES.indexOf(p) + 1) % PHRASES.length]; phrase = p; step = 0; const m = ['kalimba', 'harp', 'glass'].filter(x => x !== timbre); timbre = m[Math.random() * m.length | 0]; }
@@ -295,59 +302,61 @@ export function createSoundscape() {
       if (code === 13) { T[10] = 1.6; for (let i = 0; i < 3; i++) play('bell', u + 0.1 + i * 1.3, { g: 0.22, rate: [0.5, 0.75, 1][i], rv: 1, to: N.music, spread: 0 }); }
     } else if (code === 4) {                      // a kite marks them: one small bird's alarm, then its own call from where it is; called just now, it calls short and low
       const k = sideK(), again = t - T[17] < 16 && T[17] > 0; T[17] = t; T[16] = 0; duck(N.musicD, 0.45, t, 1.3);       // (it is heard because the music gives way, not because it screams)
-      play('alarm', t, { g: 0.07, pan: rnd(-0.7, 0.7), lp: 7600, rv: 0.7 });
-      play('mew', t + 0.32, { rate: again ? rnd(0.8, 0.9) : rnd(0.92, 1.1), g: (again ? 0.45 : 1) * (0.1 + 0.11 * far(k.d, 25)), pan: k.pan, lp: Math.min(2500, dull(k.d * 0.5)), rv: 2.6, cut: again ? 0.8 : 0 });
+      play('alarm', t, { to: N.world, g: 0.07, pan: rnd(-0.7, 0.7), lp: 7600, rv: 0.7 });
+      play('mew', t + 0.32, { to: N.world, rate: again ? rnd(0.8, 0.9) : rnd(0.92, 1.1), g: (again ? 0.45 : 1) * (0.1 + 0.11 * far(k.d, 25)), pan: k.pan, lp: Math.min(2500, dull(k.d * 0.5)), rv: 2.6, cut: again ? 0.8 : 0 });
     } else if (code === 11) { T[16] = 0; T[17] = Math.max(T[17], t); duck(N.worldD, 0.45, t, 1.2); }        // it hangs over them: tick() beats its wings
     else if (code === 5) {                        // it dives
       const k = sideK(); duck(N.musicD, 0.55, t, 0.5); play('mew', t, { g: 0.26, rate: 1.12, pan: k.pan, lp: 3200, rv: 0.7, cut: 0.6 }); play('thud', t, { g: 0.42, rate: 0.7 });
     } else if (code === 6) {                      // it took one, and others fled: all is still for a breath, but for a snap and two notes that sink
-      T[1] = 0.4; T[15] = t + 1.35; duck(N.musicD, 0.1, t, 1.1); duck(N.worldD, 0.2, t, 1.1); to(N.stoop.gain, 0, t, 0.03);
+      T[1] = 0.4; T[15] = t + 1.35; duck(N.musicD, 0.1, t, 1.1); duck(N.worldD, 0.2, t, 1.1); duck(N.roomD, 0.25, t, 1.1); to(N.stoop.gain, 0, t, 0.03);
       play('snap', t, { g: 0.6, lp: 3000, spread: 0.3 }); play('strike', t + 0.02, { g: 0.7, lp: 2200 });
       for (const [k, w, g] of [[3, 0.2, 0.5], [0, 0.62, 0.55]]) play('harp', t + w, { g, rate: hz(k + 2), pan: 0.1, rv: 0.6, spread: 0, cut: 0.95 });
       for (let i = 0; i < Math.min(4, a); i++) play('flutter', t + 0.08 + i * rnd(0.06, 0.12), { g: 0.4, pan: rnd(-0.9, 0.9), rate: rnd(1.2, 1.5), rv: 0.3 });
     } else if (code === 7 || code === 8) {        // it lost them, or missed: two soft notes from far off, two low ones that rise, and the oak hums
       const k = sideK(); if (code === 8) play('rustle', t, { g: 0.2, lp: 3000, rate: 0.7, rv: 0.2 });
-      play('leave', t + 0.1, { g: 0.06, pan: k.pan, lp: 1900, rv: 2 }); play('wood', t + 0.25, { g: 0.24, rate: rung(0) * 0.5, rv: 0.7, to: N.music, spread: 0 }); play('wood', t + 0.55, { g: 0.24, rate: rung(1) * 0.5, rv: 0.8, to: N.music, spread: 0 }); T[10] = Math.max(T[10], 0.35);
+      play('leave', t + 0.1, { to: N.world, g: 0.06, pan: k.pan, lp: 1900, rv: 2 }); play('wood', t + 0.25, { g: 0.24, rate: rung(0) * 0.5, rv: 0.7, to: N.music, spread: 0 }); play('wood', t + 0.55, { g: 0.24, rate: rung(1) * 0.5, rv: 0.8, to: N.music, spread: 0 }); T[10] = Math.max(T[10], 0.35);
     } else if (code === 10) {                     // nectar: two dewdrops, of the chord, and a bee
       const k = 1 + (Math.random() * 3 | 0), w = rnd(0.13, 0.19); duck(N.worldD, 0.6, t, 0.5);
-      play('drop', t, { g: 0.4, rate: rung(k), pan: 0.15, rv: 0.5, spread: 0.2 }); play('drop', t + w, { g: 0.46, rate: rung(k + 1 + (Math.random() * 2 | 0)), pan: -0.15, rv: 0.6, spread: 0.2 });
+      play('drop', t, { to: N.music, g: 0.4, rate: rung(k), pan: 0.15, rv: 0.5, spread: 0.2 }); play('drop', t + w, { to: N.music, g: 0.46, rate: rung(k + 1 + (Math.random() * 2 | 0)), pan: -0.15, rv: 0.6, spread: 0.2 });
       T[5] = Math.min(T[5], t + 0.5);
     } else if (code === 12) play('thud', t, { g: 0.4, rate: 0.6, rv: 0.5 });
     else if (code === 15) [0, 3, 2, 5, 7].forEach((k, i) => { play('glass', t + 0.5 + i * 0.16, { g: 0.16, rate: rung(k + 2), pan: 0.4 - 0.2 * i, rv: 0.9, to: N.music, spread: 0 }); play('harp', t + 0.5 + i * 0.16, { g: 0.2, rate: 2 * rung(k), pan: 0.2 * i - 0.4, rv: 0.7, to: N.music, spread: 0 }); });     // the oak has its wish
-    else if (code === 14) { duck(N.worldD, 0.5, t + 0.5, 2); play('bell', t + 0.5, { g: 0.42, rate: 0.75, rv: 1 }); play('bell', t + 1.35, { g: 0.42, rate: 0.5, rv: 1 }); NEXT[7] = t + 5; }
+    else if (code === 14) { duck(N.worldD, 0.5, t + 0.5, 2); play('bell', t + 0.5, { to: N.music, g: 0.42, rate: 0.75, rv: 1 }); play('bell', t + 1.35, { to: N.music, g: 0.42, rate: 0.5, rv: 1 }); NEXT[7] = t + 5; }
     else if (code === 9) {                        // night: the same tune, slow, and whole only if the swarm is home
-      const whole = I[2] >= 20;
-      (whole ? THEME : THEME.slice(0, 4)).forEach(([k, w]) => { play('harp', t + 0.3 + w * 2, { g: 0.3, rate: rung(k), rv: 1, to: N.music, spread: 0 }); if (whole) play('glass', t + 0.3 + w * 2, { g: 0.12, rate: rung(k + 2), rv: 1, pan: 0.3, to: N.music, spread: 0 }); });
-      play('bell', t, { g: 0.36, rate: 0.5, rv: 1, to: N.music }); play('bell', t + 3.6, { g: 0.26, rate: whole ? 0.75 : 0.5, rv: 1, to: N.music });
+      const whole = I[2] >= 20, keep = NIGHT; keep.length = 0;
+      (whole ? THEME : THEME.slice(0, 4)).forEach(([k, w]) => { play('harp', t + 0.3 + w * 2, { keep, g: 0.3, rate: rung(k), rv: 1, to: N.music, spread: 0 }); if (whole) play('glass', t + 0.3 + w * 2, { keep, g: 0.12, rate: rung(k + 2), rv: 1, pan: 0.3, to: N.music, spread: 0 }); });
+      play('bell', t, { keep, g: 0.36, rate: 0.5, rv: 1, to: N.music }); play('bell', t + 3.6, { keep, g: 0.26, rate: whole ? 0.75 : 0.5, rv: 1, to: N.music });
       NEXT[8] = t + 5.5;           // (the owl)
-    } else if (code === 20) { [0, 2, 4, 6].forEach((k, i) => play(i & 1 ? 'kalimba' : 'harp', t + i * 0.09, { g: 0.24, rate: rung(k) * (i & 1 ? 1 : 2), pan: 0.3 * (i - 1.5), rv: 0.7, to: N.music, spread: 0.12 })); play('flutter', t, { g: 0.4 }); }      // a round begins
+    } else if (code === 20) {
+      for (const [s, g] of NIGHT) { g.gain.setTargetAtTime(0, t, 0.08); s.stop(t + 0.5); } NIGHT.length = 0;       // (the last night's tune does not play on into the morning)
+      [0, 2, 4, 6].forEach((k, i) => play(i & 1 ? 'kalimba' : 'harp', t + i * 0.09, { g: 0.24, rate: rung(k) * (i & 1 ? 1 : 2), pan: 0.3 * (i - 1.5), rv: 0.7, to: N.music, spread: 0.12 })); play('flutter', t, { g: 0.4 }); }      // a round begins
   }
 
   const save = () => { try { localStorage.setItem('bm-sound', on ? '1' : '0'); localStorage.setItem('bm-volume', volume.toFixed(2)); } catch (e) {} if (ac) N.master.gain.setTargetAtTime(level(), ac.currentTime, 0.05); };
-  let waking = false;
+  let waking = 0;
   const E = new Float64Array(2), rec = { on: false, track: [], hits: [] };
   return {
     prepare,
     // (no sound is no reason not to fly: a browser that gives none, or not yet, throws or refuses here. Safari has a third state, 'interrupted')
     wake() {
-      if (!ready || !window.AudioContext || document.hidden) return;
-      try { if (!ac) { build(); T[0] = 0; } if (ac.state !== 'running') { waking = true; ac.resume().then(() => { waking = false; }, () => { waking = false; }); } } catch (e) { if (ac) ac.close().catch(() => {}); ac = null; ready = false; }
+      if (!ready || !on || !window.AudioContext || document.hidden) return;
+      try { if (!ac) { build(); T[0] = 0; } if (ac.state !== 'running') { waking = performance.now() + 1500; ac.resume().then(() => { waking = 0; }, () => { waking = 0; }); } } catch (e) { if (ac) ac.close().catch(() => {}); ac = null; ready = false; }
     },
-    sleep(v) { if (ac) (v ? ac.suspend() : ac.resume()).catch(() => {}); },
+    sleep(v) { if (ac) (v ? ac.suspend() : on ? ac.resume() : Promise.resolve()).catch(() => {}); },
     // (Firefox and Safari need a moment to start: what is asked for in that moment is played when they have)
-    hit(code, a) { if (rec.on) rec.hits.push([rec.track.length, code, a]); if (ac && (ac.state === 'running' || waking)) hit(code, a, ac.currentTime + 0.01); },
+    hit(code, a) { if (rec.on) rec.hits.push([rec.track.length, code, a]); if (ac && (ac.state === 'running' || performance.now() < waking)) hit(code, a, ac.currentTime + 0.01); },
     due(c) { E[0] += c.dt; if (E[0] < 0.066) return false; E[0] = E[0] < 0.132 ? E[0] - 0.066 : 0; return true; },
     tick() { if (rec.on) rec.track.push(Array.from(I)); if (ac && ac.state === 'running') tick(ac.currentTime); },
     get on() { return on; }, get volume() { return volume; },
     mute() { on = !on; if (on && volume === 0) volume = 0.8; save(); },
-    turn(v) { volume = Math.max(0, Math.min(1, Math.round(v * 100) / 100)); on = volume > 0; save(); },
+    turn(v) { if (!(v >= -1)) return; volume = Math.max(0, Math.min(1, Math.round(v * 100) / 100)); on = volume > 0; save(); },
     state: () => [ac ? ac.state : 'none', ac ? N.master.gain.value : -1], rec,
     // tooling: a track of I (one row every `step` s) and the events of it ([row, code, number]) -> 16-bit stereo WAV, base64
     async render(track, hits, step = 1 / 15, rate = 44100) {
       const keep = [ac, N, I.slice()], was2 = [T.slice(), NEXT.slice(), nextChord, lastWake, songs]; T.fill(0); lastWake = -99; for (let i = 0; i < NEXT.length; i++) NEXT[i] = rnd(0.5, SINGERS[i][5] * 0.8); songs = 0;
       const was = [on, volume]; on = true; volume = 0.8;
       build(new OfflineAudioContext(2, Math.ceil((track.length * step + 3) * rate), rate));
-      let h = 0; for (let i = 0; i < track.length; i++) { I.set(track[i]); while (h < hits.length && hits[h][0] <= i) { hit(hits[h][1], hits[h][2], i * step + 0.005); h++; } tick(i * step); }
+      let h = 0; for (let i = 0; i < track.length; i++) { I.set(track[i]); tick(i * step); while (h < hits.length && hits[h][0] <= i) { hit(hits[h][1], hits[h][2], i * step + 0.005); h++; } }
       const b = await ac.startRendering(), n = b.length, L = b.getChannelData(0), R = b.getChannelData(1), o = new Int16Array(n * 2);
       let peak = 0; for (let i = 0; i < n; i++) { const l = L[i], r = R[i]; peak = Math.max(peak, Math.abs(l), Math.abs(r)); o[i * 2] = Math.max(-1, Math.min(1, l)) * 32767; o[i * 2 + 1] = Math.max(-1, Math.min(1, r)) * 32767; }
       [ac, N] = keep; I.set(keep[2]); T.set(was2[0]); for (let i = 0; i < NEXT.length; i++) NEXT[i] = was2[1][i]; [, , nextChord, lastWake, songs] = was2; [on, volume] = was;
