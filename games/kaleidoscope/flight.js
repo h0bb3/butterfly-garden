@@ -63,9 +63,7 @@ export function placePlayer(x, up, z, yaw, s) {
 
 // One step of the flight (ctx.dt), then the camera into cam. `live` 0 freezes the controls (the butterfly glides on).
 export function flightStep(cam, ctx, live) {
-  let dt = ctx.dt;
-  if (dt > 0.05) dt = 0.05;
-  if (dt <= 0) dt = 1e-4;
+  const dt = Math.min(Math.max(ctx.dt, 1e-4), 0.05);
   let yaw = P[7], pitch = P[8];
   if (live > 0) {
     if (IN[8] > 0) { yaw += IN[0] * 0.0021; pitch -= IN[1] * 0.0021; }
@@ -179,6 +177,20 @@ export function flightStep(cam, ctx, live) {
   cam[0] = cx; cam[1] = cy; cam[2] = cz; cam[3] = yaw; cam[4] = P[30] = pitch - tilt;
 }
 
+// For a game's warm-up: put the player where the flight takes a turn it seldom takes (the trunk, a boulder, the edge,
+// the ceiling, the ground, deep in the grass, a glide on a tail wind), one place for each j.
+export function warmFlight(j) {
+  const c = j % 8, i = (j >> 3) % ROCKS.length * 4;
+  if (c === 0) { placePlayer(0.3, 1, 0.2, j, 9); }
+  else if (c === 1) { placePlayer(RK[i] + 0.1, 0.3, RK[i + 2] + 0.1, j, 9); P[1] = RK[i + 1] + 0.1; }
+  else if (c === 2) { placePlayer(WORLD.R + 3, 2, 7, j, 9); }
+  else if (c === 3) { placePlayer(9, 2, 7, j, 9); P[1] = 45; }
+  else if (c === 4) { placePlayer(30, 2, 30, j, 9); P[1] -= 3; P[4] = -0.8; }
+  else if (c === 5) { placePlayer(40, 0.05, 40, j, 3); P[8] = -0.2; IN[2] = 1; IN[3] = 0; }
+  else if (c === 6) { placePlayer(40, 6, 40, j, 4); P[21] = 3; IN[2] = 0; IN[3] = 0; }
+  else { placePlayer(1e-4, 1, 0, j, 9); }
+}
+
 // The butterflies of BF, drawn with the meadow's own wings and bodies.
 export async function createFlock(ctx) {
   const { device } = ctx;
@@ -204,24 +216,20 @@ export async function createFlock(ctx) {
 
 // Keys and mouse into IN. `press(code)` is told of every key or button going down ('Mouse0' ...).
 export function bindInput(canvas, press) {
-  const key = (e, v) => {
-    switch (e.code) {
-      case 'Space': case 'KeyW': IN[2] = v; break;
-      case 'ShiftLeft': case 'ShiftRight': case 'KeyS': IN[3] = v; break;
-      case 'KeyA': case 'ArrowLeft': IN[4] = v; break;
-      case 'KeyD': case 'ArrowRight': IN[5] = v; break;
-      case 'ArrowUp': IN[6] = v; break;
-      case 'ArrowDown': IN[7] = v; break;
-      default: if (v && !e.repeat) press(e.code); return;
-    }
-    if (v && !e.repeat) press(e.code);
-    e.preventDefault();
+  // What is held, by name: two keys for the same thing (Space and the mouse button) must not let go for each other,
+  // and a key let go that was never seen pressed (after a blur) must not count.
+  const held = new Set(), ACT = { Space: 2, KeyW: 2, Mouse0: 2, ShiftLeft: 3, ShiftRight: 3, KeyS: 3, Mouse2: 3, KeyA: 4, ArrowLeft: 4, KeyD: 5, ArrowRight: 5, ArrowUp: 6, ArrowDown: 7 };
+  const set = (code, v) => {
+    if (v) held.add(code); else held.delete(code);
+    IN.fill(0, 2, 8);
+    for (const c of held) if (ACT[c]) IN[ACT[c]] = 1;
+    IN[12] = held.size;
   };
-  addEventListener('keydown', e => { if (!e.repeat) IN[12]++; key(e, 1); });
-  addEventListener('keyup', e => { if (IN[12] > 0) IN[12]--; key(e, 0); });
-  addEventListener('blur', () => { IN.fill(0, 2, 8); IN[12] = 0; });
-  addEventListener('mousedown', e => { IN[12]++; if (e.button === 0) IN[2] = 1; else if (e.button === 2) IN[3] = 1; press('Mouse' + e.button); });
-  addEventListener('mouseup', e => { if (IN[12] > 0) IN[12]--; if (e.button === 0) IN[2] = 0; else if (e.button === 2) IN[3] = 0; });
+  addEventListener('keydown', e => { if (!e.repeat) { set(e.code, 1); press(e.code); } if (ACT[e.code]) e.preventDefault(); });
+  addEventListener('keyup', e => { set(e.code, 0); if (ACT[e.code]) e.preventDefault(); });
+  addEventListener('blur', () => { held.clear(); IN.fill(0, 0, 8); IN[9] = IN[10] = 0; IN[12] = 0; });
+  addEventListener('mousedown', e => { set('Mouse' + e.button, 1); press('Mouse' + e.button); });
+  addEventListener('mouseup', e => set('Mouse' + e.button, 0));
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
     if (document.pointerLockElement === canvas) { IN[0] += e.movementX; IN[1] += e.movementY; }

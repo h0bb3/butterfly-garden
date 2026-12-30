@@ -6,6 +6,7 @@
 
 The bot is a script that defines window.BOT(): it is called before every frame and flies through GAME.IN / GAME.P.
 """
+import tempfile
 import argparse, base64, pathlib, shutil, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
@@ -27,10 +28,14 @@ def main():
     ap.add_argument("--title", action="store_true", help="also a screenshot of the title screen")
     ap.add_argument("--js", help="script to run once the game has started")
     ap.add_argument("--query", default="")
+    ap.add_argument("--alloc", action="store_true", help="V8's sampling heap profile of the flight: bytes per frame, by function (use a --dev build)")
+    ap.add_argument("--deopt", help="file for V8's trace of every time it drops optimized code, and why (use a --dev build)")
     a = ap.parse_args()
-    out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    extra = ["--no-sandbox", f"--js-flags=--trace-deopt --redirect-code-traces --redirect-code-traces-to={a.deopt}"] if a.deopt else []
+    out = pathlib.Path(a.out).resolve(); out.mkdir(parents=True, exist_ok=True)
+    vid = None
     w, h = (int(v) for v in a.size.split("x"))
-    with gpu_lock(), sync_playwright() as p, chrome(p, ["--force-color-profile=srgb", "--autoplay-policy=no-user-gesture-required"]) as browser:
+    with gpu_lock(), sync_playwright() as p, chrome(p, ["--force-color-profile=srgb", "--autoplay-policy=no-user-gesture-required"] + extra) as browser:
         ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1)
         block_analytics(ctx)
         page = ctx.new_page()
@@ -53,12 +58,19 @@ def main():
         if a.js:
             page.evaluate(pathlib.Path(a.js).read_text())
         frames = []
+        heap = None
+        if a.alloc:
+            heap = ctx.new_cdp_session(page)
+            heap.send("HeapProfiler.enable")
+            page.wait_for_timeout(3000)            # let the round begin: the first texts and notes are not per-frame
+            hf0 = page.evaluate("BG.frameCount()")
+            heap.send("HeapProfiler.startSampling", {"samplingInterval": 64, "includeObjectsCollectedByMajorGC": True, "includeObjectsCollectedByMinorGC": True})
         if a.video:
-            (out / "_video").mkdir(exist_ok=True)
+            vid = pathlib.Path(tempfile.mkdtemp(prefix="_video", dir=out))      # a folder of its own: it is removed afterwards
             cdp = ctx.new_cdp_session(page)
 
             def on_frame(f):
-                path = out / "_video" / f"{len(frames):05d}.jpg"
+                path = vid / f"{len(frames):05d}.jpg"
                 path.write_bytes(base64.b64decode(f["data"]))
                 frames.append((path, f["metadata"]["timestamp"]))
                 cdp.send("Page.screencastFrameAck", {"sessionId": f["sessionId"]})
@@ -73,14 +85,30 @@ def main():
                 page.screenshot(path=str(out / f"play{n:02d}.png")); n += 1
             print(f"{time.time() - t0:5.1f}s", page.evaluate("JSON.stringify({S: Array.from(GAME.S, x => +x.toFixed(2)), p: Array.from(GAME.P.subarray(0, 7), x => +x.toFixed(1)), alt: +GAME.P[13].toFixed(2)})"))
         f1 = page.evaluate("BG.frameCount()")
-        print(f"fps {(f1 - f0) / (time.time() - t0):.1f}  error: {page.evaluate('BG.error')}")
+        page_error = page.evaluate('BG.error')
+        print(f"fps {(f1 - f0) / (time.time() - t0):.1f}  error: {page_error}")
+        if heap:
+            prof = heap.send("HeapProfiler.stopSampling")["profile"]
+            n = page.evaluate("BG.frameCount()") - hf0
+            by = {}
+            def walk(node):
+                cf = node["callFrame"]
+                key = f'{cf["functionName"] or "(anonymous)"}:{cf["lineNumber"] + 1}'
+                by[key] = by.get(key, 0) + node["selfSize"]
+                for c in node.get("children", []):
+                    walk(c)
+            walk(prof["head"])
+            total = sum(by.values())
+            print(f"alloc: {total / n:.1f} bytes a frame over {n} frames (the browser's WebGPU objects are booked on compute, draw and frame)")
+            for k, v in sorted(by.items(), key=lambda kv: -kv[1])[:14]:
+                print(f"  {v / n:8.1f}  {k}")
         if not a.video:
             page.screenshot(path=str(out / "end.png"))
         if a.video:
             cdp.send("Page.stopScreencast")
         ctx.close()
         if a.video and len(frames) > 2:
-            lst = out / "_video" / "list.txt"
+            lst = vid / "list.txt"
             lines = []
             for (path, t), (_, t1) in zip(frames, frames[1:] + [(None, frames[-1][1] + 0.04)]):
                 lines += [f"file '{path}'", f"duration {max(t1 - t, 0.001):.4f}"]
@@ -90,7 +118,13 @@ def main():
             if r.returncode:
                 sys.exit("ffmpeg failed")
             print(f"video: {len(frames)} frames in {frames[-1][1] - frames[0][1]:.1f} s -> {a.video}")
-            shutil.rmtree(out / "_video")
+        lost = page_error
+        if vid:
+            shutil.rmtree(vid, ignore_errors=True)
+            if len(frames) <= 2:
+                errors.append("no film: fewer than three frames came")
+        if lost:
+            errors.append(f"the page reported: {lost}")
         for e in errors:
             print("[error]", e[:600], file=sys.stderr)
         sys.exit(2 if errors else 0)

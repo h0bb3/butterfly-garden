@@ -15,7 +15,7 @@ import { createParticles } from '../../src/particles.js';
 import { createAudio } from '../../src/audio.js';
 import { shader } from '../../src/core/gpu.js';
 import { rings, hunt } from '@shaders';
-import { P, IN, BF, CNT, GQ, ground, initFlight, placePlayer, flightStep, createFlock, bindInput } from './flight.js';
+import { P, IN, BF, CNT, GQ, ground, initFlight, placePlayer, flightStep, warmFlight, createFlock, bindInput } from './flight.js';
 
 const $ = id => document.getElementById(id);
 const DAY = 180, DUSK = 35, GOAL = 20, NF = 40, NS = 20, NC = 5, NH = 3, RING_N = 8;
@@ -32,10 +32,18 @@ const PJ = new Float64Array(4);
 // S: 0 state (0 title, 1 flying, 2 over, 3 paused) | 1 daylight (s) | 2 score | 3 followers | 4 brought home | 5 biggest group
 //    6 warm-up 0/1 | 7 lost to the kites | 8 seconds since the last homecoming | 9 how scattered the group is 0..1
 //    10 seconds since the state changed | 11 seconds flown | 12 sheltered 0/1 | 13 a kite: 0 none, 1 marking, 2 stooping
-//    14 its index | 15 seconds since a kite took one | 16-18 where
+//    14 its index | 15 seconds since a kite took one | 16-18 where | 19 seconds the line in the middle still shows | 20 it is about a kite 0/1
+//    21 the warm-up's step counter | 23 this frame's step (s)
 const S = new Float64Array(24);
 const SHOWN = new Int32Array(8).fill(-1);
-let canvas, hud, ov, msg, extra, flash, sfx = null, out = null, flashT = 0, flashK = 0, everLocked = false, C = null, homeY = 0, baseY = 0;
+// What happened this frame, for events() to tell: the rules only note it. A text or a note in the rules themselves would be
+// a branch the warm-up never takes, and the first time V8 meets one it drops the optimized code: every number is boxed then.
+// EV: 0 how many | 1.. codes: 1 woke one, 2 a group came home, 3 and the goal was reached, 4 a kite marks, 5 it stoops,
+//     6 it took one, 7 it gave up, 8 it missed, 9 night fell.  EA: a number with each (the group's size, the kite, sheltered)
+const EV = new Int32Array(20), EA = new Float64Array(16);
+function ev(code, a) { const n = EV[0]; if (n < 15) { EV[1 + n] = code; EA[n] = a; EV[0] = n + 1; } }
+const WVP = new Float32Array(144);                // the warm-up's stand-in for the globals: a view that turns
+let canvas, hud, ov, msg, extra, flash, again = 0, sfx = null, out = null, everLocked = false, C = null, homeY = 0, baseY = 0;
 
 let seed = 7;
 const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -68,7 +76,8 @@ function cluster(c, put, fx, fz) {
 function reset() {
   seed = 7;
   placePlayer(20, 2.2, 26, Math.atan2(-20, 26) + 0.9, 6);
-  S.fill(0, 1); S[1] = DAY; S[8] = 9; S[15] = 9;
+  const warm = S[6];                              // (the warm-up's flag outlives a reset: once it did not, and nothing was warmed at all)
+  S.fill(0, 1); S[6] = warm; S[1] = DAY; S[8] = 9; S[15] = 9;
   SHOWN.fill(-1);
   CL.fill(1e4);
   cluster(0, 1, P[0] + P[3] * 17, P[2] + P[5] * 17);                    // the first four straight ahead
@@ -90,8 +99,8 @@ const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31];
 const note = i => 523.25 * Math.pow(2, SCALE[Math.min(i, SCALE.length - 1)] / 12);
 // a line in the middle of the screen; one about a kite (`kite`) is not pushed aside by one about anything else
 function say(text, color, kite) {
-  if (!kite && flashK && flashT > 0.5) return;
-  flash.textContent = text; flash.style.color = color || '#fff8e6'; flash.style.opacity = 1; flashT = kite ? 2.4 : 1.8; flashK = kite ? 1 : 0;
+  if (!kite && S[20] && S[19] > 0.5) return;
+  flash.textContent = text; flash.style.color = color || '#fff8e6'; flash.style.opacity = 1; S[19] = kite ? 2.4 : 1.8; S[20] = kite ? 1 : 0;
 }
 // a kite's cry, from the side it is on: a long falling whistle when it marks its prey, two short ones when it stoops
 function cry(i, stoop) {
@@ -104,7 +113,8 @@ function cry(i, stoop) {
 
 function rules(ctx) {
   // (a frame can come with dt = 0: dividing by it made every kite's bank NaN, and a bird with a NaN in its frame is not drawn at all)
-  const dt = ctx.dt > 1e-4 ? ctx.dt : 1e-4, t = ctx.time, x = P[0], y = P[1], z = P[2];
+  // The step is the flight's own, with its ceiling: on a slow frame both lose the same time.
+  const dt = Math.min(Math.max(ctx.dt, 1e-4), 0.05), x = P[0], z = P[2];
   S[1] -= dt; S[8] += dt; S[11] += dt; S[15] += dt; S[9] *= Math.exp(-1.4 * dt);
   const n = 1 - S[1] / DUSK;
   ctx.NS[1] = n < 0 ? 0 : n > 1 ? 1 : n;
@@ -112,6 +122,15 @@ function rules(ctx) {
   const rr = Math.sqrt(x * x + z * z);
   S[12] = P[25] > 0 || (rr < 9 && P[13] < 6) ? 1 : 0;
 
+  S[23] = dt;                                     // (the parts read the step from here: a number handed to a function that V8 has not inlined is boxed)
+  flockStep(ctx);
+  kiteStep(ctx);
+  if (S[1] <= 0) ev(9, 0);
+  drawStep(ctx);
+}
+// (The rules in three parts: V8 optimizes a function of this size sooner, and a turn it has not seen costs one part.)
+function flockStep(ctx) {
+  const dt = S[23], t = ctx.time, x = P[0], y = P[1], z = P[2];
   // wake a sleeper by flying through its column of light, at any height up to 4 m
   let nf = S[3] | 0;
   for (let i = 0; i < NS; i++) {
@@ -121,7 +140,7 @@ function rules(ctx) {
       FL[f] = SL[o]; FL[f + 1] = SL[o + 1]; FL[f + 2] = SL[o + 2]; FL[f + 3] = P[3]; FL[f + 4] = 0; FL[f + 5] = P[5]; FL[f + 6] = i * 1.7; FL[f + 7] = SL[o + 3];
       nf++; S[3] = nf; SL[o + 4] = 0;
       if (SL[c + 4] + SL[c + 9] + SL[c + 14] + SL[c + 19] === 0) cluster(i >> 2, 0, 0, 0);     // all four awake: four more fall asleep elsewhere
-      if (!S[6]) { tone(note(Math.min(nf - 1, 13)), note(Math.min(nf - 1, 13)), 0.5, 0.09, 'triangle'); say(nf + (nf === 1 ? ' butterfly follows you' : ' butterflies follow you')); }
+      ev(1, nf);
     }
   }
   // the followers: a loose cloud around and behind the player, the newest outermost; the camera draws back to keep
@@ -148,13 +167,14 @@ function rules(ctx) {
     if (dx * dx + dy * dy + dz * dz < HOME[3] * HOME[3] && nf > 0) {
       const pts = nf * (nf + 1) * 50, was = S[4];
       S[2] += pts; S[4] += nf; if (nf > S[5]) S[5] = nf;
-      if (!S[6]) {
-        for (let i = 0; i < (nf < 10 ? nf : 10); i++) tone(note(i), note(i), 0.7, 0.08, 'triangle', i * 0.07);
-        say(was < GOAL && S[4] >= GOAL ? GOAL + ' are home! Every one after counts too' : nf + ' home  +' + pts.toLocaleString('en'), '#ffe9a8');
-      }
+      ev(was < GOAL && S[4] >= GOAL ? 3 : 2, nf);
       S[3] = 0; nf = 0; S[8] = 0;
     }
   }
+}
+function kiteStep(ctx) {
+  const dt = S[23], t = ctx.time, x = P[0], y = P[1], z = P[2], hx = P[3], hz = P[5], hl = Math.sqrt(hx * hx + hz * hz) + 1e-6;
+  let nf = S[3] | 0;
   // the kites: they circle, one marks the group (it comes round in front of it and calls), then it stoops at the last
   // in line. A butterfly alone is not worth a kite's while.
   S[13] = 0;
@@ -172,7 +192,7 @@ function rules(ctx) {
       wx = Math.cos(a) * cr - px; wy = baseY + 15 + 2.5 * i - py; wz = Math.sin(a) * cr - pz;
       sp += (9 - sp) * (1 - Math.exp(-dt));
       if (nf > 0) HK[o + 7] -= dt * (1 + 0.05 * nf);        // a big group draws them sooner
-      if (HK[o + 7] <= 0 && i < wave && nf > 0 && !S[12] && S[11] > 8 && S[1] > 3) { st = 3; HK[o + 12] = HK[o + 13] = HK[o + 14] = 0; if (!S[6]) { cry(i, 0); say('a kite has seen you', '#ffc08a', 1); } }
+      if (HK[o + 7] <= 0 && i < wave && nf > 0 && !S[12] && S[11] > 8 && S[1] > 3) { st = 3; HK[o + 12] = HK[o + 13] = HK[o + 14] = 0; ev(4, i); }
     } else if (st === 3) {                        // marking: round to the front of the group and above it, where it is seen; it hangs there a moment, then stoops
       wx = x + hx / hl * 19 - px; wy = y + 5.5 - py; wz = z + hz / hl * 19 - pz;
       const d = Math.sqrt(wx * wx + wy * wy + wz * wz);
@@ -183,8 +203,14 @@ function rules(ctx) {
       HK[o + 14] = S[12] ? HK[o + 14] + dt : 0;
       if (nf === 0 || HK[o + 14] > 0.8) {         // nothing to take, or the group has gone to ground: it gives up
         st = 2; HK[o + 7] = 8 + 5 * rnd();
-        if (!S[6] && nf > 0) say('it lost sight of you', '#cfe8ff', 1);
-      } else if (HK[o + 13] > 0.8 || HK[o + 12] > 5) { st = 1; HK[o + 12] = 0; if (!S[6]) { cry(i, 1); say('it dives!  down into the grass', '#ff9d8a', 1); } }
+        if (nf > 0) ev(7, 0);
+      } else if (HK[o + 13] > 0.8 || HK[o + 12] > 5) {
+        // it tips over and comes down at the last in line: turned at it from the first frame (it flew ahead of the
+        // group, its back to it, and a dive that began so was counted as having passed its prey at once)
+        const ax = gx - px, ay = gy - py, az = gz - pz, al = Math.sqrt(ax * ax + ay * ay + az * az) + 1e-6;
+        dx = ax / al; dy = ay / al; dz = az / al;
+        st = 1; HK[o + 12] = 0; ev(5, i);
+      }
     } else if (st === 1) {                        // the stoop: wings swept, straight at its prey
       wx = gx - px; wy = gy - py; wz = gz - pz;
       const d = Math.sqrt(wx * wx + wy * wy + wz * wz);
@@ -192,14 +218,17 @@ function rules(ctx) {
       turn = d < 6 ? 0.9 : 2.4;                   // close in it is committed: a late swerve shakes it off
       S[13] = 2; S[14] = i;
       GQ[0] = px; GQ[1] = pz; ground();
-      if (d < 0.6 && nf > 0) {                    // it took the last in line
+      if (S[12] || nf === 0) {                    // gone to ground: it sees nothing to take (asked first: the grass is safe)
+        st = 2; HK[o + 7] = 8 + 5 * rnd();
+        if (d < 7 && nf > 0) ev(8, 1);
+      } else if (d < 0.6 + sp * dt * 0.6) {       // it took the last in line (the reach grows with the step: a slow frame must not let it pass through)
         S[16] = gx; S[17] = gy; S[18] = gz; S[15] = 0; S[9] = 1;
         nf--; S[3] = nf; S[7]++;
-        if (!S[6]) { tone(300, 90, 0.25, 0.16, 'sawtooth'); say('a kite took one', '#ff9d8a', 1); }
+        ev(6, 0);
         st = 2; HK[o + 7] = 9 + 5 * rnd();
-      } else if (S[12] || nf === 0 || (dx * wx + dy * wy + dz * wz < 0 && d > 2) || py < GQ[2] + GQ[3] + 0.25) {
+      } else if ((dx * wx + dy * wy + dz * wz < 0 && d > 2) || py < GQ[2] + GQ[3] + 0.25) {       // past it, or down at the grass: a miss
         st = 2; HK[o + 7] = 8 + 5 * rnd();
-        if (!S[6] && d < 7 && nf > 0) say(S[12] ? 'it lost sight of you' : 'it missed', '#cfe8ff', 1);
+        if (d < 7) ev(8, 0);
       }
     } else {                                      // pulling out, back up
       wx = dx; wy = 0.9; wz = dz;
@@ -230,8 +259,9 @@ function rules(ctx) {
     HU[u + 10] = h > 40 ? 0.2 : 0.72 - 0.013 * h;
     HU[u + 12] = sx; HU[u + 13] = GQ[2] + GQ[3] + 0.1; HU[u + 14] = sz; HU[u + 15] = 2.2 + 0.06 * (h > 0 ? h : 0);
   }
-  if (S[1] <= 0 && !S[6]) over();
-
+}
+function drawStep(ctx) {
+  const t = ctx.time, x = P[0], y = P[1], z = P[2], nf = S[3] | 0;
   // what is drawn: the followers and the sleepers after the player, the columns of light, the ring home and the bursts
   let b = 16, ns = 0;
   for (let i = 0; i < nf; i++, b += 16) {
@@ -265,33 +295,40 @@ function rules(ctx) {
   // a glow on the grass that hides the leader and the last in line
   LU[0] = x; LU[1] = y; LU[2] = z; LU[3] = 0.55;
   { const f = (nf - 1) * 8; LU[4] = nf > 0 ? FL[f] : 0; LU[5] = nf > 0 ? FL[f + 1] : 0; LU[6] = nf > 0 ? FL[f + 2] : 0; LU[7] = nf > 0 ? 0.5 : 0; }
-  signs(ctx, nf, t);
+  const G = ctx.G;                                // (read it in the warm-up too: a load V8 has not seen run is a turn it has not seen)
+  signs(S[6] ? WVP : G);
 }
 
-// Where x, y, z is on the screen -> PJ: 0, 1 the place (-1..1; pushed far out along its direction when it is behind) | 2 in view 0/1
-function proj(G, x, y, z) {
+// Where AR[0..2] is on the screen -> PJ: 0, 1 the place (-1..1; pushed far out along its direction when it is behind) | 2 in view 0/1
+const AR = new Float64Array(8);                   // what sign() and proj() are handed: 0-2 a place | 3 opacity | 4 size
+function proj(G) {
+  const x = AR[0], y = AR[1], z = AR[2];
   const cx = G[0] * x + G[4] * y + G[8] * z + G[12], cy = G[1] * x + G[5] * y + G[9] * z + G[13], cw = G[3] * x + G[7] * y + G[11] * z + G[15];
   if (cw > 0.05) { PJ[0] = cx / cw; PJ[1] = cy / cw; PJ[2] = PJ[0] > -0.93 && PJ[0] < 0.93 && PJ[1] > -0.9 && PJ[1] < 0.8 ? 1 : 0; }
   else { const l = Math.sqrt(cx * cx + cy * cy) + 1e-6; PJ[0] = cx / l * 50; PJ[1] = cy / l * 50 - 5; PJ[2] = 0; }
 }
-// One sign into MU: on the thing itself while it is in view (if `onIt`), else at the screen's edge, pointing to it.
-function sign(slot, kind, G, x, y, z, alpha, onIt, size) {
+// One sign into MU for the place in AR: on the thing itself while it is in view (if `onIt`), else at the screen's edge, pointing to it.
+function sign(slot, kind, G, onIt) {
   const o = slot * 8;
-  proj(G, x, y, z);
+  proj(G);
   if (PJ[2] > 0) {
-    MU[o] = PJ[0]; MU[o + 1] = PJ[1]; MU[o + 2] = size; MU[o + 3] = onIt > 0 ? kind : 0; MU[o + 4] = 0; MU[o + 5] = alpha; MU[o + 6] = 0;
+    MU[o] = PJ[0]; MU[o + 1] = PJ[1]; MU[o + 2] = AR[4]; MU[o + 3] = onIt > 0 ? kind : 0; MU[o + 4] = 0; MU[o + 5] = AR[3]; MU[o + 6] = 0;
     return;
   }
   const ax = PJ[0] < 0 ? -PJ[0] : PJ[0], ay = PJ[1] < 0 ? -PJ[1] : PJ[1], sx = 0.88 / (ax + 1e-6), sy = (PJ[1] > 0 ? 0.66 : 0.76) / (ay + 1e-6), k = sx < sy ? sx : sy;
   MU[o] = PJ[0] * k; MU[o + 1] = PJ[1] * k; MU[o + 2] = kind === 2 ? 0.1 : 0.075; MU[o + 3] = kind;
-  MU[o + 4] = Math.atan2(-PJ[0] * G[124] * G[127], PJ[1]); MU[o + 5] = alpha; MU[o + 6] = 1;
+  MU[o + 4] = Math.atan2(-PJ[0] * G[124] * G[127], PJ[1]); MU[o + 5] = AR[3]; MU[o + 6] = 1;
 }
-function signs(ctx, nf, t) {
-  const G = ctx.G;
+function signs(G) {
+  const nf = S[3], t = C.time;
   // home, while a group follows
-  if (nf > 0) sign(0, 1, G, HOME[0], homeY, HOME[2], 0.95, 0, 0.05); else MU[3] = 0;
+  if (nf > 0) { AR[0] = HOME[0]; AR[1] = homeY; AR[2] = HOME[2]; AR[3] = 0.95; AR[4] = 0.05; sign(0, 1, G, 0); } else MU[3] = 0;
   // the kite that is after the group: a frame around it in view, its wings at the edge when it is not
-  if (S[13] > 0) { const o = S[14] * 16; sign(1, 2, G, HK[o], HK[o + 1], HK[o + 2], S[13] > 1 ? 0.75 + 0.25 * Math.sin(t * 18) : 0.9, 1, 0.09); } else MU[11] = 0;
+  if (S[13] > 0) {
+    const o = S[14] * 16;
+    AR[0] = HK[o]; AR[1] = HK[o + 1]; AR[2] = HK[o + 2]; AR[3] = S[13] > 1 ? 0.75 + 0.25 * Math.sin(t * 18) : 0.9; AR[4] = 0.09;
+    sign(1, 2, G, 1);
+  } else MU[11] = 0;
   // the nearest sleeper, when none is in view
   let near = -1, best = 1e9, seen = 0;
   for (let i = 0; i < NS; i++) {
@@ -299,22 +336,47 @@ function signs(ctx, nf, t) {
     if (SL[o + 4] <= 0) continue;
     const dx = SL[o] - P[0], dz = SL[o + 2] - P[2], d = dx * dx + dz * dz;
     if (d < best) { best = d; near = o; }
-    if (d < 3600) { proj(G, SL[o], SL[o + 1] + 1, SL[o + 2]); if (PJ[2] > 0) seen = 1; }
+    if (d < 3600) { AR[0] = SL[o]; AR[1] = SL[o + 1] + 1; AR[2] = SL[o + 2]; proj(G); if (PJ[2] > 0) seen = 1; }
   }
-  if (near >= 0 && !seen && nf < NF) sign(2, 3, G, SL[near], SL[near + 1] + 1, SL[near + 2], 0.8, 0, 0.05); else MU[19] = 0;
+  if (near >= 0 && !seen && nf < NF) { AR[0] = SL[near]; AR[1] = SL[near + 1] + 1; AR[2] = SL[near + 2]; AR[3] = 0.8; AR[4] = 0.05; sign(2, 3, G, 0); } else MU[19] = 0;
+}
+
+// Tell what the rules noted: the texts and the notes. (Not in the warm-up: nothing is said or played then.)
+function events() {
+  const n = EV[0];
+  if (n === 0) return;                            // (whole numbers only on a quiet frame: this function is seldom optimized, and reading a fraction would box it)
+  EV[0] = 0;
+  if (S[6]) return;
+  for (let j = 0; j < n; j++) {
+    const c = EV[1 + j], a = EA[j];
+    if (c === 1) { tone(note(Math.min(a - 1, 13)), note(Math.min(a - 1, 13)), 0.5, 0.09, 'triangle'); say(a + (a === 1 ? ' butterfly follows you' : ' butterflies follow you')); }
+    else if (c === 2 || c === 3) {
+      for (let i = 0; i < Math.min(a, 10); i++) tone(note(i), note(i), 0.7, 0.08, 'triangle', i * 0.07);
+      say(c === 3 ? GOAL + ' are home: a swarm! Every one after counts too' : a + ' home  +' + (a * (a + 1) * 50).toLocaleString('en'), '#ffe9a8');
+    }
+    else if (c === 4) { cry(a, 0); say('a kite has seen you', '#ffc08a', 1); }
+    else if (c === 5) { cry(a, 1); say('it dives!  down into the grass', '#ff9d8a', 1); }
+    else if (c === 6) { tone(300, 90, 0.25, 0.16, 'sawtooth'); say('a kite took one', '#ff9d8a', 1); }
+    else if (c === 7) say('it lost sight of you', '#cfe8ff', 1);
+    else if (c === 8) say(a ? 'it lost sight of you' : 'it missed', '#cfe8ff', 1);
+    else if (c === 9) over();
+  }
 }
 
 function over() {
   S[0] = 2; S[10] = 0;
-  const home = S[4], pts = Math.round(S[2]), was = +localStorage.getItem('bm-kaleidoscope') || 0, best = Math.max(was, pts);
-  localStorage.setItem('bm-kaleidoscope', best);
+  const home = S[4], pts = Math.round(S[2]);
+  let was = 0;
+  try { was = +localStorage.getItem('bm-kaleidoscope') || 0; } catch (e) {}
+  const best = DEMO ? was : Math.max(was, pts);   // (the game flying itself does not set the player's best)
+  if (!DEMO && best > was) try { localStorage.setItem('bm-kaleidoscope', best); } catch (e) {}     // (a full or closed store must not keep the end screen away)
   if (document.pointerLockElement) document.exitPointerLock();
   hud.style.opacity = 0; C.sense = 1;
   const name = home >= 45 ? 'a kaleidoscope' : home >= GOAL ? 'a swarm' : home >= 8 ? 'a flutter' : 'a few';
   msg.innerHTML = `Night has fallen. ${home >= GOAL ? 'They are home.' : S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${home < GOAL ? ' (' + GOAL + ' make a swarm)' : home < 45 ? ' (45 make a kaleidoscope)' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group ${S[5]} &middot; ${S[7]} lost to the kites`;
   extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div>';
   ov.style.opacity = 1; ov.style.visibility = '';
-  if (DEMO) setTimeout(go, 6000);
+  if (DEMO) again = setTimeout(go, 6000);
 }
 
 function orbit(cam, ctx) {
@@ -333,10 +395,10 @@ function showHud(ctx) {
     $('chn').style.color = st === 3 ? '#ff8a70' : st === 2 ? '#ffc08a' : st === 1 ? '#bfe6a8' : '';
   }
   if (bar !== SHOWN[3]) { SHOWN[3] = bar; $('barf').style.transform = 'scaleX(' + bar / 300 + ')'; $('barl').textContent = S[1] < DUSK ? 'night is coming' : 'daylight'; }
-  if (flashT > 0) { flashT -= ctx.dt; if (flashT <= 0) flash.style.opacity = 0; }
+  if (S[19] > 0) { S[19] -= ctx.dt; if (S[19] <= 0) flash.style.opacity = 0; }
 }
 
-const Q = new URLSearchParams(location.search), DEMO = Q.has('demo'), STEP = Q.has('step'), BRAVE = Q.has('brave');
+const Q = new URLSearchParams(location.search), DEMO = Q.has('demo'), STEP = Q.has('step') && !DEMO, BRAVE = Q.has('brave');
 // ?demo: this flies instead of the player (and the warm-up flies with it: it takes every turn the rules have).
 function bot(dt) {
   let tx = 0, ty = 0, tz = 0;
@@ -344,42 +406,73 @@ function bot(dt) {
   else {
     let best = 1e9;
     for (let i = 0; i < NS; i++) {
-      const o = i * 5, d = Math.hypot(SL[o] - P[0], SL[o + 2] - P[2]);
+      const o = i * 5, ex = SL[o] - P[0], ez = SL[o + 2] - P[2], d = ex * ex + ez * ez;
       if (SL[o + 4] > 0 && d < best) { best = d; tx = SL[o]; ty = SL[o + 1] + 0.5; tz = SL[o + 2]; }
     }
   }
-  const dx = tx - P[0], dy = ty - P[1], dz = tz - P[2], dh = Math.hypot(dx, dz);
+  const dx = tx - P[0], dy = ty - P[1], dz = tz - P[2], dh = Math.sqrt(dx * dx + dz * dz);
   const yaw = Math.atan2(dx, -dz);
   let pitch = Math.atan2(dy, dh + 0.5), hide = 0;
   if (P[13] < 0.4 && pitch < 0.15) pitch = 0.25;
   if (S[13] > 0 && S[3] > 0 && dh > 9 && !BRAVE) { hide = 1; pitch = P[14] > -0.1 ? -0.6 : 0; }      // a kite: down into the grass
   let e = yaw - P[7]; e = Math.atan2(Math.sin(e), Math.cos(e));
   const m = 4 * dt;
-  P[7] += Math.max(-m, Math.min(m, e)); P[8] += Math.max(-m, Math.min(m, pitch - P[8]));
+  const ep = pitch - P[8];
+  P[7] += e > m ? m : e < -m ? -m : e; P[8] += ep > m ? m : ep < -m ? -m : ep;
   IN[3] = (hide && P[14] > -0.1) || (dy < -4 && dh < -dy * 2) ? 1 : 0;
   IN[2] = !IN[3] && !hide && (P[6] < 7 || dy > 0.2) ? 1 : 0;
 }
 
+// The warm-up's rare moments, one after the other: each sets the game up so that the next frames take a turn that a
+// flight by bot or by chance would seldom take. (V8 must have seen every one before the first real frame.)
+function herd(n) {                                // n followers, where the player is
+  for (let i = 0; i < n; i++) { const f = i * 8; FL[f] = P[0]; FL[f + 1] = P[1]; FL[f + 2] = P[2]; FL[f + 3] = P[3]; FL[f + 4] = 0; FL[f + 5] = P[5]; FL[f + 6] = i; FL[f + 7] = SPEC[i & 3]; }
+  S[3] = n;
+}
+function stage(j) {
+  const c = j % 15, f = 5 * 8;
+  if (c & 1) { warmFlight(j >> 1); return; }      // every other one is the flight's own
+  if (c === 0) { S[19] = 0.05; let o = 0; for (let i = 0; i < NS; i++) if (SL[i * 5 + 4] > 0) o = i * 5; placePlayer(SL[o], 0.5, SL[o + 2], j, 6); }          // onto a sleeper
+  else if (c === 2) { placePlayer(HOME[0], HOME[1], HOME[2], j, 6); herd(5 + j % 9); }                                                            // home with a group
+  else if (c === 4) { placePlayer(40, 3, 40, j, 6); herd(6); HK[7] = 0; S[11] = 20; }                                                              // a kite marks
+  else if (c === 6) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = FL[f]; HK[1] = FL[f + 1] + 0.3; HK[2] = FL[f + 2]; HK[3] = 0; HK[4] = -1; HK[5] = 0; }     // it takes one
+  else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); HK[6] = j & 16 ? 1 : 3; HK[14] = 0.79; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
+  else if (c === 10) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = P[0] + 5; HK[1] = P[1] + 1; HK[2] = P[2]; HK[3] = 1; HK[4] = 0; HK[5] = 0; }                // it overshoots
+  else if (c === 12) { placePlayer(40, 3, 40, j, 6); herd(j & 16 ? NF : 6); HK[6] = 3; HK[13] = 0.79; HK[0] = P[0] + P[3] * 19; HK[1] = P[1] + 5.5; HK[2] = P[2] + P[5] * 19; }  // it hangs, then stoops; and a full group
+  else { S[1] = 0.001; SL[4] = SL[9] = SL[14] = 0; SL[19] = 1; placePlayer(SL[15], 0.5, SL[17], j, 6); S[3] = 0; }                                // night falls; the last of a cluster wakes
+}
+function warmView(n) {                            // a view from behind the player that turns: what is on the screen, off it and behind it
+  const a = n * 0.37, cx = P[17], cy = P[18], cz = P[19], rx = Math.cos(a), rz = Math.sin(a), fx = rz, fz = -rx, f = 1.66;
+  WVP[0] = rx * f * 0.625; WVP[8] = rz * f * 0.625; WVP[12] = -(cx * rx + cz * rz) * f * 0.625;
+  WVP[5] = f; WVP[13] = -cy * f;
+  WVP[3] = fx; WVP[11] = fz; WVP[15] = -(cx * fx + cz * fz);
+  WVP[124] = 1440; WVP[127] = 1 / 900;
+}
+
+// The warm-up's part of a frame: the bot flies, now and then chance does, and stage() sets up what is rare.
+function warm(cam, ctx) {
+  const n = S[21]++;
+  if ((n >> 8) & 1) { IN[2] = (n >> 4) & 1; IN[3] = (n >> 6) & 1; IN[4] = (n >> 5) & 1; IN[8] = (n >> 7) & 1; IN[0] = (n % 13) - 6; IN[1] = (n % 7) - 3; IN[9] = (n % 11) / 5 - 1; }
+  else { IN[4] = IN[8] = IN[0] = IN[1] = IN[9] = 0; bot(ctx.dt); }
+  if (n % 41 === 40) stage(n / 41 | 0);
+  warmView(n);
+  if (S[1] <= 0) S[1] = DAY;
+  S[0] = n % 97 === 0 ? 0 : n % 97 === 1 ? 3 : 1;                       // the title's camera and the pause, once in a while
+}
+function hold(cam) { cam[0] = P[17]; cam[1] = P[18]; cam[2] = P[19]; cam[3] = P[7]; cam[4] = P[30]; IN[0] = IN[1] = 0; }
+
 const game = {
-  control(cam, ctx) {
-    if (S[6]) {                                   // the warm-up: fly a round with the bot, and now and then by chance
-      const k = S[11] * 60 | 0;
-      if ((k >> 9) & 1) { IN[2] = (k >> 4) & 1; IN[3] = (k >> 6) & 1; IN[4] = (k >> 5) & 1; IN[8] = (k >> 7) & 1; IN[0] = (k % 13) - 6; IN[1] = (k % 7) - 3; IN[9] = (k % 11) / 5 - 1; }
-      else { IN[4] = IN[8] = IN[0] = IN[1] = IN[9] = 0; bot(ctx.dt); }
-      if (k % 900 === 899) placePlayer(k % 1800 > 900 ? 0.5 : 60, 1, k % 2700 > 900 ? 3 : 70, k, 9);      // into the trunk, out at the edge
-      if (S[1] < 5) S[1] = DAY;
-      flightStep(cam, ctx, 1); rules(ctx);
-      return;
-    }
+  control(cam, ctx) {                             // (the warm-up goes the same way as the game: what it has not run, V8 has not seen)
     S[10] += ctx.dt;
-    if (S[0] === 1 && STEP && IN[12] <= 0) { cam[0] = P[17]; cam[1] = P[18]; cam[2] = P[19]; cam[3] = P[7]; cam[4] = P[30]; IN[0] = IN[1] = 0; }   // ?step: time moves only while a key is held
-    else if (S[0] === 1) { if (DEMO) bot(ctx.dt); flightStep(cam, ctx, 1); rules(ctx); showHud(ctx); }
-    else if (S[0] === 3) { cam[0] = P[17]; cam[1] = P[18]; cam[2] = P[19]; cam[3] = P[7]; cam[4] = P[30]; }
+    if (S[6]) warm(cam, ctx);
+    const st = S[0];
+    if (st === 1 && (!STEP || IN[12] > 0)) { if (DEMO) bot(ctx.dt); flightStep(cam, ctx, 1); rules(ctx); events(); showHud(ctx); }
+    else if (st === 1 || st === 3) hold(cam);     // paused, or ?step with no key held: time stands still
     else orbit(cam, ctx);
   },
   begin(cam, ctx) {
-    S[6] = 0; IN.fill(0); ctx.NS[0] = ctx.NS[1] = 0;
-    reset(); S[0] = 0; CNT[0] = 0;
+    S[6] = 0; IN.fill(0); EV[0] = 0; ctx.NS[0] = ctx.NS[1] = 0;
+    reset(); S[0] = 0; CNT[0] = 0; flash.style.opacity = 0; ctx.sense = 1;
     $('nm').textContent = 'Kaleidoscope';
     msg.innerHTML = `Butterflies sleep in the meadow. Wake them, and lead them home to the oak before night: ${GOAL} make a swarm.`;
     extra.innerHTML = `<table><tr><td>Space &middot; left button</td><td>beat your wings: fly on, climb, rise out of the grass</td></tr><tr><td>let go</td><td>glide</td></tr><tr><td>Shift &middot; right button</td><td>fold your wings and dive, into the grass</td></tr><tr><td>mouse &middot; A D &middot; arrows</td><td>steer</td></tr></table>
@@ -392,12 +485,17 @@ const game = {
   },
 };
 function sound() {                                // the game's notes: after a click or a key, as the meadow's own
+  if (sfx && sfx.state === 'suspended') sfx.resume();       // (made by the demo before any gesture: the first key wakes it)
   if (sfx || !window.AudioContext) return;
   sfx = new AudioContext(); out = sfx.createGain(); out.connect(sfx.destination);
   out.gain.value = localStorage.getItem('bm-sound') === '0' ? 0 : 1;
 }
 function go() {
-  if (S[0] === 0 || S[0] === 2) { if (S[0] === 2 && S[10] < 1.2) return; reset(); }
+  if (S[0] === 0 || S[0] === 2) {
+    if (S[0] === 2 && S[10] < 1.2) return;
+    reset(); C.NS[0] = C.NS[1] = 0; flash.style.opacity = 0;     // a new day: not the night and the last words of the round before
+  }
+  clearTimeout(again);
   S[0] = 1; S[10] = 0;
   $('keys').innerHTML = (STEP ? 'step mode: time moves only while a key is held (hold G to let it pass) &nbsp;·&nbsp; ' : DEMO ? 'demo: the game is flying itself &nbsp;·&nbsp; ' : '') + '<b>Space</b> beat wings &nbsp;·&nbsp; <b>let go</b> glide &nbsp;·&nbsp; <b>Shift</b> dive into the grass &nbsp;·&nbsp; <b>mouse, A D, arrows</b> steer &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> sound';
   ov.style.opacity = 0; ov.style.visibility = 'hidden'; hud.style.opacity = 1; C.sense = 0.4;
@@ -411,6 +509,9 @@ async function createGame(ctx) {
   C = ctx; canvas = ctx.canvas; hud = $('hud'); ov = $('o'); msg = $('m'); extra = $('x'); flash = $('flash');
   $('hl').innerHTML = '<span class="n" id="sc">0</span><span id="scl">home</span>'; $('hr').innerHTML = '<span class="n" id="ch">0</span><span id="chn">with you</span>';
   initFlight(ctx);
+  // (a fraction now, before the warm-up: the first fraction stored in a field that has held whole numbers changes ctx's
+  // shape, and V8 then drops every optimized function that reads ctx: the whole frame, as the game begins)
+  ctx.sense = 0.4;
   baseY = ctx.heightAt(0, 0);
   homeY = ctx.heightAt(HOME[0], HOME[2]) + HOME[1];
   S[6] = 1; reset();
@@ -418,6 +519,7 @@ async function createGame(ctx) {
   bindInput(canvas, code => {
     if (code === 'KeyM' && out) out.gain.value = localStorage.getItem('bm-sound') === '0' ? 0 : 1;      // the meadow's own M has just stored the choice
     if (S[6] || !window.BG.ready) return;
+    sound();
     if (code === 'Mouse0' || code === 'Enter' || (code === 'Space' && S[0] !== 1)) { if (S[0] !== 1) go(); }
     else if (code === 'KeyP' && S[0] === 1) { S[0] = 3; if (document.pointerLockElement) document.exitPointerLock(); pause(); }
   });
@@ -444,7 +546,7 @@ async function createGame(ctx) {
     ctx.mainPipeline({ label: 'signs', module: mod, vs: 'vsMark', fs: 'fsMark', layouts: [bgl], ...onTop }),
     ctx.mainPipeline({ label: 'rings', module: rmod, layouts: [rbgl], ...glow }),
   ]);
-  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HOME, homeY, go, reset };
+  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HOME, homeY, go, reset, fn: { flightStep, rules, flockStep, kiteStep, drawStep, signs, showHud, events } };
   return {
     name: 'kaleidoscope',
     compute() { const q = ctx.queue; q.writeBuffer(hb, 0, HU); q.writeBuffer(sb, 0, SU); q.writeBuffer(rb, 0, RU); q.writeBuffer(mb, 0, MU); q.writeBuffer(lb, 0, LU); },

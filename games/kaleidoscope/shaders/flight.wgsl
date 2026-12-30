@@ -44,7 +44,7 @@ fn gameB(i: u32) -> Bf {
   let fr = b.fr; let S = b.L; var cov = b.k; let vr = b.sp;
   if (ii < GAME_N) { kind = 0u; rmax = 0.068; nx = 10u; ny = 16u; fur = 0.02; }
   let g = grid(vi, nx, ny);
-  let c0 = spine(kind, side, g.y); let ca = spine(kind, side, g.y - 0.01); let cb = spine(kind, side, g.y + 0.01);
+  let c0 = spine(kind, side, g.y); let ca = spine(kind, side, max(g.y - 0.01, 0.0)); let cb = spine(kind, side, min(g.y + 0.01, 1.0));     // (inside 0..1: the antenna's club is a pow, and below 0 that has no value)
   let T = normalize(cb.xyz - ca.xyz);
   let B1 = normalize(cross(T, vec3f(1.0, 0.0, 0.0)));
   let B2 = cross(B1, T);

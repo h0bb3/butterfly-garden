@@ -16,7 +16,8 @@ struct Hawk {
 // vsBird of fauna.wgsl with the game's kite in place of bird(ii)
 @vertex fn vsGBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BOut {
   let h = HK[ii];
-  let b = Bd(frame(h.pos.xyz, h.fwd.xyz, h.fwd.w), h.par.x, h.pos.w, h.par.y, 0.0);
+  // (a kite not yet set is all zeros: give it a heading and a size, so that nothing divides by 0 before it is clipped away)
+  let b = Bd(frame(h.pos.xyz, select(h.fwd.xyz, vec3f(1.0, 0.0, 0.0), dot(h.fwd.xyz, h.fwd.xyz) < 1e-6), h.fwd.w), max(h.par.x, 1e-3), h.pos.w, h.par.y, 0.0);
   let sw = 0.0;
   let px = G.misc.x * distance(b.fr.p, G.camPos.xyz) / b.S;
   let Lb = 0.46; let Rb = 0.062;
