@@ -186,8 +186,8 @@ export function createSoundscape() {
     // the place
     for (let i = 0; i < 2; i++) {
       const g = t - 0.9 * i, gust = Math.max(0.12, 0.5 + 0.27 * Math.sin(g * 0.21) + 0.17 * Math.sin(g * 0.57 + 1.3) + 0.12 * Math.sin(g * 1.31 + 0.4) * Math.sin(g * 0.13));
-      to(N.wind[i][1].gain, (0.11 + 0.17 * (1 - low)) * gust, t, 0.3); to(N.wind[i][0].frequency, 190 + 260 * gust, t, 0.3);
-      to(N.hiss[i][1].gain, (0.012 + 0.05 * low) * gust * gust, t, 0.3); to(N.hiss[i][0].frequency, 900 + 900 * gust, t, 0.3);
+      to(N.wind[i][1].gain, (0.11 + 0.17 * (1 - low)) * gust * (1 - 0.65 * night), t, 0.3); to(N.wind[i][0].frequency, 190 + 260 * gust, t, 0.3);
+      to(N.hiss[i][1].gain, (0.012 + 0.05 * low) * gust * gust * (1 - 0.65 * night), t, 0.3); to(N.hiss[i][0].frequency, 900 + 900 * gust, t, 0.3);
       if (i) { const o = hear(0, 0, 9); to(N.leaves.gain, 0.2 * far(o.dist, 9) * (0.3 + gust) + 0.12 * T[10], t, 0.3); to(N.leavesP.pan, o.pan, t); }
     }
     to(N.worldF.frequency, Math.min(top(), 15000 * Math.pow(0.055, under)), t, 0.09); to(N.world.gain, (1 - 0.3 * under) * (1 - 0.25 * dread), t, 0.15);
@@ -236,11 +236,11 @@ export function createSoundscape() {
     if (t >= T[9]) { T[9] = t + rnd(1, 2.2); if (night > 0.12) play('cricket', t + 0.02, { g: 0.1 * Math.sqrt(night) * rnd(0.4, 1), pan: rnd(-0.95, 0.95), lp: rnd(4500, 7000), rv: 0.2, to: N.world }); }
     if (t >= T[7]) { T[7] = t + rnd(24, 48); if (flown && !threat && t > 4 && night < 0.8) play('mew', t + 0.02, { g: 0.08 * far(kd, 25), rate: rnd(0.8, 0.9), pan: kp, lp: dull(kd), rv: 1.1, to: N.world }); }       // a kite far off: they are there
     // stems against the wings, down in the grass: the faster, the more
-    if (under > 0.5 && t >= T[4]) { play('rustle', t + 0.01, { lp: 4200, g: Math.min(0.2, 0.05 + 0.017 * v), pan: rnd(-0.8, 0.8), rate: rnd(0.8, 1.25) }); T[4] = t + rnd(0.6, 1.5) / Math.max(0.8, v * 0.55); }
+    if (under > 0.5 && t >= T[4]) { play('rustle', t + 0.01, { lp: 3600, g: Math.min(0.12, 0.03 + 0.01 * v), pan: rnd(-0.8, 0.8), rate: rnd(0.8, 1.25) }); T[4] = t + rnd(0.6, 1.5) / Math.max(0.8, v * 0.55); }
     if (flown && grass !== T[12]) {               // into the grass, and out of it
       const h = Math.min(1, T[14] / 13);
-      if (grass) { play('rustle', t, { g: 0.24 + 0.24 * h, lp: 5200, rate: rnd(0.75, 0.95), pan: -0.25 }); play('rustle', t + 0.05, { g: 0.2 + 0.18 * h, lp: 5200, rate: rnd(0.9, 1.15), pan: 0.3 }); play('thud', t + 0.03, { g: 0.1 + 0.25 * h }); }
-      else { play('rustle', t, { g: 0.15, lp: 4500, rate: rnd(1.1, 1.35) }); play('flutter', t + 0.02, { g: 0.26 }); }
+      if (grass) { play('rustle', t, { g: 0.1 + 0.1 * h, lp: 3400, rate: rnd(0.75, 0.95), pan: -0.25 }); play('rustle', t + 0.05, { g: 0.08 + 0.08 * h, lp: 3400, rate: rnd(0.9, 1.15), pan: 0.3 }); play('thud', t + 0.03, { g: 0.1 + 0.25 * h }); }
+      else { play('rustle', t, { g: 0.07, lp: 4000, rate: rnd(1.1, 1.35) }); play('flutter', t + 0.02, { g: 0.26 }); }
     }
     T[12] = flown ? grass : 0; T[14] = Math.max(v, T[14] * 0.8);
     // the nearest sleeper calls: a small glass note from where it sleeps
@@ -264,7 +264,7 @@ export function createSoundscape() {
       lastWake = t; base = Math.min(3, a / 5 | 0);
       if (t < T[20]) t = T[20]; T[20] = t + 0.09;      // (a whole cluster wakes in one frame: one note after the other)
       T[18] = t - T[19] < 0.6 ? Math.min(6, T[18] + 1) : 0; T[19] = t;         // (many at once: each softer, and the high ones rounder)
-      const many = 1 / Math.sqrt(1 + 0.5 * T[18]), lp = a > 8 ? 5200 : 9000; duck(N.worldD, 0.7, t, 0.3);
+      const many = (a < 3 ? 1.3 : 1) / Math.sqrt(1 + 0.5 * T[18]), lp = a > 8 ? 5200 : 9000; duck(N.worldD, 0.7, t, 0.3);
       const r = rung(phrase[step] + base), low = timbre === 'harp' ? 2 : 1, p = rnd(-0.45, 0.45);
       play(timbre, t, { lp, g: (timbre === 'harp' ? 0.36 : 0.29) * many, rate: r * low, pan: p, rv: 0.5, to: N.music, spread: 0.12 });
       play('kalimba', t + rnd(0.16, 0.22), { g: 0.07 * many, rate: rung(phrase[step] + base + 2), pan: -p, rv: 0.8, to: N.music, spread: 0.12 });
@@ -278,7 +278,7 @@ export function createSoundscape() {
       // the oak answers in wood, low and warm, and its leaves stir; the wings come to rest, slower and slower
       const root = rung(0) > 1.3 ? 0.5 : 1;
       play('wood', t, { g: 0.62, rate: rung(0) * root * 0.5, rv: 0.4, to: N.music, spread: 0 }); play('bell', t, { g: 0.04 + 0.12 * big, rate: rung(0) * root * 0.5, rv: 0.9, to: N.music, spread: 0 });
-      play('rustle', t + 0.1, { g: 0.14, lp: 3000, rate: 0.6, rv: 0.4 }); play('rustle', t + 0.45, { g: 0.1, lp: 2600, rate: 0.55, pan: 0.3, rv: 0.4 });
+      play('rustle', t + 0.1, { g: 0.05, lp: 2000, rate: 0.6, rv: 0.4 }); play('rustle', t + 0.45, { g: 0.035, lp: 1800, rate: 0.55, pan: 0.3, rv: 0.4 });
       let u = t + 0.05;
       for (let i = 0; i < n; i++) {
         const up = Math.floor(i * (a > 10 ? 8 / n : 0.75)) + (i % 3 === 2 ? 1 : 0), p = -0.6 + 1.2 * (i + 0.5) / n;
@@ -294,20 +294,20 @@ export function createSoundscape() {
       }
       if (code === 13) { T[10] = 1.6; for (let i = 0; i < 3; i++) play('bell', u + 0.1 + i * 1.3, { g: 0.22, rate: [0.5, 0.75, 1][i], rv: 1, to: N.music, spread: 0 }); }
     } else if (code === 4) {                      // a kite marks them: one small bird's alarm, then its own call from where it is; called just now, it calls short and low
-      const k = sideK(), again = t - T[17] < 16 && T[17] > 0; T[17] = t; T[16] = 0;
+      const k = sideK(), again = t - T[17] < 16 && T[17] > 0; T[17] = t; T[16] = 0; duck(N.musicD, 0.45, t, 1.3);       // (it is heard because the music gives way, not because it screams)
       play('alarm', t, { g: 0.07, pan: rnd(-0.7, 0.7), lp: 7600, rv: 0.7 });
-      play('mew', t + 0.32, { rate: again ? rnd(0.8, 0.9) : rnd(0.92, 1.1), g: (again ? 0.45 : 1) * (0.18 + 0.18 * far(k.d, 25)), pan: k.pan, lp: Math.min(2700, dull(k.d * 0.5)), rv: 2, cut: again ? 0.8 : 0 });
+      play('mew', t + 0.32, { rate: again ? rnd(0.8, 0.9) : rnd(0.92, 1.1), g: (again ? 0.45 : 1) * (0.1 + 0.11 * far(k.d, 25)), pan: k.pan, lp: Math.min(2500, dull(k.d * 0.5)), rv: 2.6, cut: again ? 0.8 : 0 });
     } else if (code === 11) { T[16] = 0; T[17] = Math.max(T[17], t); duck(N.worldD, 0.45, t, 1.2); }        // it hangs over them: tick() beats its wings
     else if (code === 5) {                        // it dives
       const k = sideK(); duck(N.musicD, 0.55, t, 0.5); play('mew', t, { g: 0.26, rate: 1.12, pan: k.pan, lp: 3200, rv: 0.7, cut: 0.6 }); play('thud', t, { g: 0.42, rate: 0.7 });
-    } else if (code === 6) {                      // it took one, and others fled: all is still for a breath, but for a snap and two hollow notes that rub
+    } else if (code === 6) {                      // it took one, and others fled: all is still for a breath, but for a snap and two notes that sink
       T[1] = 0.4; T[15] = t + 1.35; duck(N.musicD, 0.1, t, 1.1); duck(N.worldD, 0.2, t, 1.1); to(N.stoop.gain, 0, t, 0.03);
-      play('snap', t, { g: 1, spread: 0.3 }); play('strike', t + 0.02, { g: 0.6, lp: 2200 });
-      for (const [k, w, g] of [[1, 0.24, 0.5], [-5, 0.25, 0.24], [0, 0.7, 0.54], [-6, 0.71, 0.32]]) play('wood', t + w, { g, rate: hz(k + 5), pan: 0.15 * (w - 0.5), rv: 0.7, spread: 0 });
+      play('snap', t, { g: 0.6, lp: 3000, spread: 0.3 }); play('strike', t + 0.02, { g: 0.7, lp: 2200 });
+      for (const [k, w, g] of [[3, 0.2, 0.5], [0, 0.62, 0.55]]) play('harp', t + w, { g, rate: hz(k + 2), pan: 0.1, rv: 0.6, spread: 0, cut: 0.95 });
       for (let i = 0; i < Math.min(4, a); i++) play('flutter', t + 0.08 + i * rnd(0.06, 0.12), { g: 0.4, pan: rnd(-0.9, 0.9), rate: rnd(1.2, 1.5), rv: 0.3 });
-    } else if (code === 7 || code === 8) {        // it lost them, or missed: two strokes of its wings, two soft notes from far off, and the oak hums
+    } else if (code === 7 || code === 8) {        // it lost them, or missed: two soft notes from far off, two low ones that rise, and the oak hums
       const k = sideK(); if (code === 8) play('rustle', t, { g: 0.2, lp: 3000, rate: 0.7, rv: 0.2 });
-      for (let i = 0; i < 2; i++) play('whump', t + 0.05 + 0.4 * i, { g: 0.2 - 0.1 * i, pan: k.pan * 0.6, rv: 0.4 }); play('leave', t + 0.15, { g: 0.1, pan: k.pan, lp: 2200, rv: 1.8 }); T[10] = Math.max(T[10], 0.35);
+      play('leave', t + 0.1, { g: 0.06, pan: k.pan, lp: 1900, rv: 2 }); play('wood', t + 0.25, { g: 0.24, rate: rung(0) * 0.5, rv: 0.7, to: N.music, spread: 0 }); play('wood', t + 0.55, { g: 0.24, rate: rung(1) * 0.5, rv: 0.8, to: N.music, spread: 0 }); T[10] = Math.max(T[10], 0.35);
     } else if (code === 10) {                     // nectar: two dewdrops, of the chord, and a bee
       const k = 1 + (Math.random() * 3 | 0), w = rnd(0.13, 0.19); duck(N.worldD, 0.6, t, 0.5);
       play('drop', t, { g: 0.4, rate: rung(k), pan: 0.15, rv: 0.5, spread: 0.2 }); play('drop', t + w, { g: 0.46, rate: rung(k + 1 + (Math.random() * 2 | 0)), pan: -0.15, rv: 0.6, spread: 0.2 });
