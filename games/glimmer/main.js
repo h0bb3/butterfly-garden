@@ -301,10 +301,14 @@ function drawBook() {
   const w = GS[19];
   // (as the box: the pair I read; then a pair I look at from too far off; then one that is near.  While one that waits
   // listens, my flashes are its answer, and the notebook does not ask me to flash at the pair)
-  if (w > 0 && w < 5) s += `<div class="lis" style="color:${SPECIES[w - 1].css}">&#9679; ${NW[w - 1] < 3 ? `listening to the ${SPECIES[w - 1].name} pair` : GS[3] >= 0 ? `the ${SPECIES[w - 1].name} pair says the same three (your flashes now go to the one that waits)` : `the ${SPECIES[w - 1].name} pair says the same three: ask them one of your own`}</div>`;
+  if (w > 0 && w < 5) s += `<div class="lis" style="color:${SPECIES[w - 1].css}">&#9679; ${NW[w - 1] < 3 ? (GS[3] >= 0 ? `the ${SPECIES[w - 1].name} pair talks beside you (your flashes go to the one that waits)` : `listening to the ${SPECIES[w - 1].name} pair`) : GS[3] >= 0 ? `the ${SPECIES[w - 1].name} pair says the same three (your flashes now go to the one that waits)` : `the ${SPECIES[w - 1].name} pair says the same three: ask them one of your own`}</div>`;
   else if (GS[29]) s += `<div class="to">&#9675; the ${SPECIES[GS[29] - 1].name} pair is too far off to read: fly closer</div>`;
-  else if (w > 4) s += `<div class="to">&#9675; the ${SPECIES[w - 5].name} pair is near: look at them</div>`;
-  for (let sp = 0; sp < 5; sp++) {
+  else if (w > 4 && GS[3] < 0) s += `<div class="to">&#9675; the ${SPECIES[w - 5].name} pair is near: look at them</div>`;
+  // the colour that matters now (the one that listens, or the pair I read) is written first, whole; the others after it
+  const f = GS[3] >= 0 ? SPC[GS[3]] : w > 0 ? (w - 1) % 4 : -1;
+  for (let q = f >= 0 ? -1 : 0; q < 5; q++) {
+    const sp = q < 0 ? f : q;
+    if (q >= 0 && sp === f) continue;
     const seen = LOG.filter(e => e[0] === sp && e[5] === 0), asked = LOG.filter(e => e[0] === sp && e[5] === 3).slice(-2), mine = LOG.filter(e => e[0] === sp && e[5] === 1).slice(-1), miss = LOG.filter(e => e[0] === sp && e[5] === 2).slice(-1);
     const lines = seen.concat(asked, mine, miss);
     if (!lines.length) continue;
@@ -313,13 +317,10 @@ function drawBook() {
   }
   if (LOG.length === 0 && !w && !GS[29]) s += '<div class="to">Fly close to two fireflies that talk in a pool of light, and look at them. What they say is written here.</div>';
   html('book', s);
-  // a full notebook is taller than the page: it turns to the colour that matters now (the one that listens, or the pair I read), and the wheel turns it too
-  const b = el('book'), f = GS[3] >= 0 ? SPC[GS[3]] : w > 0 ? (w - 1) % 4 : -1;
-  if (b.scrollHeight > b.clientHeight + 2) {
-    b.classList.add('more');
-    const at = f >= 0 && f !== BOOKAT[0] ? el('bk' + f) : null;
-    if (at) b.scrollTop = Math.max(0, at.offsetTop - 34);
-  } else b.classList.remove('more');
+  // a full notebook is taller than the page: when the colour that matters changes it is turned back to its top, and the wheel turns it
+  const b = el('book');
+  b.classList.toggle('more', b.scrollHeight > b.clientHeight + 2);
+  if (f !== BOOKAT[0]) b.scrollTop = 0;
   BOOKAT[0] = f;
 }
 const WHERE = ['', '', '', 'above you', 'below you', 'behind you', 'to your right', 'to your left'];
@@ -372,6 +373,15 @@ function ask(c) {
   }
   ASK[0] = GS[7]; ASK[1] = GS[6]; ASK[2] = c; GS[24] = 1;
 }
+// The keys: all of them until the first one flies with me, then only those I use all night (H: all of them again),
+// so that they do not lie over the ones that fly with me.
+const KEYS = new Int8Array([-1]);
+function keysNow(small) {
+  if (!GS[9] || KEYS[0] === small) return;
+  KEYS[0] = small;
+  html('keys', small ? '<b>J</b> short &nbsp; <b>K</b> long &nbsp; <b>Tab</b> notebook &nbsp; <b>H</b> all keys'
+    : '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>P</b> pause &nbsp; <b>M</b> sound &nbsp; <b>&minus; +</b> volume &nbsp; <b>H</b> fewer keys');
+}
 function toggleBook() { if (!GS[9]) return; const b = el('book'); b.style.display = b.style.display === 'none' ? '' : 'none'; BOOKAT[0] = -2; GS[8] |= 2; }      // (opened again, it turns to what matters now)
 const BEST = { score: 0, stars: 0, time: 0 };
 try {
@@ -380,7 +390,7 @@ try {
 } catch (e) { /* no storage, or something else's: the best is kept for this visit only */ }
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 // the stars of a night that is over, or those still within reach
-function starsNow() { const n = GS[1], m = GS[2]; return GS[5] ? (GS[13] && n === TOTAL && m === 0 ? 3 : GS[13] && n >= TOTAL - 2 ? 2 : n > 0 ? 1 : 0) : m === 0 && GS[12] === 0 ? 3 : GS[12] <= 2 ? 2 : 1; }
+function starsNow() { const n = GS[1], m = GS[2] - GS[30]; return GS[5] ? (GS[13] && n === TOTAL && m === 0 ? 3 : GS[13] && n >= TOTAL - 2 ? 2 : n > 0 ? 1 : 0) : m === 0 && GS[12] === 0 ? 3 : GS[12] <= 2 ? 2 : 1; }
 // The plain tongues I have answered a lone one in, over all my nights (bits 1 to 7), kept like the best night.
 const KNOWN = new Int32Array(1);
 try { KNOWN[0] = (+localStorage.getItem('glimmer.tongues') | 0) & 254; } catch (e) { /* kept for this visit only */ }
@@ -410,7 +420,7 @@ function endScreen() {
   menu(`<h1>${won ? 'Dawn' : 'A grey dawn'}</h1><p>${won ? 'The old one answered you, and the night is over.' : n ? 'The old one fell silent. Its last word is for another night.' : 'The meadow went quiet: no one was left to speak to.'}</p>
 <p class="stars">${stars(st)}</p><p><b>${score} points</b>${better ? ' &nbsp;·&nbsp; <span class="new">your best night</span>' : ''}</p>
 <table><tr><td>${n} of ${TOTAL} fireflies</td><td>+${n * 100}</td></tr><tr><td>the old one's answer</td><td>${won ? '+' + old : '0'}</td></tr><tr><td>${m} wrong answer${m === 1 ? '' : 's'}</td><td>${m ? '&minus;' + m * 40 : '0'}</td></tr><tr><td>a swift night (${clock(secs)})</td><td>+${swift}</td></tr>${bold ? `<tr><td>${GS[22]} tongue${GS[22] === 1 ? '' : 's'} worked out unseen</td><td>+${bold}</td></tr>` : ''}${eye ? `<tr><td>${GS[25]} call${GS[25] === 1 ? '' : 's'} read off the light</td><td>+${eye}</td></tr>` : ''}</table>
-<p class="sm">${RULE[0] ? `Tonight the green ones answered with <i>${RULE_TEXT[RULE[0]]}</i>, the` : 'Tonight the'} ${SPECIES[1].name} ones answered with <i>${RULE_TEXT[a]}</i>, the ${SPECIES[2].name} ones with <i>${RULE_TEXT[b]}</i>,<br>${vio ? `and the ${SPECIES[3].name} ones in a way of their own, which you found.` : `The ${SPECIES[3].name} ones kept their secret.`} ${NIGHT[0] === 0 ? 'Tomorrow they speak differently, and the old one asks one thing more.' : NIGHT[0] === 1 ? 'Tomorrow not even the green ones will be the same.' : 'Every night from here on is like this one: all tongues new, the old one\'s own a new riddle, and your best night to beat.'}</p>
+<p class="sm">${RULE[0] ? `Tonight the green ones answered with <i>${RULE_TEXT[RULE[0]]}</i>, the` : 'Tonight the'} ${SPECIES[1].name} ones answered with <i>${RULE_TEXT[a]}</i>, the ${SPECIES[2].name} ones with <i>${RULE_TEXT[b]}</i>,<br>${vio ? `and the ${SPECIES[3].name} ones with both, one after the other, which you found: first <i>${RULE_TEXT[(RULE[3] - 10) >> 3]}</i>, then <i>${RULE_TEXT[(RULE[3] - 10) & 7]}</i>.` : `The ${SPECIES[3].name} ones kept their secret.`}${won && NIGHT[0] >= 1 ? ` The old one's own tongue: <i>${RULE_TEXT[(RULE[4] - 10) >> 3]}</i>, then <i>${RULE_TEXT[(RULE[4] - 10) & 7]}</i>.` : ''} ${NIGHT[0] === 0 ? 'Tomorrow they speak differently, and the old one asks one thing more.' : NIGHT[0] === 1 ? 'Tomorrow not even the green ones will be the same.' : 'Every night from here on is like this one: all tongues new, the old one\'s own a new riddle, and your best night to beat.'}</p>
 <p class="sm">The tongues you have learnt, of the seven there are: <b>${knownCount()}</b>${knownCount() === 7 ? ' &nbsp;·&nbsp; you speak every tongue of the meadow' : ''}<br><span class="tg">${book}</span></p>${better ? '' : bestLine()}
 <p class="go">Press <kbd>Enter</kbd> or <kbd>R</kbd> for another night</p>`);
 }
@@ -610,18 +620,20 @@ const game = {
           } else {
             ROLE[tg] = FOLLOWER; GS[1]++; left--;
             const unseen = !(GS[14] & (1 << sp)) && !(GS[27] & (1 << sp)) ? 1 : 0;
-            if (unseen) { GS[21] |= 1 << sp; GS[22]++; if (!eye) sting(8, sp, 0); }
+            const relit = unseen && GS[2] > GS[30] ? 1 : 0;         // a tongue worked out unseen lights a star again that a wrong answer put out
+            if (unseen) { GS[21] |= 1 << sp; GS[22]++; GS[30] += relit; if (!eye) sting(8, sp, 0); }
+            if (GS[1] === 1) keysNow(1);
             GS[14] |= 1 << sp;
             humNow();
             if (left === 0) { hint(eye + 'No one calls alone any more. Something bright has woken under the oak.'); for (let i = 0; i < NP; i++) if (ROLE[i] === ELDER) { elderCall(i); NEXT[i] = t + 3; sound(3, i, ctx); } }
             else if (GS[1] === 1 && NIGHT[0] === 0) hint(eye + 'It flies with you now. The other colours answer in other ways: watch a pair of that colour first. And from here on a call is in the light alone: only the second time is it written down for you.');
-            else if (unseen) hint(`${eye}It flies with you, and you never watched the ${SPECIES[sp].name} ones talk: worked out unseen. ${left} still call${left === 1 ? 's' : ''} alone.`);
+            else if (unseen) hint(`${eye}It flies with you, and you never watched the ${SPECIES[sp].name} ones talk: worked out unseen${relit ? ', and a star is lit again' : ''}. ${left} still call${left === 1 ? 's' : ''} alone.`);
             else hint(`${eye}It flies with you. ${left} still call${left === 1 ? 's' : ''} alone in the dark.`);
           }
         } else {
           GS[2]++; WRONG[tg]++;
           sound(1, tg, ctx);
-          if (WRONG[tg] < 3) hint(WRONG[tg] === 2 ? 'Wrong again, and it turns dark. One more wrong answer and it will fly off.' : (GS[2] === 1 ? 'It turns dark for a moment: that was not its answer, and one of your three stars goes out. It will call again.' : 'It turns dark for a moment: that was not its answer. It will call again.'));
+          if (WRONG[tg] < 3) hint(WRONG[tg] === 2 ? 'Wrong again, and it turns dark. One more wrong answer and it will fly off.' : (GS[2] - GS[30] === 1 ? 'It turns dark for a moment: that was not its answer, and one of your three stars goes out (a tongue worked out unseen lights it again). It will call again.' : 'It turns dark for a moment: that was not its answer. It will call again.'));
           else if (ROLE[tg] === ELDER) { GS[5] = 1; GS[8] |= 4; GT[2] = t; ctx.NS[1] = 0; NEXT[tg] = 1e9; hum(0, 0, 0, 0); sting(5, 0, 0); hint('The old one falls silent. Dawn comes without its answer.'); }
           else {
             sound(2, tg, ctx);
@@ -654,7 +666,7 @@ const game = {
       const dx = POS[j] - cam[0], dz = POS[j + 2] - cam[2], dd = dx * dx + dz * dz;
       if (role === CALLER) {                         // a pair starts to talk when I arrive, and says so when I am too far to read it
         const hx = HOME[j] - cam[0], hy = HOME[j + 1] - cam[1], hz = HOME[j + 2] - cam[2], near = hx * hx + hy * hy + hz * hz < 196 ? 1 : 0;
-        if (near && !NEAR[i]) { if (NEXT[i] < 1e8 && NEXT[i] > t + 0.7 && NEXT[MATE[i]] > 1e8) NEXT[i] = Math.max(t + 0.7, Math.max(UE[i], UE[MATE[i]]) + 0.5); if (GS[0] && !(GS[14] & (1 << sp))) once(8 + sp, `Two ${SPECIES[sp].name} ones talk here. Fly close and look at them, and your notebook reads what they say.`); }
+        if (near && !NEAR[i]) { if (NEXT[i] < 1e8 && NEXT[i] > t + 0.7 && NEXT[MATE[i]] > 1e8) NEXT[i] = Math.max(t + 0.7, Math.max(UE[i], UE[MATE[i]]) + 0.5); if (GS[0] && NIGHT[0] === 0 && !(GS[14] & (1 << sp))) once(8 + sp, `Two ${SPECIES[sp].name} ones talk here. Fly close and look at them, and your notebook reads what they say.`); }
         NEAR[i] = near;
         const m = MATE[i] * 3, mx = (HOME[j] + HOME[m]) * 0.5 - cam[0], my = (HOME[j + 1] + HOME[m + 1]) * 0.5 - cam[1], mz = (HOME[j + 2] + HOME[m + 2]) * 0.5 - cam[2];
         const zc = mx * fx + my * fy + mz * fz;
@@ -799,7 +811,7 @@ const game = {
     EVN[0] = 0; HELD.fill(0); GS[9] = 1; GS[8] = 7;
     window.BG.game = { GS, GT, ROLE, SPC, POS, HOME, CB, CL, RULE, LOG, SEED, NW, ASK, EX, rule, R2, sound: { into, phrase, sting, hum, QUIET }, fn: { control: game.control, flyStep, rehearse }, now: () => GT[7], tick: () => TICK[0], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
     el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(); text('clk', '0:00');
-    html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>P</b> pause &nbsp; <b>M</b> sound &nbsp; <b>&minus; +</b> volume');
+    keysNow(NIGHT[0] > 0 ? 1 : 0);
     title();
   },
 };
@@ -811,6 +823,11 @@ if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)'
   el('menu').addEventListener('click', () => { if (EVN[0] < 64) EVQ[EVN[0]++] = 9; el('c').requestPointerLock(); });
   addEventListener('keydown', e => { if (e.code === 'Enter' && !document.pointerLockElement) el('c').requestPointerLock(); });
   addEventListener('wheel', e => { el('book').scrollTop += e.deltaMode ? e.deltaY * 18 : e.deltaY; }, { passive: true });      // a full notebook is turned with the wheel
+  addEventListener('keydown', e => {             // H: all the keys, or the few; M is the meadow's own switch, and the page says what it did
+    if (e.repeat || !GS[9]) return;
+    if (e.code === 'KeyH') keysNow(KEYS[0] ? 0 : 1);
+    if (e.code === 'KeyM') setTimeout(() => { const on = setVolume(0); if (on >= 0) hint(on ? 'Sound on.' : 'Sound off (M turns it on again).'); }, 60);
+  });
   QUIET[0] = 1;
   start([createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers, createFauna, createClouds, createVolumetric, createParticles,
     ctx => { try { return createAudio(ctx); } catch (e) { return null; } },      // (a browser that refuses localStorage throws there: the night is silent then, and the page starts)

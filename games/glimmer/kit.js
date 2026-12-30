@@ -71,10 +71,10 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
   const f = frozen ? 0 : HELD[0] - HELD[1], s = frozen ? 0 : HELD[3] - HELD[2], u = frozen ? 0 : HELD[4] - HELD[5];
   const dx = cp * sy * f + cy * s, dy = sp * f + u, dz = -cp * cy * f + sy * s;
   const l = Math.sqrt(dx * dx + dy * dy + dz * dz), v = SPD[HELD[6] ? 1 : 0] / (l > 1 ? l : 1);       // (no branch for standing still or for Shift: the warm-up holds no key, and a load V8 has not seen there throws the code away at the first key press)
-  const k = 1 - Math.exp(-dt * 6);
+  const k = 1 - Math.exp(-dt * (11 - 5 * Math.min(1, l)));      // (with no key held I stop sooner than I start: I do not glide past the one I came for)
   cam[5] += (dx * v - cam[5]) * k; cam[6] += (dy * v - cam[6]) * k; cam[7] += (dz * v - cam[7]) * k;
   const over = cam[1] - FLR[1], sink = -(over > 0 ? over : 0) * 5 - 0.02;      // the fastest I may sink, so near the floor
-  const lift = over > 0.7 ? 0 : over < 0 ? 1 : (1 - over / 0.7) * (1 - over / 0.7), f0 = FLR[1];     // and how much of the floor's rise I take with me, so near it
+  const lift = Math.min(1, Math.max(0, (6 - over) / 4.5)), f0 = FLR[1];     // and how much of the floor's rise and fall I take with me: all of it under a metre and a half, none above six
   cam[6] = cam[6] > sink ? cam[6] : sink;       // (the speed I am not allowed is not kept either: Q lifts me at once, and one that waits does not take me for flying)
   let x = cam[0] + cam[5] * dt, y = cam[1] + cam[6] * dt, z = cam[2] + cam[7] * dt;
   let r = Math.sqrt(x * x + z * z);
@@ -94,7 +94,7 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
   const raw = (HQ[2] > ahead ? HQ[2] : ahead) + CLEAR, kf = 1 - Math.exp(-dt * 14);
   const far = raw - FLR[1], jump = far > 1.5 || far < -1.5 ? 1 : 0;      // set down somewhere else (a new night, the rehearsal): the floor is there at once
   FLR[0] += (raw - FLR[0]) * (jump ? 1 : kf); FLR[1] += (FLR[0] - FLR[1]) * (jump ? 1 : kf);
-  const floor = FLR[1], rise = jump || floor < f0 ? 0 : (floor - f0) * lift;       // over the grass: level flight follows the ground
+  const floor = FLR[1], rise = jump ? 0 : (floor - f0) * lift;       // low over the grass, level flight follows the ground, up a slope and down it (I used to sail out over a hollow, and over the one that waited in it)
   y += rise;
   const hard = HQ[2] + 0.45;                      // (the soft floor lags the ground a little: never into it)
   y = y < floor ? floor : y;
