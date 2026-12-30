@@ -100,6 +100,7 @@ Times are Swedish time (CET).
 | 06:01 | Meadow Lens, round 10, on the version where the shutter keeps the display's word: 7 for fun, for "would play again", for controls and for clarity, 9 for the meadow. |
 | 06:02 | The cards on the landing page get the builders' own pictures. |
 | 06:05 | Meadow Lens 9.3, the final version, is live. |
+| 06:28 | Glimmer's builder holds back a last fix that is finished but not proven: the third version stands. All three games are in their final versions. |
 
 ## The pitches
 
@@ -857,7 +858,7 @@ And a find of another kind, in the builder's words the most important of the nig
 
 Three GPT reviewers read the code in eight rounds in all; every finding is closed but one, which is about the warm-up and never about play.
 
-The builder's own account of where it ended: "would play again" reached 7 once, in round 3, and was otherwise 6. What round 4 called major is mended in the published version, and round 5 no longer names it. Round 5's own major fault, that three examples can fit two rules, is being mended in a small last version, to be published only if everything is green in time.
+The builder's own account of where it ended: "would play again" reached 7 once, in round 3, and was otherwise 6. What round 4 called major is mended in the published version, and round 5 no longer names it. Round 5's own major fault, that three examples can fit two rules, was mended on a branch in the last half hour: of 6,000 generated nights none is left open, against 415 in the published version. It was not published. One of the builder's own measurements came out red on three of eight tries, the builder did not know why, and the rule for the last hour was that only what is green and reviewed goes out. The third version stands.
 
 What the builder thinks came out best: "that the language can be worked out: violet is the other two's rules one after the other, so whoever has understood that can answer a colour they have never heard, and that moment ('worked out unseen') is what all five critics call the best in the game."
 
@@ -885,7 +886,7 @@ What the builder thinks came out best: "that the language can be worked out: vio
 | Fun, first round → last | 7 → 7 (8 once) | 6 → 7 | 5 → 7 |
 | Use of the meadow, first round → last | 4 → 7 | 8 → 9 | 5 → 7 |
 | Code read by | GPT-6.3 Astra, eight rounds | Claude Opus 5.6 | GPT-6.3 Astra, then Gemini 4 Neon |
-| Left, by the last critic | three examples can fit two rules; flowers and animals play no part | the lock can jump as you click; butterflies leave before you find them | the swarm is hard to see among the flowers; the keys turn wide; the homecoming is short |
+| Left, by the last critic | three examples can fit two rules (mended, not yet published); flowers and animals play no part | the lock can jump as you click; butterflies leave before you find them | the swarm is hard to see among the flowers; the keys turn wide; the homecoming is short |
 
 The goal for the rounds was a 7 for "would play again". Meadow Lens reached it and held it for three rounds. Glimmer reached it once and was otherwise at 6. Kaleidoscope went from 4 to 6 and stopped there when the time ran out.
 
