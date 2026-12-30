@@ -6,7 +6,7 @@ const src = fs.readFileSync('games/glimmer/main.js', 'utf8');
 const a = src.indexOf('const Q = new URLSearchParams'), b = src.indexOf('const game = {');
 const body = src.slice(a, b);
 const { rng } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync('games/glimmer/kit.js', 'utf8').match(/export function rng[\s\S]*?\n}/)[0]));
-let bad = 0, maxLen = 0, soft = 0; const hist = {};
+let bad = 0, maxLen = 0, soft = 0, open = 0, sorted = 0; const hist = {};
 for (let seed = 1; seed <= 6000; seed++) {
   const night = seed > 3000 ? 2 : 0;                 // the second half as third nights: the green ones have a tongue too, the old one its own
   const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document', 'hush',
@@ -21,6 +21,17 @@ for (let seed = 1; seed <= 6000; seed++) {
       const fits = [];
       for (let o = 0; o < 8; o++) { let ok = true; for (let k = 0; k < 3; k++) if (ans(o, g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1]) !== ans(g.RULE[sp], g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1])) ok = false; if (ok) fits.push(o); }
       const plain = g.RULE[sp] < 10;
+      // no other two tongues in a row explain a violet pair either, unless they are the same tongue in other words
+      if (!plain) for (let x = 1; x < 8; x++) for (let y = 1; y < 8; y++) {
+        const o = 10 + x * 8 + y;
+        if (x === y || o === g.RULE[sp]) continue;
+        let ok = true, twin = true;
+        for (let k = 0; k < 3; k++) if (ans(o, g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1]) !== ans(g.RULE[sp], g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1])) ok = false;
+        if (ok) { for (let len = 3; len <= 5 && twin; len++) for (let b = 0; b < 1 << len; b++) if (ans(o, b, len) !== ans(g.RULE[sp], b, len)) { twin = false; break; } }
+        if (ok && !twin) { open++; if (open < 6) console.log('seed', seed, 'violet', g.RULE[sp], 'examples also fit', o); }
+      }
+      // the two examples of four flashes are mixed calls (short and long both ways), so that "backwards" is not "the longs first"
+      for (let k = 1; k < 3; k++) { const b = g.EX[i * 6 + k * 2]; let up = 0, down = 0; for (let j = 1; j < 4; j++) { const p = (b >> (j - 1)) & 1, q = (b >> j) & 1; if (p < q) up = 1; if (p > q) down = 1; } if (!(up && down)) { sorted++; if (sorted < 6) console.log('seed', seed, 'species', sp, 'an example that is sorted', b.toString(2)); } }
       if (plain && (fits.length !== 1 || fits[0] !== g.RULE[sp])) { bad++; if (bad < 8) console.log('seed', seed, 'species', sp, 'rule', g.RULE[sp], 'also explained by', fits); }
       if (!plain && fits.length) { bad++; if (bad < 8) console.log('seed', seed, 'violet', g.RULE[sp], 'is the same as plain', fits); }
       for (let k = 0; k < 3; k++) { g.rule(g.RULE[sp], g.EX[i * 6 + k * 2], g.EX[i * 6 + k * 2 + 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] < 1) { bad++; console.log('empty answer', seed); } }
@@ -50,5 +61,7 @@ for (let seed = 1; seed <= 601; seed++) {
     if (new Set(now).size !== now.length) { bad++; console.log('seed', first, 'two colours with one tongue'); }
   }
 }
+console.log('violet pairs whose examples fit another two tongues:', open, ' examples that are sorted calls:', sorted);
+if (open > 60 || sorted > 60) bad++;       // (allowed for one night in a hundred: the choice gives way after 200 and 400 tries)
 console.log('nights 6000, problems', bad,  'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
 if (bad) process.exitCode = 1;
