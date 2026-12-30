@@ -694,6 +694,7 @@ function warm(cam, ctx) {
   if (n % 71 === 0) { S[4] = n & 1 ? 46 : 3; BEST = n & 2 ? 1 : 1000000000; }         // and the swarm at the oak in bloom, and not
   if (n % 41 === 40) stage(n / 41 | 0);
   W[0] = n === 1967 ? 4 : n % 41 === 40 && n & 1 ? 1 : n % 11 - 1; if (n % 41 > 38) W[5] = n & 64 || n === 1967 ? 0 : 0.01; if (n % 73 === 0) W[16] = 0; MASK = n & 128 ? 1023 : 0; ROUNDS = n >> 8 & 3; if (n % 83 === 0) { S[4] = 0; S[11] = 30; }      // each wish in turn, granted, and a new one
+  if (n % 187 === 0) { S[4] = 115; S[3] = 0; W[0] = -1; }     // and all home, no wish left
   warmView(n);
   if (S[1] <= 0) S[1] = DAY;
   if (n > 1200 && n < 2600) S[1] = DUSK * (n & 64 ? 0.8 : 0.2);         // and a long dusk: the light between day and night

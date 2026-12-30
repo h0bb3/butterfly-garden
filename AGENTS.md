@@ -44,7 +44,9 @@ Butterfly Meadow is Tobias Olsson's own public project. `README.md` has the stat
 - The game's sound is made in `games/kaleidoscope/voices.js` (each sound, synthesised as the page loads) and mixed in `sound.js`. `python games/kaleidoscope/listen.py --out <folder>` flies the game, records what the sound was told and renders it to a WAV with a list of events. The aim is about -18 LUFS and a true peak under -1 dB. Give each event a voice of its own: a listener who did not see the game took a kite that gave up for a new attack, and nectar for a toy whistle.
 - Gemini in Antigravity can listen to an mp3 with its file tool, and tells with time stamps what it heard. Ask it first whether it can hear, let it listen before it reads the list of events, and do not let it judge from spectrograms. Its ear does not replace the owner's.
 - A rule that rewards the state "a kite is after them" has to read it before the frame's other rules: the homecoming empties the group, and with it the hunt, in the same frame. The wish for it could never be granted, and a player tried six times.
-- Anything that gives daylight in Kaleidoscope needs a ceiling (a wish once a round, no light for a homecoming after 110), or a good player's round never ends.
+- Anything that gives daylight in Kaleidoscope needs a ceiling (each wish once a round and less light for each, no light for a homecoming after 110), or a good player's round never ends.
+- What the warm-up has not run can be read off, not guessed: start `Profiler.startPreciseCoverage` (detailed) before the page loads and take it at `BG.ready`; every range with count 0 inside a per-frame function is a turn that costs a frame in play.
+- To let something shine through the grass, draw it with `depthCompare: 'less'` (depth is reversed) and place the quad before the thing itself, or its own body counts as what hides it.
 
 ## Publishing
 

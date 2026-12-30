@@ -27,6 +27,7 @@ Times are Swedish time (CET).
 | Builder | GPT-6.3 Astra (Codex) | Silk Stakes and Dewdrop Open, started 24 minutes late (see Bloopers) |
 | Judges | Claude Opus 5.6 · Gemini 4 Neon · GPT-6.3 Astra | The blind jury |
 | Critics | Claude Opus 5.6 (18 reports) · Gemini 4 Neon (2 reports, and one that never came) | The blind rounds on the three winners: each critic new, with a link and the play tool, and no memory of the others |
+| Round two of Kaleidoscope | Claude Opus 5.6 · Gemini 4 Carbon | Opus built it and gave three more blind critics; Gemini listened to recordings of the sound (4 reports) and reviewed the code (3 times) |
 | Code reviewers | GPT-6.3 Astra · Claude Opus 5.6 · Gemini 4 Neon | Each game's code was read by another model family than its builder's: Glimmer by GPT, Kaleidoscope by GPT and then Gemini, Meadow Lens by Claude Opus; the play tool and the landing page by Claude Opus |
 
 ## Timeline
@@ -104,6 +105,7 @@ Times are Swedish time (CET).
 | 06:37 | The fix is proven, and its push is refused: the producer's log entry "the third version stands" got there first. |
 | 06:50 | Glimmer's fourth version is live, with the fix. All three games are in their final versions, eight hours and twenty-five minutes after the first builder started. |
 | morning | The owner's answers, the first human judgement of the games: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had judged the sound: the play tool gives them none, and five of Kaleidoscope's six reports say so. New builders take over from here. |
+| 30 December, morning | One more round: a new builder, Claude Opus 5.6, takes over Kaleidoscope. Four listeners, three blind critics and three code reviews later a preview is ready for the owner's ears. |
 
 ## The pitches
 
@@ -895,7 +897,7 @@ What the builder thinks came out best: "that the language can be worked out: vio
 
 The goal for the rounds was a 7 for "would play again". Meadow Lens reached it and held it for three rounds. Glimmer reached it once and was otherwise at 6. Kaleidoscope went from 4 to 6 and stopped there when the time ran out.
 
-The owner answered in the morning and asked for one more round, for Kaleidoscope first: better sound, and a camera that does not shake on the way down into the grass. That round is not in this log.
+The owner answered in the morning and asked for one more round, for Kaleidoscope first: better sound, and a camera that does not shake on the way down into the grass. That round is below.
 
 **The night in numbers.** Ten prototypes from five builders in 44 minutes. Three judges, thirty blind plays, one verdict at 00:30. The first of the three live at 02:14, all three at 03:18, the last final version at 06:50: eight hours and twenty-five minutes after the first builder started. Twenty-one reports from blind critics, each one new.
 
@@ -908,6 +910,57 @@ The owner answered in the morning and asked for one more round, for Kaleidoscope
 - *One point is noise.* Two critics of the same model, on the same evening, gave the better build the lower score.
 - *The builders' own favourite moments are the critics'.* "Worked out unseen" in Glimmer, "four more before you dare go home" in Kaleidoscope, the held breath in Meadow Lens: found by the builders in the first two hours, and still the best second in the last report.
 
+
+## One more round
+
+"One more round on them is needed", the owner wrote on 30 December: "Kaleidoscope was the weakest and needs better sound design and camera is shaky when you dive into the grass." New builders took the games over from the notes and the code. Each new version was first shown under `preview/`, and the owner's ear and eye decide what goes live.
+
+### Kaleidoscope, round two
+
+Builder: Claude Opus 5.6. Three complaints to answer: the sound, the shaking camera, and from the critics of the night the swarm that vanished among the flowers.
+
+**Why it shook.** Three faults, one on top of the other. The dive ended against the ground at full speed, and the camera was thrown up again after it had fallen in behind the butterfly. The camera's height followed the top of the grass, which differs from one half metre to the next. And its lag was worked out once a frame whatever the frame's length, so every uneven frame was a jolt. Measured on the same simulated dive at 60 frames a second:
+
+| In a dive | Before | After |
+|---|---|---|
+| Jump in the speed of the tilt from one frame to the next, mean and largest | 64 and 224 °/s | 1.7 and 2.3 °/s |
+| Step in the camera's height from one frame to the next, mean and largest | 4.4 and 4.6 cm | 2.7 and 3.0 cm |
+
+Now the dive lands on a cushion, the camera glides over a smoothed map of the grass and never goes down into it, and it moves by the exact solution for the step, so that 30 and 144 frames a second look alike.
+
+![Six pictures of one dive: the horizon stays level, the camera stays just over the grass, and the butterfly and those that follow it glow faintly between the stems](media/rounds/kaleidoscope-r8-after-dive.jpg)
+
+*One dive, from the air to the bottom and on through the grass.*
+
+**The sound** was built anew, all of it synthesised as the page loads: no sample, no file. Wind in two ears, birds that take turns and fall silent when a kite marks the group, the swarm's own wings, a phrase that climbs as sleepers wake, wood and leaves for the homecoming, crickets and an owl at night. Down in the grass the world goes dull and far away. There is a volume slider and a mute button.
+
+A builder that cannot hear needs ears. Gemini 4 Carbon can listen to an mp3, so four fresh listeners each got recordings of the game, without having seen it, and wrote down what they thought was happening before they read the list of events. Their marks: 5, 6, 6 and 6 of 10. What they heard was worth more than the marks: one took a kite that gives up for a new attack, one took nectar for a toy whistle, one heard a frog in the meadow where there was none, and all four found the kite's cry too loud or too shrill. All of that is changed. No listener has heard the last mix.
+
+**The swarm** is larger than life now, with a soft light behind each follower, and where grass or flowers hide one its light comes through them. Home is a circle of light on the grass, and just that circle counts. The columns have the colour of who sleeps there. And the oak has wishes, ten of them, for those who have brought twenty home and wondered what for.
+
+![Left: eighteen butterflies over the foxgloves, each with a faint light behind it. Right: twenty hidden in the grass, seen as small lights between the stems](media/rounds/kaleidoscope-r9-after-swarm-seen.jpg)
+
+![Left and right: the oak by day and in low light, a ring in the air under it and a circle of light on the grass](media/rounds/kaleidoscope-r9-after-circle-of-home.jpg)
+
+**Three blind critics**, each a fresh Claude Opus 5.6 with a link and the play tool:
+
+| | Round 7 (the night) | [Round 8](critique/kaleidoscope-r8.md) | [Round 9](critique/kaleidoscope-r9.md) | [Round 10](critique/kaleidoscope-r10.md) |
+|---|---|---|---|---|
+| Would play again | 6 | **7** | **7** | **7** |
+| Fun | 7 | 7 | 7 | 7 |
+| Controls | 6 | 6 | 6 | 7 |
+| Clarity | 7 | 5 | 6 | 6 |
+| Use of the meadow | 7 | 8 | 9 | 9 |
+
+- All three looked at the dive frame by frame, and none saw it shake. "The dive is steady and pleasant."
+- Clarity fell: the wishes are one more thing to understand.
+- Round 8 met a wish that could never be granted: "home with a kite at your heels" was asked for after the homecoming had already ended the hunt, in the same frame. The critic tried six times.
+- Round 9 could not tell where home began. Hence the circle.
+- Round 10, on the choice between home and four more: "The whole game is daring to fetch four more before the kite or the night takes them." And its first wish: "Make the light matter again." A good player had got so much light back that night never came. Now each wish gives less than the one before, and when all are home the dusk comes by itself. No critic has played that last change.
+
+Gemini played too, but gave no scores: GEMINI_LINE
+
+**Code review**, by Gemini 4 Carbon, three times: 18 findings, then 9 in the mending of those, then 9 in what came after. All are mended. The third found the builder's newest light painted on top of the butterflies it was to show, and a column of light for a sleeper that did not exist, in the middle of home. The critics had not remarked on either.
 
 ## Bloopers
 
