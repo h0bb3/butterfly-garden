@@ -4,7 +4,7 @@
 
 Two whole rolls, to the last frame and the journal, plus the first seconds of a third.
 Roll 1: 6,310 points, rank S, 6/6 assignments, 11 species. Roll 2: 4,266 points, rank A, 6/6, 8 species.
-Numbers in brackets are pictures in `/home/hobbe/jobb/t1524-kritik/meadow-lens-r12-opus/shots/` on mira.
+Numbers in brackets are my pictures.
 
 **How far to trust this**
 - The page stood still while I thought. That helped me most with anything on a clock: "stays 6s", the flying Swallowtail, the dragonfly, the swallow, finding a small butterfly in a still picture. A real player would have missed several of these, so my scores are higher than a beginner's.
