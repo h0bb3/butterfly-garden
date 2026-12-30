@@ -6,6 +6,7 @@
 //   4. Wildlife-First Economy with apples-to-apples upgrades & repeat-species payout consistency.
 import { DEG } from '../../src/core/math.js';
 import { WORLD, ROCKS, SUN_DIR } from '../../src/core/world.js';
+import { N_FAUNA, BEACON_START, BEACON_END } from './verifier.js';
 
 const FILM_SIZE = 12;
 const FOCAL_MIN = 28, FOCAL_MAX = 180;
@@ -183,9 +184,9 @@ export async function createMeadowLensGame(ctx) {
   let uvOn = false, nightOn = false, helpOpen = false;
   let shutterCd = 0, polaroidTimer = 0, focusAfterShot = false, toastTimer = 0, toastPrio = 0, spookMsgTimer = 0;
   let lastLockId = null, liveStickyId = null, manualTargetId = null, manualTargetTimer = 0;
-  let prevTrackedId = null, prevTrackedPerched = false, prevTrackedName = '';
-  let lastHudEval = null, journalTimer = 0;
+  let lastHudEval = null, journalTimer = 0, lightboxOpen = false;
   let lastCompassT = -1, lastCompassHtml = '', lastDistTxt = '';
+  const prevPerched = new Uint8Array(40);
   let vigCacheW = 0, vigCacheH = 0, vigCacheA = -1, vigGrad = null;
   let moveSpeed = 0;
 
@@ -239,6 +240,13 @@ export async function createMeadowLensGame(ctx) {
     $('aNext').innerHTML = next
       ? `<b>${next.title}</b> — <span>${next.desc}</span>`
       : `<b style="color:#8ae09c">All 6 Assignments Complete!</b> — <span>Chase S+ wildlife portraits</span>`;
+    const chips = $('aChips');
+    if (chips) {
+      chips.innerHTML = activeAssignments.map(a => {
+        const done = doneMap.has(a.id);
+        return `<span class="achip${done ? ' done' : ''}" title="${a.desc}">${done ? '✓' : '○'} ${a.title}</span>`;
+      }).join('');
+    }
   }
   renderAssignments();
 
@@ -305,14 +313,14 @@ export async function createMeadowLensGame(ctx) {
   function computeRankInfo() {
     if (!shots.length) return { label: '—', detail: 'Take exposures to earn an Expedition Rank' };
     const sp = seenSpecies.size, as = doneMap.size, sc = totalScore;
-    if (as >= 6 && sp >= 7 && sc >= 7400) {
+    if (as >= 6 && sp >= 8 && sc >= 8200) {
       return { label: 'S+ MASTER NATURALIST', detail: `Earned with ${as}/6 assignments · ${sp} species · ${sc.toLocaleString()} pts` };
     }
-    if (as >= 5 && sp >= 6 && sc >= 5600) {
-      return { label: 'S FIELD PHOTOGRAPHER', detail: `Rank S (${as}/6 tasks, ${sp} species, ${sc.toLocaleString()} pts) · Next S+: 6/6 tasks, 7+ species, 7,400+ pts` };
+    if (as >= 5 && sp >= 6 && sc >= 5800) {
+      return { label: 'S FIELD PHOTOGRAPHER', detail: `Rank S (${as}/6 tasks, ${sp} species, ${sc.toLocaleString()} pts) · Next S+: 6/6 tasks, 8+ species, 8,200+ pts` };
     }
     if (as >= 3 && sp >= 4 && sc >= 4000) {
-      return { label: 'A WILDLIFE SCOUT', detail: `Rank A (${as}/6 tasks, ${sp} species, ${sc.toLocaleString()} pts) · Next S: 5+ tasks, 6+ species, 5,600+ pts` };
+      return { label: 'A WILDLIFE SCOUT', detail: `Rank A (${as}/6 tasks, ${sp} species, ${sc.toLocaleString()} pts) · Next S: 5+ tasks, 6+ species, 5,800+ pts` };
     }
     if (sp >= 2 && sc >= 1800) {
       return { label: 'B MEADOW EXPLORER', detail: `Rank B (${sp} species, ${sc.toLocaleString()} pts) · Next A: 3+ tasks, 4+ species, 4,000+ pts` };
@@ -320,9 +328,23 @@ export async function createMeadowLensGame(ctx) {
     return { label: 'C APPRENTICE', detail: `Rank C (${as}/6 tasks, ${sp} species) · Next B: 2+ species & 1,800+ pts` };
   }
 
+  function openLightbox(open) {
+    lightboxOpen = !!open;
+    const lb = $('lightbox');
+    if (!lb) return;
+    if (lightboxOpen) {
+      const s = shots[selectedShotIdx];
+      if (!s) { lightboxOpen = false; return; }
+      $('lbImg').src = showPins ? s.imgPinned : s.imgRaw;
+      $('lbCap').textContent = `#${selectedShotIdx + 1} ${s.title} [${s.grade}] · ${s.metaLine}`;
+    }
+    lb.classList.toggle('open', lightboxOpen);
+  }
+
   function openJournal(open) {
     if (open && window.BG && window.BG.error) return;
     if (journalTimer) { clearTimeout(journalTimer); journalTimer = 0; }
+    if (!open && lightboxOpen) openLightbox(false);
     journalOpen = open;
     $('journal').classList.toggle('open', open);
     if (open) {
@@ -334,22 +356,22 @@ export async function createMeadowLensGame(ctx) {
   }
 
   function positionNearButterfly(seedOffset = 0) {
-    // Pick a calm perched butterfly with >= 7s remaining sit time (state >= 8.0) on our 11-19s perch schedule!
+    // Pick a calm perched butterfly with >= 9s remaining sit time (state >= 10.0) on our 11-19s perch schedule!
     const calm = [], anyPerched = [];
     for (let i = 5; i < 40; i++) {
       const b = verifier.subjects[i];
       const r = Math.hypot(b.x, b.z);
       if (b.state >= 1.0 && r > 9 && r < 56) {
         anyPerched.push(b);
-        if (b.state >= 8.0) calm.push(b);
+        if (b.state >= 10.0) calm.push(b);
       }
     }
     const pool = calm.length ? calm : anyPerched;
     const target = pool.length ? pool[seedOffset % pool.length] : verifier.subjects[5 + (seedOffset % 30)];
     if (!target) return;
     const ang = Math.atan2(target.z, target.x) + 2.5;
-    // Spawn calmly OUTSIDE the 4.8m upright scare radius with a clean sightline!
-    const dist = 5.4;
+    // Spawn just outside the 4.8m upright scare radius with a clean sightline for an immediate tense stalk!
+    const dist = 4.95;
     const cx = target.x + Math.cos(ang) * dist, cz = target.z + Math.sin(ang) * dist;
     const cy = Math.max(ctx.heightAt(cx, cz) + 1.38, target.y + 0.32);
     ctx.cam[0] = cx; ctx.cam[1] = cy; ctx.cam[2] = cz;
@@ -381,7 +403,7 @@ export async function createMeadowLensGame(ctx) {
     crouch = false; focusing = false; breath = 1; crouchCompTimer = 0;
     uvOn = false; ctx.setSenseTarget(0); updatePills();
     manualTargetId = null; manualTargetTimer = 0; liveStickyId = null; lastHudEval = null;
-    prevTrackedId = null; prevTrackedPerched = false;
+    prevPerched.fill(0);
     polaroidTimer = 0;
     $('polaroid').classList.remove('show');
     focal = targetFocal = 105;
@@ -503,7 +525,7 @@ export async function createMeadowLensGame(ctx) {
     else if (primary.compThird) {
       const cp = !isWildlife ? 55 : primary.isDistant ? 40 : primary.isMid ? 90 : 150;
       items.push({ label: `Rule of Thirds +${cp}`, pts: cp, hi: !primary.isDistant });
-    } else if (primary.dc < 0.11) {
+    } else if (primary.dc < 0.075) {
       const cp = !isWildlife ? 45 : primary.isDistant ? 30 : primary.isMid ? 80 : 120;
       items.push({ label: `Centered Frame +${cp}`, pts: cp, hi: !primary.isDistant });
     } else if (primary.dc < 0.28) {
@@ -618,7 +640,7 @@ export async function createMeadowLensGame(ctx) {
         finalGrade = 'DUP';
         status = 'dup';
         finalTags = [
-          { label: `Duplicate Subject (0 pts · Best ${prevIntrinsic})`, warn: true },
+          { label: `Duplicate Subject (0 pts · Need >${prevIntrinsic} base)`, warn: true },
           { label: 'Beat previous framing/stealth for an Upgrade, or find a new subject' },
         ];
       }
@@ -637,87 +659,50 @@ export async function createMeadowLensGame(ctx) {
   function vistaInfo(isNight, useUv, backlight, camPitch) {
     const deepNight = ctx.nightVal() >= 0.85;
     const lookingAtSky = camPitch > 0.18;
-    // Scenery keepsakes stay below real flower/wildlife photos and only award night tags at true night!
-    if (deepNight && lookingAtSky) return { key: 'vista_sky', title: 'Moonlit Sky', score: 220, grade: 'C', tags: [{ label: 'Moonlit Sky +140', hi: true }, { label: 'Starlit Mood +80', hi: true }] };
-    if (deepNight && useUv) return { key: 'vista_uv', title: 'UV Nocturne Vista', score: 220, grade: 'C', tags: [{ label: 'UV Nocturne +140', hi: true }, { label: 'Ultraviolet Mood +80', hi: true }] };
-    if (!isNight && backlight) return { key: 'vista_gold', title: 'Golden Meadow Vista', score: 180, grade: 'C', tags: [{ label: 'Meadow Vista +100' }, { label: 'Golden Light +80', hi: true }] };
-    return { key: 'vista_day', title: isNight ? 'Nocturne Meadow' : 'Meadow Vista', score: 60, grade: 'C', tags: [{ label: `${isNight ? 'Nocturne Meadow' : 'Meadow Vista'} +60` }, { label: 'Tip: Lock a wildlife or flower subject', warn: true }] };
+    // Scenic landscapes earn an honest B once per roll while keeping wildlife portraits kings (800-1600+)!
+    if (deepNight && lookingAtSky) return { key: 'vista_sky', title: 'Moonlit Sky', score: 260, grade: 'B', tags: [{ label: 'Moonlit Sky +180', hi: true }, { label: 'Starlit Mood +80', hi: true }] };
+    if (deepNight && useUv) return { key: 'vista_uv', title: 'UV Nocturne Vista', score: 260, grade: 'B', tags: [{ label: 'UV Nocturne +180', hi: true }, { label: 'Ultraviolet Mood +80', hi: true }] };
+    if (!isNight && backlight) return { key: 'vista_gold', title: 'Golden Meadow Vista', score: 220, grade: 'B', tags: [{ label: 'Meadow Vista +130' }, { label: 'Golden Light +90', hi: true }] };
+    return { key: 'vista_day', title: isNight ? 'Nocturne Meadow' : 'Meadow Vista', score: 80, grade: 'C', tags: [{ label: `${isNight ? 'Nocturne Meadow' : 'Meadow Vista'} +80` }, { label: 'Tip: Lock a wildlife or flower subject', warn: true }] };
   }
 
-  // ---- PIXEL-HONEST, ZERO-LAG SUBJECT EVALUATION ----
-  function evaluateSubjects(list, liveReproject = false, snap = null) {
+  // ---- HARDWARE ID-BUFFER SUBJECT EVALUATION (100% VISIBLE PIXELS ONLY!) ----
+  function evaluateSubjects(items, liveMode = false, snap = null) {
     const fx = snap ? snap.camFwd[0] : ctx.camFwd[0];
     const fy = snap ? snap.camFwd[1] : ctx.camFwd[1];
     const fz = snap ? snap.camFwd[2] : ctx.camFwd[2];
-    const camX = snap ? snap.cam[0] : ctx.cam[0];
-    const camY = snap ? snap.cam[1] : ctx.cam[1];
-    const camZ = snap ? snap.cam[2] : ctx.cam[2];
     const camPitch = snap ? snap.camPitch : ctx.cam[4];
     const useUv = snap ? snap.uvOn : uvOn;
     const sunDot = fx * SUN_DIR[0] + fy * SUN_DIR[1] + fz * SUN_DIR[2];
-    // Require looking roughly toward the afternoon horizon/sky (not down at the dirt!) for Golden Backlight!
     const backlight = sunDot > 0.48 && camPitch > -0.22;
     const isNight = (snap ? snap.nightVal : ctx.nightVal()) > 0.55;
-    const VP = ctx.G;
-    const tanH = Math.max(ctx.G[111], 1e-4);
-    const dtExtrap = liveReproject ? Math.min(0.14, Math.max(0, ctx.time - verifier.sampleTime)) : 0;
     const activeManualId = snap ? snap.manualTargetId : (manualTargetTimer > 0 ? manualTargetId : null);
-    const activeStickyId = snap ? snap.stickyId : (liveReproject ? liveStickyId : null);
+    const activeStickyId = snap ? snap.stickyId : (liveMode ? liveStickyId : null);
     const candidates = [];
 
-    // Match the 16:10 Polaroid photo crop so ultrawide windows NEVER score subjects outside the printed photo,
-    // and keep subjects strictly out of the top compass (sy < 0.09) and bottom HUD bar (sy > 0.86)!
     const vpW = (snap ? snap.vpW : ctx.width) || 1440, vpH = (snap ? snap.vpH : ctx.height) || 900;
     const aspect = vpW / vpH;
     const cropXPad = aspect > 1.6 ? (1 - 1.6 / aspect) * 0.5 : 0;
     const cropYPad = aspect < 1.6 ? (1 - aspect / 1.6) * 0.5 : 0;
-    const minSX = Math.max(0.04, cropXPad + 0.02);
-    const maxSX = Math.min(0.96, 1 - cropXPad - 0.02);
-    const minSY = Math.max(0.09, cropYPad + 0.03);
-    const maxSY = Math.min(0.86, 1 - cropYPad - 0.03);
     const cwNorm = 1 - cropXPad * 2, chNorm = 1 - cropYPad * 2;
 
-    for (let i = 0; i < list.length; i++) {
-      if (i >= 95 && i <= 102) continue;
-      const s = list[i];
-      if ((s.kind === 'moonbell' || s.kind === 'flower') && s.state < 0.5) continue;
+    for (let i = 0; i < items.length; i++) {
+      const s = items[i];
+      if (!s || s.visPx <= 0) continue;
+      const sx = s.sx, sy = s.sy, px = s.px, dist = s.dist;
 
-      let wx = s.x, wy = s.y, wz = s.z;
-      let sx = s.sx, sy = s.sy, px = s.px;
-      if (liveReproject) {
-        if (i < 94 && dtExtrap > 0 && (s.vx * s.vx + s.vy * s.vy + s.vz * s.vz) > 0.008) {
-          wx += s.vx * dtExtrap; wy += s.vy * dtExtrap; wz += s.vz * dtExtrap;
-        }
-        const cx = VP[0] * wx + VP[4] * wy + VP[8] * wz + VP[12];
-        const cy = VP[1] * wx + VP[5] * wy + VP[9] * wz + VP[13];
-        const cw = VP[3] * wx + VP[7] * wy + VP[11] * wz + VP[15];
-        if (cw <= 0.12) continue;
-        sx = (cx / cw) * 0.5 + 0.5;
-        sy = 0.5 - (cy / cw) * 0.5;
-        px = (s.diam / Math.max(2.0 * cw * tanH, 1e-4)) * 900.0;
-      }
-
-      if (sx < minSX || sx > maxSX || sy < minSY || sy > maxSY) continue;
-
-      let minVis = s.kind === 'landmark' ? 0.22 : (s.kind === 'flower' || s.kind === 'moonbell') ? 0.42 : 0.44;
-      if ((liveReproject || snap) && s.kind !== 'landmark' && s.id !== activeStickyId && s.id !== activeManualId) {
-        minVis += 0.05;
-      }
+      const minVis = s.kind === 'landmark' ? 0.22 : (s.kind === 'flower' || s.kind === 'moonbell') ? 0.42 : 0.34;
       if (s.vis < minVis) continue;
 
-      const dist = Math.hypot(wx - camX, wy - camY, wz - camZ);
-      if (s.kind === 'butterfly' && (dist > 18.0 || px < 38)) continue;
-      if (s.kind === 'dragonfly' && (dist > 18.0 || px < 38)) continue;
-      if (s.kind === 'swallow' && (dist > 30.0 || px < 38)) continue;
-      if (s.kind === 'kite' && (dist > 265.0 || px < 28)) continue;
-      if (s.kind === 'bee' && (dist > 7.0 || px < 34)) continue;
-      if (s.kind === 'moonbell' && (dist < 0.56 || dist > 10.4 || px < 42)) continue;
-      if (s.kind === 'flower' && (dist < (s.sp === 4 ? 0.56 : 0.35) || dist > 10.4 || px < 42)) continue;
+      if (s.kind === 'butterfly' && (dist > 18.0 || px < 34)) continue;
+      if (s.kind === 'dragonfly' && (dist > 18.0 || px < 30)) continue;
+      if (s.kind === 'swallow' && (dist > 32.0 || px < 30)) continue;
+      if (s.kind === 'kite' && (dist > 220.0 || px < 32)) continue;
+      if (s.kind === 'bee' && (dist > 8.0 || px < 28)) continue;
+      if (s.kind === 'moonbell' && (dist > 11.0 || px < 38)) continue;
+      if (s.kind === 'flower' && (dist > 10.5 || px < 40)) continue;
       if (s.kind === 'landmark' && (dist < 14.0 || dist > 95.0 || px < 140)) continue;
 
-      if (candidates.some(c => c.id === s.id)) continue;
-
-      // Normalize framing coords inside the actual 16:10 photographic crop box!
       const fxN = (sx - cropXPad) / cwNorm, fyN = (sy - cropYPad) / chNorm;
       const dc = Math.hypot(fxN - 0.5, fyN - 0.5);
       const dThird = Math.min(
@@ -728,47 +713,41 @@ export async function createMeadowLensGame(ctx) {
       const edgeX = Math.min(fxN, 1 - fxN);
       const edgeY = Math.min(fyN, 1 - fyN);
       const margin = Math.min(edgeX, edgeY);
-      const clipped = margin < 0.075;
+      const clipped = s.edgeTouch || margin < 0.065;
 
-      // Drop only small flybys grazing an extreme corner (both X and Y edges!); keep genuine edge-clipped subjects lockable!
+      // Drop tiny flybys grazing an extreme corner (both edges!)
       if (edgeX < 0.08 && edgeY < 0.12 && px < 110 && s.id !== activeManualId) continue;
 
-      const isFullMacro = s.kind === 'landmark' ? false : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 245 : px >= 200;
-      const isMacro = s.kind === 'landmark' ? px >= 270 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 165 : px >= 118;
-      const isPortrait = !isMacro && (s.kind === 'landmark' ? px >= 185 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 82 : px >= 70);
-      const isMid = !isMacro && !isPortrait && (s.kind === 'landmark' ? px >= 140 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 54 : px >= 44);
+      const isFullMacro = s.kind === 'landmark' ? false : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 240 : px >= 195;
+      const isMacro = s.kind === 'landmark' ? px >= 270 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 160 : px >= 115;
+      const isPortrait = !isMacro && (s.kind === 'landmark' ? px >= 185 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 80 : px >= 68);
+      const isMid = !isMacro && !isPortrait && (s.kind === 'landmark' ? px >= 140 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 52 : px >= 42);
       const isDistant = !isMacro && !isPortrait && !isMid;
 
-      // Require >= 0.25s sit remaining for Perched (so departing butterflies don't get Perched +200!)
-      // Only award Landing when ascending into sit (state > prevState), NEVER during takeoff!
       const perched = s.kind === 'butterfly' && s.state >= 1.25;
       const sitRem = s.kind === 'butterfly' && s.state >= 1.0 ? Math.max(0, s.state - 1.0) : 0;
       const startled = s.kind === 'butterfly' && s.state < -0.1;
       const prevSt = s.prevState ?? 0;
       const landing = s.kind === 'butterfly' && !perched && !startled && s.state > 0.22 && s.state < 1.0 && prevSt < 1.0 && s.state > prevSt;
 
-      // Reticle-first weighting: whatever the center reticle points directly at WINS cleanly!
-      const spotW = Math.exp(-((dc / 0.14) * (dc / 0.14)));
-      const bullseye = dc < 0.065 ? 2.6 : dc < 0.13 ? 1.55 : 1.0;
-      const sizeW = Math.min(2.6, Math.sqrt(px / 64));
-      const foreW = (s.kind === 'flower' || s.kind === 'moonbell') ? Math.min(1.5, 2.0 / (dist * dist * 0.28 + dist * 0.42 + 0.22)) : 1.0;
+      // Pixel-true ranking: reticle-weighted visible pixels (retW), creatures before flowers, fresh before DUP 0!
+      const isFlora = s.kind === 'flower' || s.kind === 'moonbell';
       let kindBoost = 1.0;
-      if (s.kind === 'butterfly' || s.kind === 'dragonfly' || s.kind === 'swallow' || s.kind === 'kite' || s.kind === 'bee') {
-        kindBoost = isNight ? 3.2 : 5.6;
+      if (!isFlora && s.kind !== 'landmark') {
+        kindBoost = isNight ? 5.5 : 8.5;
       } else if (s.kind === 'moonbell') {
-        kindBoost = isNight ? 2.1 : (useUv ? 1.1 : 0.72);
-      } else if (s.kind === 'flower') {
-        kindBoost = useUv ? 1.1 : 0.55;
+        kindBoost = isNight ? 2.2 : (useUv ? 1.2 : 1.0);
       } else if (s.kind === 'landmark') {
-        kindBoost = 1.05;
+        kindBoost = 1.1;
       }
-      const stickyBonus = ((liveReproject || snap) && s.id === activeStickyId && dc < 0.24) ? 1.45 : 1.0;
-      const clipRank = clipped ? 0.55 : 1.0;
-      const heroRank = (0.08 + spotW * 3.8 * bullseye) * sizeW * foreW * kindBoost * (0.45 + 0.55 * s.vis) * stickyBonus * clipRank;
+      const stickyBonus = ((liveMode || snap) && s.id === activeStickyId && s.retW >= 3.0) ? 1.35 : 1.0;
+      const clipRank = clipped ? 0.65 : 1.0;
+      const dupRank = (isFlora && bestById.has(s.id) && s.id !== activeManualId) ? 0.30 : 1.0;
+      const heroRank = (s.retW + 0.08 * Math.sqrt(s.visPx)) * kindBoost * (0.45 + 0.55 * s.vis) * stickyBonus * clipRank * dupRank;
 
       candidates.push({
-        ref: s, id: s.id, name: s.name, kind: s.kind, speciesKey: s.speciesKey, uvReactive: s.uvReactive,
-        sx, sy, px, vis: s.vis, dist, dc, dThird, compThird, clipped,
+        ref: s.ref, id: s.id, name: s.name, kind: s.kind, speciesKey: s.speciesKey, uvReactive: s.uvReactive,
+        sx, sy, px, boxPx: s.boxPx || px, vis: s.vis, dist, dc, dThird, compThird, clipped, retW: s.retW,
         isFullMacro, isMacro, isPortrait, isMid, isDistant,
         perched, sitRem, landing, startled, heroRank,
       });
@@ -778,18 +757,23 @@ export async function createMeadowLensGame(ctx) {
 
     if (activeManualId) {
       const mi = candidates.findIndex(c => c.id === activeManualId);
-      if (mi > 0) {
-        const [picked] = candidates.splice(mi, 1);
-        candidates.unshift(picked);
-      } else if (mi < 0 && !snap) {
+      // T-lock releases IMMEDIATELY when its ID no longer has visible pixels near the reticle!
+      if (mi >= 0 && candidates[mi].retW >= 3.0 && candidates[mi].dc <= 0.30) {
+        if (mi > 0) {
+          const [picked] = candidates.splice(mi, 1);
+          candidates.unshift(picked);
+        }
+      } else if (!snap) {
         manualTargetId = null;
+        manualTargetTimer = 0;
+        if (toastPrio <= 1) clearToast();
       }
     }
 
     const primary = candidates[0] || null;
-    if (liveReproject) liveStickyId = primary ? primary.id : null;
+    if (liveMode) liveStickyId = primary ? primary.id : null;
     const extras = primary
-      ? candidates.slice(1).filter(x => x.kind !== 'landmark' && x.kind !== 'flower' && x.kind !== 'moonbell' && x.px >= 44 && x.vis >= 0.4)
+      ? candidates.slice(1).filter(x => x.kind !== 'landmark' && x.kind !== 'flower' && x.kind !== 'moonbell' && x.px >= 40 && x.vis >= 0.4)
       : [];
     const est = primary ? computeItemizedScore(primary, extras, backlight, isNight, snap) : null;
     return { primary, extras, candidates: candidates.slice(0, 8), backlight, isNight, est };
@@ -797,7 +781,7 @@ export async function createMeadowLensGame(ctx) {
 
   function cycleTarget() {
     if (!started || journalOpen) return;
-    const evalRes = evaluateSubjects(verifier.subjects, true);
+    const evalRes = evaluateSubjects(verifier.liveItems, true);
     if (evalRes.candidates.length === 0) {
       showToast('No subjects in frame — pan or press R to ping wildlife', false, 1);
       return;
@@ -810,9 +794,9 @@ export async function createMeadowLensGame(ctx) {
     const idx = evalRes.candidates.findIndex(c => c.id === curId);
     const next = evalRes.candidates[(idx + 1) % evalRes.candidates.length];
     manualTargetId = next.id;
-    manualTargetTimer = 8.0;
+    manualTargetTimer = 4.5;
     liveStickyId = next.id;
-    lastHudEval = evaluateSubjects(verifier.subjects, true);
+    lastHudEval = evaluateSubjects(verifier.liveItems, true);
     foley.focusBeep();
     showToast(`Target Locked: ${next.name} (${next.dist.toFixed(1)}m)`, false, 1);
   }
@@ -844,7 +828,7 @@ export async function createMeadowLensGame(ctx) {
       const { sw, sh, cw, ch, ox, oy } = cap;
       const pxX = ((primary.sx * sw - ox) / cw) * 640;
       const pxY = ((primary.sy * sh - oy) / ch) * 400;
-      const rad = Math.max(18, Math.min(130, (primary.px / 900) * (sh / ch) * 400 * 0.62));
+      const rad = Math.max(18, Math.min(130, ((primary.boxPx || primary.px) / 900) * (sh / ch) * 400 * 0.56));
       if (pxX > 8 && pxX < 632 && pxY > 8 && pxY < 392) {
         pinCtx.save();
         pinCtx.strokeStyle = 'rgba(0,0,0,0.58)';
@@ -1041,25 +1025,22 @@ export async function createMeadowLensGame(ctx) {
     v2.clearRect(0, 0, W, H);
     if (!started || journalOpen) return;
 
-    const evalRes = evaluateSubjects(verifier.subjects, true);
+    const evalRes = evaluateSubjects(verifier.liveItems, true);
     lastHudEval = evalRes;
     const primary = evalRes.primary;
     const zoomFrac = (focal - FOCAL_MIN) / (FOCAL_MAX - FOCAL_MIN);
 
-    // Notify clearly when a tracked perched butterfly finishes feeding naturally (vs startled!)
-    if (prevTrackedId && prevTrackedPerched) {
-      const tracked = verifier.subjects.find(s => s.id === prevTrackedId);
-      if (tracked && tracked.kind === 'butterfly' && tracked.state >= 0 && tracked.state < 0.75) {
-        if (spookMsgTimer <= 0) {
-          showToast(`${prevTrackedName} finished feeding and took flight — follow it or press R!`, false, 1);
+    // Notify clearly when ANY nearby perched butterfly (< 7m) finishes feeding naturally (vs startled!)
+    for (let i = 0; i < 40; i++) {
+      const b = verifier.subjects[i];
+      const nowP = b.state >= 1.0 ? 1 : 0;
+      if (prevPerched[i] && !nowP && b.state >= 0 && b.state < 0.9 && spookMsgTimer <= 0) {
+        const d = Math.hypot(b.x - ctx.cam[0], b.z - ctx.cam[2]);
+        if (d < 7.0) {
+          showToast(`${b.name} finished feeding and took flight — follow it or press R!`, false, 1);
         }
-        prevTrackedPerched = false;
       }
-    }
-    if (primary && primary.kind === 'butterfly' && primary.perched) {
-      prevTrackedId = primary.id; prevTrackedPerched = true; prevTrackedName = primary.name;
-    } else if (!primary || primary.id !== prevTrackedId) {
-      prevTrackedPerched = false;
+      prevPerched[i] = nowP;
     }
 
     // Cached radial lens vignette (recreated only when size or alpha meaningfully changes!)
@@ -1124,7 +1105,7 @@ export async function createMeadowLensGame(ctx) {
     // Draw ONE unambiguous PRIMARY LOCK FRAME (grows cleanly up to 340px on true close-ups, label ALWAYS outside wings!)
     if (primary) {
       const x = primary.sx * W, y = primary.sy * H;
-      const box = Math.max(28, Math.min(340, (primary.px / 900) * H * 1.18));
+      const box = Math.max(28, Math.min(340, ((primary.boxPx || primary.px) / 900) * H * 1.08));
       const half = box * 0.5;
       const est = evalRes.est;
       const isDup = est && est.status === 'dup';
@@ -1204,7 +1185,10 @@ export async function createMeadowLensGame(ctx) {
           v2.font = '700 10px ui-monospace, monospace';
           v2.fillStyle = maxAlert > 0.65 ? '#ff8a7d' : '#ffe085';
           v2.textAlign = 'center';
-          v2.fillText(maxAlert > 0.65 ? 'SPOOKING! CROUCH (C)' : 'ALERT — SLOW DOWN', ax, ay + ar + 14);
+          const alertMsg = maxAlert > 0.65
+            ? (crouch ? 'TOO CLOSE — BACK UP!' : 'SPOOKING! CROUCH (C)')
+            : (crouch ? 'ALERT — KEEP 1.6m' : 'ALERT — SLOW DOWN');
+          v2.fillText(alertMsg, ax, ay + ar + 26);
         }
       }
     }
@@ -1312,7 +1296,7 @@ export async function createMeadowLensGame(ctx) {
         ch += `<span style="position:absolute;left:${pct.toFixed(1)}%;top:50%;width:${sz}px;height:${sz}px;opacity:${op};border-radius:50%;background:${col}${ring};transform:translate(-50%,-50%)"></span>`;
       }
       if (pingTimer > 0 || evalRes.isNight) {
-        for (let i = 95; i < 103; i++) {
+        for (let i = BEACON_START; i <= BEACON_END; i++) {
           const m = verifier.subjects[i];
           if (m.state < 0.5) continue;
           const dx = m.x - ctx.cam[0], dz = m.z - ctx.cam[2], dist = Math.hypot(dx, dz);
@@ -1328,9 +1312,9 @@ export async function createMeadowLensGame(ctx) {
       }
       if (ch !== lastCompassHtml) { lastCompassHtml = ch; $('compass').innerHTML = ch; }
       const dTxt = pingTimer > 0
-        ? '● Gold Perched · ● Blue Morpho · ◆ Cyan Moon-Bell'
+        ? '<span style="color:#ffd866">●</span> Perched · <span style="color:#58a6ff">●</span> Morpho · <span style="color:#4ef3ff">◆</span> Moon-Bell'
         : (nearestPerched < 60 ? `Nearest perched ${nearestPerched.toFixed(0)}m${nearDirHint}${nearVertHint}` : '');
-      if (dTxt !== lastDistTxt) { lastDistTxt = dTxt; const ndEl = $('compassDist'); if (ndEl) ndEl.textContent = dTxt; }
+      if (dTxt !== lastDistTxt) { lastDistTxt = dTxt; const ndEl = $('compassDist'); if (ndEl) ndEl.innerHTML = dTxt; }
     }
   }
 
@@ -1466,11 +1450,14 @@ export async function createMeadowLensGame(ctx) {
           foley.flutter();
           if (spookMsgTimer <= 0) {
             spookMsgTimer = 3.5;
-            const cause = sprinting ? 'Sprinting scared it'
-              : crouch ? 'Too close (< 1.5m) even crouched'
-              : moveSpeed > 0.35 ? 'Walking upright within 4.8m scared it'
-              : 'Standing upright within 4.8m scared it';
-            showToast(`Spooked ${b.name}! ${cause} — crouch (C) and keep 1.6–3.5m.`, true, 2);
+            if (crouch) {
+              showToast(`Spooked ${b.name}! Too close (< 1.5m) even crouched — back up (S) and keep 1.6–3.5m.`, true, 2);
+            } else {
+              const cause = sprinting ? 'Sprinting scared it'
+                : moveSpeed > 0.35 ? 'Walking upright within 4.8m scared it'
+                : 'Standing upright within 4.8m scared it';
+              showToast(`Spooked ${b.name}! ${cause} — crouch (C) and keep 1.6–3.5m.`, true, 2);
+            }
           }
         }
       } else {
@@ -1491,9 +1478,14 @@ export async function createMeadowLensGame(ctx) {
       if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); startGame(); }
       return;
     }
-    // While Contact Sheet is open, allow Tab/Space/Enter to work normally on journal buttons!
+    // While Contact Sheet is open, Esc closes Lightbox first, then Journal!
     if (journalOpen) {
-      if (e.code === 'Escape' || (e.code === 'KeyG' && !e.repeat)) openJournal(false);
+      if (e.code === 'Escape') {
+        if (lightboxOpen) openLightbox(false);
+        else openJournal(false);
+      } else if (e.code === 'KeyG' && !e.repeat) {
+        openJournal(false);
+      }
       return;
     }
     switch (e.code) {
@@ -1625,16 +1617,24 @@ export async function createMeadowLensGame(ctx) {
   $('jResume').addEventListener('click', () => openJournal(false));
   $('jReset').addEventListener('click', resetRoll);
   $('jPinBtn').addEventListener('click', () => { showPins = !showPins; buildContactSheet(true); });
+  $('jcImg').addEventListener('click', () => openLightbox(true));
+  $('lightbox').addEventListener('click', () => openLightbox(false));
   $('jSaveBtn').addEventListener('click', () => {
     const s = shots[selectedShotIdx];
     if (!s) return;
+    const slug = s.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const fname = `meadow-lens-r${rollCounter + 1}-${selectedShotIdx + 1}-${slug}.jpg`;
     const a = document.createElement('a');
     a.href = showPins ? s.imgPinned : s.imgRaw;
-    const slug = s.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    a.download = `meadow-lens-r${rollCounter + 1}-${selectedShotIdx + 1}-${slug}.jpg`;
+    a.download = fname;
     document.body.appendChild(a);
     a.click();
     a.remove();
+    const btn = $('jSaveBtn');
+    const orig = btn.textContent;
+    btn.textContent = 'Saved ✓';
+    setTimeout(() => { btn.textContent = orig; }, 1600);
+    showToast(`Saved ${fname}`, false, 2);
   });
 
   return {
@@ -1644,7 +1644,7 @@ export async function createMeadowLensGame(ctx) {
       const b = $('startBtn');
       b.disabled = false;
       b.textContent = 'Begin Field Expedition';
-      $('m').textContent = `Ready · 94 living creatures & real blossoming wildflowers across the meadow.`;
+      $('m').textContent = `Ready · 190 living creatures & real blossoming wildflowers across the meadow.`;
     },
     _debug: {
       startGame,
@@ -1673,7 +1673,7 @@ export async function createMeadowLensGame(ctx) {
         return t;
       },
       snapSync(imgDataUrl) {
-        const evalRes = evaluateSubjects(verifier.subjects, false);
+        const evalRes = evaluateSubjects(verifier.liveItems, false);
         if (imgDataUrl) {
           return new Promise(res => {
             const im = new Image();
@@ -1690,7 +1690,7 @@ export async function createMeadowLensGame(ctx) {
       openJournal,
       resetRoll,
       cycleTarget,
-      evaluateNow: () => evaluateSubjects(verifier.subjects, true),
+      evaluateNow: () => evaluateSubjects(verifier.liveItems, true),
       verifier,
     },
   };

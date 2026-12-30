@@ -258,7 +258,9 @@ export async function startLensHost(factories, createGame) {
       skyDrawer.drawSky(pass, ctx);
       for (let i = 0; i < trans.length; i++) trans[i].drawTransparent(pass, ctx);
       pass.end();
+      ctx._capturing = !!doCapture;
       for (let i = 0; i < vols.length; i++) vols[i].volumetric(enc, ctx);
+      ctx._capturing = false;
       if (doCapture && ctx.verifier) ctx.verifier.encodeCapture(enc);
       post.run(enc, context.getCurrentTexture().createView(), null);
     }

@@ -5,6 +5,26 @@
 
 // SPOOK[i]: x = spookStartTime (-100 if calm), y = fleeDirX, z = fleeDirZ, w = active (1 = startled)
 @group(1) @binding(0) var<uniform> SPOOK: array<vec4f, 40>;
+@group(2) @binding(0) var idDepthMS: texture_depth_multisampled_2d;
+override CHECK_OCC: u32 = 1u;
+
+struct IdOut { @location(0) id: u32, @location(1) distCm: u32 };
+fn idOccPass(pos: vec4f) -> bool {
+  if (CHECK_OCC == 0u) { return true; }
+  let scale = G.screen.xy / vec2f(384.0, 240.0);
+  let base = pos.xy * scale;
+  let maxP = vec2i(i32(G.screen.x) - 1, i32(G.screen.y) - 1);
+  let zLim = pos.z * 1.018;
+  var passCnt = 0u;
+  let offs = array<vec2f, 4>(vec2f(-0.9, -0.9), vec2f(0.9, -0.9), vec2f(-0.9, 0.9), vec2f(0.9, 0.9));
+  for (var k = 0u; k < 4u; k++) {
+    let p = clamp(vec2i(base + offs[k]), vec2i(0), maxP);
+    if (textureLoad(idDepthMS, p, 0) <= zLim) { passCnt += 1u; }
+    if (textureLoad(idDepthMS, p, 2) <= zLim) { passCnt += 1u; }
+  }
+  return passCnt >= 4u;
+}
+fn distCmOf(wp: vec3f) -> u32 { return u32(clamp(distance(wp, G.camPos.xyz) * 100.0, 1.0, 65535.0)); }
 
 const N_BEE = 120u;
 const N_DRAG = 8u;
@@ -335,6 +355,23 @@ fn wingArt(sp: u32, vr: u32, fore: bool, top: bool, s: f32, rho: f32, R: f32, r:
   return cover(applyFog(col, in.wp), alpha, 0.5);
 }
 
+@fragment fn fsWingId(in: WOut) -> IdOut {
+  let q = in.q; let sp = in.id.x;
+  let F = FORE[sp]; let Hd = HIND[sp];
+  let df = q - vec2f(0.0, 0.12); let dh = q - vec2f(0.0, 0.03);
+  let rf = length(df); let rh = length(dh);
+  let sf = saturate((atan2(df.y, df.x) + 0.62) / 1.18); let sh = saturate((atan2(dh.y, dh.x) + 1.5) / 1.95);
+  let Rf = mix(F.x, 1.0, pow(sf, F.y)) * (1.0 - F.z * sin(PI * fract(sf * 8.0)));
+  let Rh = Hd.x * (1.0 - 0.9 * (sh - 0.45) * (sh - 0.45)) * (1.0 - Hd.y * sin(PI * fract(sh * 8.0)));
+  let tl = (sh - 0.25) / 0.036;
+  let gf = rf - Rf * (1.0 - pow(sf, 30.0)) * (1.0 - pow(1.0 - sf, 20.0));
+  let gh = rh - Rh * (1.0 - pow(sh, 16.0)) * (1.0 - pow(1.0 - sh, 16.0)) - Hd.z * exp(-tl * tl * tl * tl);
+  let g = min(gf, gh);
+  let alpha = saturate(0.5 - g / max(fwidth(g), 1e-6)) * in.lit.y;
+  if (alpha < 0.08 || !idOccPass(in.pos)) { discard; }
+  return IdOut(1u + in.id.y, distCmOf(in.wp));
+}
+
 struct Cr { fr: Fr, S: f32, ph: f32, vr: u32 };
 fn beeHome(c: u32) -> vec2f {
   var best = vec2f(0.0); var bv = -1.0;
@@ -398,22 +435,25 @@ struct TOut {
   @location(1) n: vec3f,
   @location(2) uv: vec2f,
   @location(3) lit: vec2f,
-  @location(4) @interpolate(flat) id: vec3u,
+  @location(4) @interpolate(flat) id: vec4u,
 };
 @vertex fn vsTube(@builtin(vertex_index) vi: u32, @builtin(instance_index) inst: u32) -> TOut {
   let ii = inst & 1023u; let halo = inst >> 10u;
   var kind = 3u; var side = f32(ii & 1u) * 2.0 - 1.0; var nx = 4u; var ny = 8u; var rmax = 0.0035; var fur = 0.0;
-  var fr: Fr; var S: f32; var cov = 1.0; var vr = 0u;
+  var fr: Fr; var S: f32; var cov = 1.0; var vr = 0u; var cid = 0u;
   if (ii < BUTTERFLY_N || ii >= T_ANT) {
-    let b = bfly(select(ii, (ii - T_ANT) >> 1u, ii >= T_ANT));
-    fr = b.fr; S = b.L; cov = b.k; vr = b.sp;
+    let bi = select(ii, (ii - T_ANT) >> 1u, ii >= T_ANT);
+    let b = bfly(bi);
+    fr = b.fr; S = b.L; cov = b.k; vr = b.sp; cid = 1u + bi;
     if (ii < T_ANT) { kind = 0u; rmax = 0.068; nx = 10u; ny = 16u; fur = 0.02; }
   } else if (ii < T_DRAG) {
-    let c = bee(ii - BUTTERFLY_N);
-    fr = c.fr; S = c.S; vr = c.vr; kind = 1u; rmax = 0.23; nx = 10u; ny = 10u; fur = 0.06 * f32(1u - vr);
+    let bi = ii - BUTTERFLY_N;
+    let c = bee(bi);
+    fr = c.fr; S = c.S; vr = c.vr; kind = 1u; rmax = 0.23; nx = 10u; ny = 10u; fur = 0.06 * f32(1u - vr); cid = 71u + bi;
   } else {
-    let c = dragon(ii - T_DRAG);
-    fr = c.fr; S = c.S; vr = c.vr; kind = 2u; rmax = 0.02; nx = 8u; ny = 16u;
+    let di = ii - T_DRAG;
+    let c = dragon(di);
+    fr = c.fr; S = c.S; vr = c.vr; kind = 2u; rmax = 0.02; nx = 8u; ny = 16u; cid = 41u + di;
   }
   let g = grid(vi, nx, ny);
   let c0 = spine(kind, side, g.y); let ca = spine(kind, side, g.y - 0.01); let cb = spine(kind, side, g.y + 0.01);
@@ -429,7 +469,7 @@ struct TOut {
   if (kind == 0u) { fur *= smoothstep(0.42, 0.5, g.y); }
   o.wp = fr.p + toWorld(fr, c0.xyz + ring * (c0.w * fat + f32(halo) * fur * smoothstep(0.0, 0.15, c0.w / rmax))) * S;
   o.n = toWorld(fr, B1 * (cos(g.x * TAU) / e.y) + B2 * (sin(g.x * TAU) / e.x) - T * ((cb.w - ca.w) / distance(cb.xyz, ca.xyz)));
-  o.uv = g.yx; o.lit = vec2f(sunVis(fr.p), cov / fat); o.id = vec3u(kind, vr, halo);
+  o.uv = g.yx; o.lit = vec2f(sunVis(fr.p), cov / fat); o.id = vec4u(kind, vr, halo, cid);
   o.pos = select(G.viewProj * vec4f(o.wp, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), halo == 1u && cov < 0.02);
   return o;
 }
@@ -498,6 +538,11 @@ const DRAGC = array<vec3f, 3>(vec3f(0.02, 0.25, 0.75), vec3f(0.03, 0.42, 0.12), 
   return cover(applyFog(col, in.wp), in.lit.y, 0.5);
 }
 
+@fragment fn fsTubeId(in: TOut) -> IdOut {
+  if (in.id.z == 1u || in.lit.y < 0.05 || !idOccPass(in.pos)) { discard; }
+  return IdOut(in.id.w, distCmOf(in.wp));
+}
+
 struct GOut {
   @builtin(position) pos: vec4f,
   @location(0) wp: vec3f,
@@ -505,6 +550,7 @@ struct GOut {
   @location(2) uv: vec2f,
   @location(3) lit: vec2f,
   @location(4) @interpolate(flat) kind: u32,
+  @location(5) @interpolate(flat) cid: u32,
 };
 @vertex fn vsGlass(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> GOut {
   let g = grid(vi, 1u, 1u);
@@ -512,7 +558,8 @@ struct GOut {
   var o: GOut;
   var c: Cr; var l: vec3f; var nl: vec3f; var w = 1.0; var size: f32;
   if (ii < N_DRAG * 20u) {
-    c = dragon(ii / 20u);
+    let di = ii / 20u;
+    c = dragon(di);
     let hind = f32((ii >> 1u) & 1u);
     let ph = c.ph - f32((ii >> 2u) % 5u) * G.camRight.w * 30.0 + hind * 2.2;
     let a = 0.12 + 0.5 * sin(ph);
@@ -524,14 +571,17 @@ struct GOut {
     nl = cross(ch, sp) * side;
     w = 0.2; size = 0.08;
     o.kind = 0u;
+    o.cid = 41u + di;
   } else {
-    c = bee((ii - N_DRAG * 20u) >> 1u);
+    let bi = (ii - N_DRAG * 20u) >> 1u;
+    c = bee(bi);
     let ax = normalize(vec3f(side, 0.5, -0.2));
     let ay = normalize(vec3f(0.0, 0.3, 1.0) - ax * dot(ax, vec3f(0.0, 0.3, 1.0)));
     l = vec3f(side * 0.14, 0.2, 0.08) + (ax * g.x + ay * (g.y * 2.0 - 1.0)) * 0.8;
     nl = cross(ay, ax) * side;
     size = 0.5;
     o.kind = 1u;
+    o.cid = 71u + bi;
   }
   o.wp = c.fr.p + toWorld(c.fr, l) * c.S;
   o.n = toWorld(c.fr, nl);
@@ -574,6 +624,20 @@ struct GOut {
   var pm = vec3f(0.5, 0.46, 0.38) * lit * am + vec3f(0.03, 0.02, 0.015) * lit * av + (skyColor(reflect(-V, n)) * fres * film + spec) * saturate((am + av) * 8.0);
   pm = pm * fogTransmittance(in.wp) + applyFog(vec3f(0.0), in.wp) * coverA;
   return vec4f(pm, coverA) * in.lit.y;
+}
+
+@fragment fn fsGlassId(in: GOut) -> IdOut {
+  let x = in.uv.x; let y = in.uv.y;
+  var a = 0.0;
+  if (in.kind == 0u) {
+    let hw = 1.28 * pow(max(x, 1e-4), 0.35) * pow(max(1.0 - x, 0.0), 0.3);
+    a = step(abs(y), hw);
+  } else {
+    let r = length(in.uv); let th = abs(atan2(y, x)) / 0.95;
+    a = step(r, 0.92) * step(0.06, r) * step(th, 0.9);
+  }
+  if (a * in.lit.y < 0.03 || !idOccPass(in.pos)) { discard; }
+  return IdOut(in.cid, distCmOf(in.wp));
 }
 
 fn gnatP(ii: u32, t: f32) -> vec3f {
@@ -644,7 +708,7 @@ struct BOut {
   @location(1) n: vec3f,
   @location(2) uv: vec2f,
   @location(3) lit: vec3f,
-  @location(4) @interpolate(flat) id: vec2u,
+  @location(4) @interpolate(flat) id: vec3u,
 };
 @vertex fn vsBird(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BOut {
   let b = bird(ii); let sw = b.sw;
@@ -689,7 +753,7 @@ struct BOut {
   var o: BOut;
   o.wp = b.fr.p + toWorld(b.fr, l) * b.S;
   o.n = toWorld(b.fr, nl);
-  o.uv = uv; o.lit = vec3f(sunVis(b.fr.p), cov, nl.y); o.id = vec2u(part, u32(sw));
+  o.uv = uv; o.lit = vec3f(sunVis(b.fr.p), cov, nl.y); o.id = vec3u(part, u32(sw), 49u + ii);
   o.pos = G.viewProj * vec4f(o.wp, 1.0);
   return o;
 }
@@ -725,4 +789,15 @@ struct BOut {
   var col = alb * (sun * max(nl, 0.0) + ambientIrr(n)) + alb * sun * (max(-nl, 0.0) * thin);
   if (sw && !under) { col += sun * vec3f(0.3, 0.5, 1.0) * (pow(saturate(dot(n, normalize(L + V))), 40.0) * 0.06); }
   return cover(applyFog(col, in.wp), alpha, 0.5);
+}
+
+@fragment fn fsBirdId(in: BOut) -> IdOut {
+  let part = in.id.x; let sw = in.id.y == 1u;
+  let x = in.uv.x; let c = in.uv.y;
+  let fing = abs(sin(c * 14.1)) + 0.3 - 1.1 * smoothstep(0.7, 1.0, x);
+  let fork = select(0.72 + 0.28 * abs(x), 0.3 + 0.7 * pow(abs(x), 2.5), sw) - c;
+  let alpha = in.lit.y * select(1.0, saturate(fing / max(fwidth(fing), 1e-5) + 0.5), part == 1u && !sw)
+            * select(1.0, saturate(fork / max(fwidth(fork), 1e-5) + 0.5), part == 2u);
+  if (alpha < 0.05 || !idOccPass(in.pos)) { discard; }
+  return IdOut(in.id.z, distCmOf(in.wp));
 }

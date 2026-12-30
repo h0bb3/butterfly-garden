@@ -119,10 +119,13 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .compass{width:300px;height:24px;background:rgba(10,14,11,.52);backdrop-filter:blur(6px);border:1px solid rgba(243,207,122,.2);border-radius:999px;overflow:hidden}
 .compass-inner{position:relative;width:100%;height:100%;font:600 10px/24px ui-monospace,monospace;color:#d8ceb8}
 .compass-dist{font:600 9.5px/1 ui-monospace,monospace;color:rgba(246,217,138,.76);text-shadow:0 1px 3px rgba(0,0,0,.85)}
-.top-left{position:fixed;top:12px;left:14px;max-width:340px;background:rgba(10,14,11,.56);backdrop-filter:blur(8px);border:1px solid rgba(243,207,122,.2);border-radius:10px;padding:7px 12px;pointer-events:auto;transition:opacity .22s}
+.top-left{position:fixed;top:12px;left:14px;max-width:360px;background:rgba(10,14,11,.56);backdrop-filter:blur(8px);border:1px solid rgba(243,207,122,.2);border-radius:10px;padding:7px 12px;pointer-events:auto;transition:opacity .22s}
 .tl-row{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.3;color:#ede6d5}
 .tl-badge{font:700 10px/1 ui-monospace,monospace;padding:3px 6px;border-radius:5px;background:rgba(243,207,122,.18);color:#f6d580;white-space:nowrap}
 .a-next span{opacity:.78}
+.achips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.achip{font:600 9.5px/1.15 ui-monospace,monospace;padding:2px 6px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#d8d0be}
+.achip.done{background:rgba(122,216,143,.2);border-color:rgba(122,216,143,.55);color:#9ff2b2;text-decoration:line-through}
 .alist-drop{display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}
 .top-left:hover .alist-drop{display:block}
 .alist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:12px;line-height:1.3}
@@ -173,7 +176,11 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .jsum b{display:block;font-size:19px;color:#f4cc72;margin-top:2px}
 .jbody{display:grid;grid-template-columns:345px 1fr;gap:22px;flex:1;min-height:0}
 .jcover{background:rgba(255,255,255,.04);border:1px solid rgba(243,207,122,.2);border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:9px}
-.jcover img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:7px;background:#0e120e}
+.jcover img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:7px;background:#0e120e;cursor:zoom-in}
+#lightbox{position:fixed;inset:0;z-index:20;background:rgba(6,8,7,.92);backdrop-filter:blur(10px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;cursor:zoom-out}
+#lightbox.open{display:flex}
+#lightbox img{max-width:min(92vw,1120px);max-height:80vh;border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.75);border:1px solid rgba(243,207,122,.3)}
+#lightbox .lbcap{font:600 13px/1.3 ui-monospace,monospace;color:#f5e8c8}
 .jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(198px,1fr));gap:13px;align-content:start}
 .jshot{background:#f7f1e2;color:#1b1914;border-radius:7px;padding:7px 7px 10px;box-shadow:0 8px 22px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s,box-shadow .14s;border:2px solid transparent}
 .jshot:hover{transform:translateY(-2px)}
@@ -222,11 +229,12 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     <div class="compass-dist" id="compassDist"></div>
   </div>
 
-  <div class="top-left" id="assignBox" title="Hover to view all 6 assignments (or press G)">
+  <div class="top-left" id="assignBox" title="Hover for full assignment details (or press G)">
     <div class="tl-row">
       <span class="tl-badge" id="acnt">0/6</span>
       <span class="a-next" id="aNext"></span>
     </div>
+    <div class="achips" id="aChips"></div>
     <div class="alist-drop"><ul class="alist" id="alistFull"></ul></div>
   </div>
 
@@ -317,6 +325,11 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
       <div class="jguide-bar" id="jGuideChips"></div>
     </div>
   </div>
+</div>
+
+<div id="lightbox" title="Click or press Esc to close">
+  <img id="lbImg" alt="">
+  <div class="lbcap" id="lbCap"></div>
 </div>
 
 <script>__JS__</script>

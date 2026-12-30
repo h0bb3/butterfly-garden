@@ -5,7 +5,7 @@ import { createRocks } from '../../src/rocks.js';
 import { createBackdrop } from '../../src/backdrop.js';
 import { createTree } from '../../src/tree.js';
 import { createGrass } from '../../src/grass.js';
-import { createFlowers } from '../../src/flowers.js';
+import { createLensFlowers } from './lens_flowers.js';
 import { createClouds } from '../../src/clouds.js';
 import { createVolumetric } from '../../src/volumetric.js';
 import { createParticles } from '../../src/particles.js';
@@ -16,7 +16,7 @@ import { createMeadowLensGame } from './game.js';
 
 startLensHost(
   [
-    createGround, createRocks, createBackdrop, createTree, createGrass, createFlowers,
+    createGround, createRocks, createBackdrop, createTree, createGrass, createLensFlowers,
     createLensFauna, createClouds, createVolumetric, createParticles, createAudio, createVerifier,
   ],
   createMeadowLensGame

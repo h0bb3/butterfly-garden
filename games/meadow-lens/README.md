@@ -9,26 +9,29 @@ a link back to the meadow.
     python3 games/meadow-lens/build.py
 
 `entry.js` boots the scene modules into `host.js` (dynamic telephoto FOV, smooth night/UV transitions, synchronized
-shutter capture, desktop/no-WebGPU fallback, and mid-game device-lost recovery). `lens_fauna.js` and
-`shaders/lens_fauna.wgsl` run the meadow fauna with simulation-time spook responses and generous 11–19 s perch
-schedules. `verifier.js` and `shaders/lens_verify.wgsl` sample the live 4× MSAA depth buffer on the GPU to confirm
-screen position, pixel diameter, clearance, and wing-slab presence for all 94 living creatures, nearby wildflowers,
-rare Moon-Bells, and the Ancient Oak. `game.js` handles the Leica-style optical viewfinder, wildlife-first scoring,
-Polaroid breakdown, Contact Sheet, and Field Guide persistence.
+shutter capture, desktop/no-WebGPU fallback, and mid-game device-lost recovery). `lens_fauna.js` / `shaders/lens_fauna.wgsl` render all 190 meadow creatures with simulation-time spook responses and
+generous 11–19 s perch schedules, while `lens_flowers.js` / `shaders/lens_flowers_id.wgsl` render the exact meadow
+wildflowers plus a head-only ID pass. `verifier.js` renders a `384×240` `r32uint` + `r16uint` hardware ID and
+distance buffer directly against the real 4× MSAA full-res scene depth buffer (`depthMS`), plus an unoccluded fauna
+ID pass. Subject identity, screen centroid, pixel size, and clearance (`visiblePixels / expectedPixels`) come
+directly from the rendered visible pixels — zero visible pixels means `Meadow Vista`. `game.js` handles the
+Leica-style optical viewfinder, wildlife-first scoring, Polaroid breakdown, Contact Sheet with click-to-enlarge
+lightbox and photo export, and Field Guide persistence.
 
 ## Facts
 
 - `host.js` keeps `../../src/core/nogpu.js` as its very first import so browsers without WebGPU show the fallback
   card cleanly instead of throwing a `ReferenceError` on `GPU*` constants.
-- `shaders/lens_verify.wgsl` reproduces `flowers.wgsl`'s near-eye ducking for tall flowers (`sp >= 4u`, `< 4 m`) so
-  ducks never register as phantom Moon-Bells in empty air, while keeping short ground blooms (`sp < 4u`) lockable
-  down to `0.35 m`.
-- Butterfly visibility uses a 13-tap 4× MSAA depth-slab test centered on the exact rendered wing centroid (`lens_fauna.wgsl` `L * k` and `rest` angle) so momentarily folded wings stay lockable (`>= 0.44`) when otherwise unobstructed while edge-on or occluded subjects drop into `Partly Hidden (×0.72)`. Solid-winged birds (Barn Swallows and Fork-tailed Kites) also require rendered slab hits so bare sky cannot score as wildlife; dragonflies and bees (whose wings are transparent and write no depth) use exact `bee()`/`dragon()` offsets with front-clearance checks.
-- Shutter captures run `verifier.encodeCapture(enc)` inside the exact WebGPU command encoder of the captured frame (`host.js`), copying the canvas synchronously and awaiting that frame's depth-verified subject positions before placing the Polaroid Subject Pin — eliminating frame-lag drift on fast swallows and rising butterflies.
-- `shaders/lens_verify.wgsl` marches 12 zoom-scaled camera-aligned ray cells plus a 3×3 foreground reticle super-probe (testing both tip and mid-arch Moon-Bells) so the bloom under the center reticle always takes priority over distant neighbors.
+- Every living creature (`id 1..190`: 40 butterflies, 8 dragonflies, 22 birds, all 120 bees/hoverflies) and every
+  flower head within 16 m (`id 0x01000000 | (sp << 21) | (seed & 0x1fffff)`, excluding stems and leaves) renders into
+  the `384×240` hardware ID buffer using the exact same vertex geometry and silhouette alpha discards as the main
+  scene, tested per pixel against `depthMS`.
+- Shutter captures run `verifier.encodeCapture(enc)` inside the exact WebGPU command encoder of the captured frame
+  (`host.js`), copying the canvas synchronously and awaiting that frame's hardware ID buffer before placing the
+  Polaroid Subject Pin — eliminating frame-lag drift on fast swallows and guaranteeing pixel-to-pin honesty.
 - Spook windows are tracked in simulation time (`ctx.time`, 9 s window) rather than wall-clock seconds so holding
   Focus Breath (`timeScale = 0.22`) never causes a fleeing butterfly to teleport back onto its flower.
-- Viewfinder framing restricts candidate locks to the 16:10 Polaroid crop box (`sx` padded on ultrawide, `sy` inside
-  `[0.09, 0.86]`) so subjects tucked behind the compass or bottom HUD bar are never scored silently.
+- The ID reducer only counts pixels inside the HUD-safe 16:10 Polaroid crop box (`sy` in `[0.085, 0.865]`, `sx`
+  padded on ultrawide) so subjects tucked behind the compass or bottom HUD bar are never scored silently.
 - `bestById` stores intrinsic shot quality without the one-time `New Species +150` bonus so a genuinely better retake
   always triggers a `Shot Upgrade (+delta)` instead of being blocked as `DUP 0`.
