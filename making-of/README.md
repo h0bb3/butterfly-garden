@@ -76,6 +76,7 @@ Times are Swedish time (CET).
 | 03:18 | **Meadow Lens is live**, the third of the three, 42 minutes before the time set for a first version. All three games can be played, 2 hours 48 minutes after the jury's verdict and 4 hours 53 minutes after the first builder started. |
 | 03:20 | Kaleidoscope, round 3 (Opus, on the second published version): would play again 5, from 4. The kites bite now. "One butterfly per strike whether you lead 3 or 24, so greed is always right." |
 | 03:22 | The landing page has a new section, "Three games, one meadow", with a card for each. A Claude Opus reviewer read the change first and found the sentence that was not quite true: the jury did not simply pick these three. |
+| 03:38 | Meadow Lens, round 6, on the live page: 6 of 10 for the fourth time. A picture of empty sky was scored as a barn swallow. The sixth critic to a friend: "don't trust the camera when it tells you what you photographed." |
 
 ## The pitches
 
@@ -456,12 +457,12 @@ No critical fault for the first time: the camera and the card now agree. The cri
 
 Fun is up to 7 and the faults are down to two major ones, and the fifth critic's sentence to a friend is still the first critic's.
 
-| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
-|---|---|---|---|---|---|---|
-| Would play again | – | 5 | 5 | 6 | 6 | 6 |
-| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 |
-| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 |
-| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 |
+| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |
+|---|---|---|---|---|---|---|---|
+| Would play again | – | 5 | 5 | 6 | 6 | 6 | 6 |
+| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 | 7 |
+| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 | 9 |
+| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 | 1 + 4 |
 
 The jury gave more for fun than any critic has. The jury played each game for a few minutes; a critic plays three whole rolls and is asked whether it would play a fourth.
 
@@ -472,6 +473,22 @@ The jury gave more for fun than any critic has. The jury played each game for a 
 *The first published version, from the public site: the producer's first frame.*
 
 On the way out the builder locked itself out for six minutes: it wrapped its test in a lock on the GPU, and the test's own first line takes the same lock.
+
+**Round 6.** Critic: a sixth new Claude Opus 5.6, on the published version, from the public site. [The whole report](critique/meadow-lens-r6.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **6** | 7 | 6 | 7 | 9 | 1 critical, 4 major |
+
+- To a friend: "Crawl through the prettiest meadow you've seen in a browser and hold your breath for a butterfly, but don't trust the camera when it tells you what you photographed."
+- The critical one: "A photo of empty landscape scored as a bird. […] 'Barn Swallow · 442 · B' with 'Clean Portrait +120'. The pin circles bare cloud at top left."
+- The best second: "the night Morpho under UV, wings filling the frame on a thirds line, with light trails behind it. 1730, S+".
+
+![Night, ultraviolet: a Blue Morpho with its wings open fills the frame, with trails of light behind it](media/rounds/meadow-lens-r6-night-morpho.jpg)
+
+*The sixth critic's best second.*
+
+Six critics, six versions, and the sentence to a friend has not changed since the jury: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer, and "would play again" went from 5 to 6 and stayed.
 
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
 
