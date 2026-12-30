@@ -94,6 +94,7 @@ Times are Swedish time (CET).
 | 05:39 | Kaleidoscope, sixth version live. |
 | 05:47 | Glimmer, third version live. |
 | 05:51 | Glimmer, round 5: would play again 6, fun 7. Ten calls read off the light; in round 2 it was none. |
+| 05:55 | Kaleidoscope's final version is live. Seven rounds: "would play again" from 4 to 6. |
 
 ## The pitches
 
@@ -701,6 +702,18 @@ Round 2, the Gemini critic that started at 02:00, never wrote a report.
 | Controls | – | 6 | 6 | 7 | 5 | 6 | 6 |
 | Clarity | – | 7 | 7 | 7 | 7 | 8 | 7 |
 | Use of the meadow | 9, 10, 10 | 5 | 7 | 8 | 7 | 7 | 7 |
+
+**The final version, 05:55.** A second code review, by a Gemini reviewer this time, read everything since the first and gave five findings; all are mended. The re-review then found a slip of the builder's own: a comment added while mending had swallowed the rest of its line, and for fifteen minutes the butterflies at the oak did not lean into their turns on the public page.
+
+The builder's own account of where it ended: "would play again" stopped at 6, one short of the goal; the time ran out. The final version, with the hiding state said in the middle of the screen, no blind critic has played. Left, by round 7: the swarm is hard to see among the flowers, the keys turn in a wide arc (the mouse is fine), the homecoming is over in a second, and after 45 there is nothing to aim for but one's own best score.
+
+What the builder thinks came out best: "the greed: the moment when you have fifteen butterflies behind you against the light, a kite hangs in the sky, and you still turn away from the oak for four more; and that those you bring home fly out in front of you and then show as rings at the oak for the rest of the round."
+
+![Under the oak in low sun: a large ring of light and smaller ones in blue and gold, and butterflies all through the air](media/rounds/kaleidoscope-final-under-the-oak.jpg)
+
+*The final version: home. (The builder's picture, with a large group set up by a script.)*
+
+The producer flew the public page at 05:58: four sleepers woken in eleven seconds, 28 frames per second, no errors, and the four followers nowhere to be seen among the poppies and the cornflowers.
 
 ### Glimmer (Claude Fable 5.2, the night builder)
 
