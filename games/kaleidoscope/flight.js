@@ -6,7 +6,7 @@ import { fromHalf } from '../../src/core/math.js';
 import { shader } from '../../src/core/gpu.js';
 import { flight } from '@shaders';
 
-export const GAME_N = 64;                          // butterflies a game can draw; 0 is the player's
+export const GAME_N = 128;                         // butterflies a game can draw; 0 is the player's
 export const BF = new Float32Array(GAME_N * 16);   // per butterfly: pos xyz, wing phase | heading xyz, bank | beat, species, size, held | held angle, glow, -, -
 export const CNT = new Int32Array(1);              // how many of them are drawn
 // IN: 0, 1 mouse movement since the last frame (px) | 2 flap | 3 dive | 4 left | 5 right | 6 up | 7 down | 8 mouse locked
@@ -75,7 +75,7 @@ export function flightStep(cam, ctx, live) {
       yaw += ex * Math.abs(ex) * 2.8 * dt; pitch -= ey * Math.abs(ey) * 2.2 * dt;
       if (ey !== 0) P[31] = 0;
     }
-    yaw += (IN[5] - IN[4]) * 1.6 * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
+    yaw += (IN[5] - IN[4]) * 2.3 * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
     // left alone for a second, the nose comes back to level: a climb that was never ended carried players over everything
     if (IN[6] > 0 || IN[7] > 0) P[31] = 0;
     P[31] += dt;
@@ -115,6 +115,7 @@ export function flightStep(cam, ctx, live) {
   // the world: its edge, its ceiling, the oak's trunk, the boulders, the ground
   let r = Math.sqrt(x * x + z * z);
   let bump = 0;
+  IN[14] = r > 88 ? 1 : 0;                           // (for the game to say so: at the edge the butterfly is turned back, and it looked like a fault)
   if (r > 86) {
     const e = (r - 86) / 12, t = (e > 1 ? 1 : e) * 5 * dt;
     hx -= x / r * t; hz -= z / r * t;

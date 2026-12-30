@@ -73,11 +73,11 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1
   let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u));
   let d = distance(s.xyz, G.camPos.xyz);
   if (ii >= SPARK_N) {
-    // its foot: a ring of light lying on the grass, 2.3 m across like the reach of the column. A thing of a known size
+    // its foot: a ring of light lying on the grass, as wide as the column reaches (2.4 m from its middle). A thing of a known size
     // on the ground tells how far away it is; the column alone, drawn no thinner than a few pixels, does not.
     var f: SOut;
     let q = vec2f(c.x * 2.0 - 1.0, c.y * 2.0 - 1.0);
-    let w = s.xyz + vec3f(q.x * 2.3, 0.22, q.y * 2.3);
+    let w = s.xyz + vec3f(q.x * 2.6, 0.22, q.y * 2.6);
     f.uv = q; f.foot = 1.0;
     f.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * mix(1.0, fogTransmittance(w), 0.5));
     f.pos = select(G.viewProj * vec4f(w, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
@@ -96,7 +96,7 @@ struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1
 @fragment fn fsSpark(in: SOut) -> @location(0) vec4f {
   if (in.foot > 0.5) {
     let r = length(in.uv);
-    let ring = exp(-(r - 0.82) * (r - 0.82) * 90.0) + 0.22 * saturate(1.0 - r);
+    let ring = exp(-(r - 0.9) * (r - 0.9) * 160.0) + 0.2 * saturate(1.0 - r / 0.9);
     return vec4f(in.col * (ring * 1.5), 0.0);
   }
   let f = saturate(1.0 - in.uv.y);          // (not pow(): at the top edge an MSAA sample lies outside, and pow of a negative number is NaN)

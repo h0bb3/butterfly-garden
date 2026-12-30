@@ -2,20 +2,20 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kaleidoscope: a game in the Butterfly Meadow</title><meta name="description" content="Fly as a butterfly: wake the sleepers in the meadow and lead them home to the oak before night, past the kites.">
 <style>html,body{margin:0;height:100%;background:#0b0f0a;overflow:hidden;user-select:none}canvas{width:100vw;height:100vh;display:block;outline:0;cursor:crosshair}
-#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f6efdc;font:300 16px/1.7 Georgia,serif;letter-spacing:.05em;text-align:center;pointer-events:none;transition:opacity .5s;text-shadow:0 1px 14px #000c;background:radial-gradient(ellipse at center,#000b 0,#0008 40%,#0003 100%)}
+#o{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f6efdc;font:300 16px/1.7 Georgia,serif;letter-spacing:.05em;text-align:center;pointer-events:none;transition:opacity .5s;text-shadow:0 1px 14px #000c;background:radial-gradient(ellipse at center,#000a 0,#0007 40%,#0002 100%)}
 #o b{font:italic 400 58px/1.15 Georgia,serif;letter-spacing:.02em;display:block;margin-bottom:.2em}#o i{color:#f3cf7a;font-style:normal}
 #o table{margin:14px auto 6px;border-spacing:18px 2px;text-align:left;font-size:14px}#o td:first-child{color:#f3cf7a;text-align:right}
 #o .go{margin-top:14px;font-size:19px;color:#f3cf7a;animation:p 1.6s ease-in-out infinite}@keyframes p{50%{opacity:.45}}
 #m.no{padding:0 24px}.nx{display:flex;gap:4px 28px;padding:14px 24px 0;pointer-events:auto}.nx a{color:#f3cf7a}
 #h{position:fixed;left:10px;bottom:8px;color:#fffd;font:12px/1.45 monospace;white-space:pre;pointer-events:none;text-shadow:0 0 4px #000}
-#hud{position:fixed;inset:0;pointer-events:none;color:#fff8e6;font:300 15px/1.3 Georgia,serif;letter-spacing:.06em;text-shadow:0 1px 8px #000d;opacity:0;visibility:hidden;transition:opacity .4s}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff8e6;font:300 15px/1.3 Georgia,serif;letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 10px #000c;opacity:0;visibility:hidden;transition:opacity .4s}
 #hud .tl{position:absolute;left:26px;top:20px}#hud .tr{position:absolute;right:26px;top:20px;text-align:right}#hud .n{font-size:34px;font-style:italic;display:block;line-height:1.05}
 #bar{position:absolute;left:50%;top:26px;width:min(460px,44vw);height:9px;margin-left:calc(min(460px,44vw)/-2);border-radius:5px;background:#0007;box-shadow:0 0 0 1px #fff3}
 #bar div{height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#7a5cff,#ffb347 45%,#ffe9a8);transform-origin:left}
 #barl{position:absolute;left:0;right:0;top:40px;text-align:center;font-size:12px;opacity:.85}
-#nec{position:absolute;left:0;right:0;top:58px;text-align:center;font-size:13px;font-style:italic;color:#ffd98a;opacity:0;transition:opacity .5s}#flash,#warn{position:absolute;left:0;right:0;top:28%;text-align:center;font:italic 30px Georgia,serif;opacity:0}#warn{top:20%}
+#nec{position:absolute;left:0;right:0;top:58px;text-align:center;font-size:13px;font-style:italic;color:#ffd98a;opacity:0;transition:opacity .5s}#flash,#warn{position:absolute;left:0;right:0;top:28%;text-align:center;font:italic 30px Georgia,serif;opacity:0;transition:font-size .25s}#warn{top:20%}
 #o .lg{display:flex;flex-direction:column;gap:3px;margin:10px auto 0;max-width:640px;text-align:left;font-size:14px;line-height:1.45}#o .lg span{display:flex;align-items:center;gap:12px}#o .lg svg{flex:none;width:26px;height:26px;filter:drop-shadow(0 0 4px #000)}
-#keys{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;white-space:nowrap;font-size:12.5px;background:#0009;padding:5px 16px;border-radius:14px;text-shadow:none}#keys b{color:#f3cf7a;font-weight:400}
+#keys{transition:opacity 1.5s;position:absolute;left:50%;transform:translateX(-50%);bottom:14px;white-space:nowrap;font-size:12.5px;background:#0009;padding:5px 16px;border-radius:14px;text-shadow:none}#keys b{color:#f3cf7a;font-weight:400}
 #dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff9;box-shadow:0 0 4px #000}
 </style></head>
 <body><canvas id="c" tabindex="0"></canvas>

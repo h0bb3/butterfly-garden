@@ -2,7 +2,7 @@
 // (fauna.wgsl: the same wings, bodies and painting), but each one's pose comes from a uniform that the game fills.
 #include "fauna.wgsl"
 
-const GAME_N = 64u;
+const GAME_N = 128u;
 struct GameB {
   pos: vec4f,     // xyz, w = wing phase (rad)
   fwd: vec4f,     // xyz = the body's heading (unit), w = bank (rad, positive = leaning right)
