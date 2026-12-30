@@ -123,13 +123,17 @@ def play(page, name):
         wait(page, 1.0)
         page.keyboard.press("KeyJ")
         wait(page, 2.0)
-        ok(g("BG.game.GS[2]") == 0 and "back to it" in g("document.getElementById('top').textContent"), f"{name}: night {night}: a flash with my back to it is not an answer")
+        ok(g("BG.game.GS[2]") == 0 and "Turn to it" in g("document.getElementById('top').textContent"), f"{name}: night {night}: a flash with my back to it is not an answer")
         for i in lonely:
             answer(page, i)
         ok(g("BG.game.GS[1]") == len(lonely) and g("BG.game.GS[22]") == (3 if night == 2 else 4), f"{name}: night {night}: all follow, every tongue worked out unseen ({g('BG.game.GS[22]')})")
         wait(page, 3)
-        for _ in range(4):
+        for _ in range(3):
             answer(page, elder)
+        ok(g("BG.game.GS[5]") == 0 and g("BG.game.GS[4]") == 3 and g("BG.game.SPC[%d]" % elder) == 4, f"{name}: night {night}: after three calls the old one asks in its own tongue")
+        violet = page.evaluate("i => { const g = BG.game, k = g.RULE[3] - 10; g.rule(10 + (k & 7) * 8 + (k >> 3), g.CB[i], g.CL[i]); return [g.R2[0], g.R2[1]]; }", elder)
+        ok(violet == g("BG.game.answer(%d)" % elder) and violet != page.evaluate("i => { const g = BG.game; g.rule(g.RULE[3], g.CB[i], g.CL[i]); return [g.R2[0], g.R2[1]]; }", elder), f"{name}: night {night}: its answer is the violet way turned round, and not the violet way")
+        answer(page, elder)
         wait(page, 6.5)
         text = g("document.getElementById('menuin').textContent")
         ok("Dawn" in text and "+400" in text and "unseen" in text, f"{name}: night {night}: the old one's four calls answered, dawn")
