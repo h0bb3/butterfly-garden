@@ -194,7 +194,10 @@ function kiteStep(ctx) {
       if (nf > 0) HK[o + 7] -= dt * (1 + 0.05 * nf);        // a big group draws them sooner
       if (HK[o + 7] <= 0 && i < wave && nf > 0 && !S[12] && S[11] > 8 && S[1] > 3) { st = 3; HK[o + 12] = HK[o + 13] = HK[o + 14] = 0; ev(4, i); }
     } else if (st === 3) {                        // marking: round to the front of the group and above it, where it is seen; it hangs there a moment, then stoops
-      wx = x + hx / hl * 19 - px; wy = y + 5.5 - py; wz = z + hz / hl * 19 - pz;
+      let mx = x + hx / hl * 19, mz = z + hz / hl * 19;
+      const mr = Math.sqrt(mx * mx + mz * mz);
+      if (mr < 14) { const k = 14 / (mr + 1e-3); mx = mr > 0.5 ? mx * k : 14; mz = mr > 0.5 ? mz * k : 0; }       // beside the oak, never in its crown: there nobody would see it
+      wx = mx - px; wy = y + 5.5 - py; wz = mz - pz;
       const d = Math.sqrt(wx * wx + wy * wy + wz * wz);
       sp += ((d < 5 ? P[6] + d : 27) - sp) * (1 - Math.exp(-2.5 * dt));
       turn = 3;
@@ -434,7 +437,7 @@ function stage(j) {
   if (c & 1) { warmFlight(j >> 1); return; }      // every other one is the flight's own
   if (c === 0) { S[19] = 0.05; let o = 0; for (let i = 0; i < NS; i++) if (SL[i * 5 + 4] > 0) o = i * 5; placePlayer(SL[o], 0.5, SL[o + 2], j, 6); }          // onto a sleeper
   else if (c === 2) { placePlayer(HOME[0], HOME[1], HOME[2], j, 6); herd(5 + j % 9); }                                                            // home with a group
-  else if (c === 4) { placePlayer(40, 3, 40, j, 6); herd(6); HK[7] = 0; S[11] = 20; }                                                              // a kite marks
+  else if (c === 4) { placePlayer(j & 16 ? 40 : 17, 3, j & 16 ? 40 : 3, j, 6); herd(6); HK[7] = 0; S[11] = 20; }                                                              // a kite marks
   else if (c === 6) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = FL[f]; HK[1] = FL[f + 1] + 0.3; HK[2] = FL[f + 2]; HK[3] = 0; HK[4] = -1; HK[5] = 0; }     // it takes one
   else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); HK[6] = j & 16 ? 1 : 3; HK[14] = 0.79; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
   else if (c === 10) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = P[0] + 5; HK[1] = P[1] + 1; HK[2] = P[2]; HK[3] = 1; HK[4] = 0; HK[5] = 0; }                // it overshoots
@@ -546,7 +549,7 @@ async function createGame(ctx) {
     ctx.mainPipeline({ label: 'signs', module: mod, vs: 'vsMark', fs: 'fsMark', layouts: [bgl], ...onTop }),
     ctx.mainPipeline({ label: 'rings', module: rmod, layouts: [rbgl], ...glow }),
   ]);
-  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HOME, homeY, go, reset, fn: { flightStep, rules, flockStep, kiteStep, drawStep, signs, showHud, events } };
+  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HOME, homeY, go, reset, snd: () => [sfx ? sfx.state : "none", out ? out.gain.value : -1], fn: { flightStep, rules, flockStep, kiteStep, drawStep, signs, showHud, events } };
   return {
     name: 'kaleidoscope',
     compute() { const q = ctx.queue; q.writeBuffer(hb, 0, HU); q.writeBuffer(sb, 0, SU); q.writeBuffer(rb, 0, RU); q.writeBuffer(mb, 0, MU); q.writeBuffer(lb, 0, LU); },
