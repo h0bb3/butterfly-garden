@@ -113,50 +113,26 @@ fn vBirdP(i: u32, t: f32) -> vec3f {
   return vec3f(p.x, d.r + meadowHeight(d) + 0.5 + 0.7 * (1.0 + sin(a * 9.0 + h.z * 9.0)), p.y);
 }
 
+const WSIZE = array<f32, 5>(0.062, 0.085, 0.066, 0.042, 0.046);
 const BFLY_FLY_DIAM = array<f32, 5>(0.102, 0.140, 0.109, 0.069, 0.076);
 const BFLY_SIT_DIAM = array<f32, 5>(0.072, 0.098, 0.076, 0.050, 0.055);
 const FL_DIAM = array<f32, 6>(0.135, 0.092, 0.100, 0.078, 0.175, 0.145);
 
 struct LocalFlower { p: vec3f, diam: f32, state: f32, valid: bool };
 
-// Exact real flower lookup with flowers.wgsl near-eye ducking (zero ghost mist Moon-Bells!)
-// k = 0..23 -> 12 forward cells x 2 distinct species per cell; k = 24 -> telephoto deep-ray probe (5.5..10.5m)!
-fn findLocalRealFlower(k: u32) -> LocalFlower {
-  var res0 = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
-  var res1 = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
-  let fwd2 = normalize(vec2f(G.camFwd.x, G.camFwd.z) + vec2f(1e-4, 0.0));
-  var tc = vec2i(0);
-  var pickSecond = false;
-  var maxDist = 7.2;
-
-  if (k < 24u) {
-    let cellIdx = k >> 1u;
-    pickSecond = (k & 1u) == 1u;
-    // Center forward grid at +1.4m so cell a=-1 covers right in front of the player's feet (0.35m..5.5m)!
-    let baseC = vec2i(floor((G.camPos.xz + fwd2 * 1.4 + HALFW) / CELL));
-    let a = i32(cellIdx % 4u) - 1;  // -1, 0, +1, +2 along dominant forward axis
-    let b = i32(cellIdx / 4u) - 1;  // -1, 0, +1 laterally
-    if (abs(fwd2.x) >= abs(fwd2.y)) {
-      let sx = select(-1, 1, fwd2.x >= 0.0);
-      tc = baseC + vec2i(a * sx, b);
-    } else {
-      let sz = select(-1, 1, fwd2.y >= 0.0);
-      tc = baseC + vec2i(b, a * sz);
-    }
-  } else {
-    let probeDist = select(6.5, 8.2, G.camFwd.w < 0.14);
-    tc = vec2i(floor((G.camPos.xz + fwd2 * probeDist + HALFW) / CELL));
-    maxDist = 10.8;
-  }
-
-  if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return res0; }
-  let u = vec2u(tc);
+// Reticle-first real flower scanner matching flowers.wgsl near-eye ducking 1-to-1!
+// k = 0..23 -> 12 camera-aligned ray cells (4 depths x 3 lateral lanes, zoom-scaled, works at ALL angles incl. 45 deg) x 2 species/cell;
+// k = 24 -> dedicated foreground 3x3 reticle super-probe (0.35..4.8m) so close Poppies & arching Moon-Bells NEVER miss!
+fn evalCellFlowers(
+  u: vec2u, maxDist: f32,
+  sc0In: f32, sp0In: u32, r0In: LocalFlower,
+  sc1In: f32, r1In: LocalFlower
+) -> array<LocalFlower, 2> {
+  var sc0 = sc0In; var sp0 = sp0In; var res0 = r0In;
+  var sc1 = sc1In; var res1 = r1In;
   let nFull = cellSlots(cellPeak(u));
-  if (nFull < 1.0) { return res0; }
+  if (nFull < 1.0) { return array<LocalFlower, 2>(res0, res1); }
   let hc = cellRnd(u);
-
-  var sc0 = -1.0; var sp0 = 99u;
-  var sc1 = -1.0;
   for (var sl = 0u; sl < 64u; sl++) {
     if (f32(sl) >= nFull) { break; }
     let xz = slotXZ(u, sl, hc);
@@ -194,25 +170,30 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     } else if (sp == 4u) {
       p = stemArc(base, bd, bend, h, 0.78).p;
     } else {
-      p = stemArc(base, bd, bend, h, 0.90).p - vec3f(0.0, 0.05, 0.0);
+      // Moon-Bell hangs multiple bells along the arch (0.62..0.90): pick the bell closest to the center reticle!
+      let pTip = stemArc(base, bd, bend, h, 0.90).p - vec3f(0.0, 0.05, 0.0);
+      let pMid = stemArc(base, bd, bend, h, 0.62).p - vec3f(0.0, 0.05, 0.0);
+      let cT = G.viewProj * vec4f(pTip, 1.0);
+      let cM = G.viewProj * vec4f(pMid, 1.0);
+      let dT = select(9.0, length((cT.xy / max(cT.w, 1e-4)) * vec2f(0.5, -0.5)), cT.w > 0.55);
+      let dM = select(9.0, length((cM.xy / max(cM.w, 1e-4)) * vec2f(0.5, -0.5)), cM.w > 0.55);
+      p = select(pTip, pMid, dM < dT);
     }
 
-    // Short flowers (sp < 4) never duck or shrink in flowers.wgsl -> allow down to 0.35m!
-    // Tall Foxgloves & Moon-Bells (sp >= 4) shrink below 0.50m via nearK -> allow down to 0.58m (with exact ducking above)!
-    let minD = select(0.35, 0.58, sp >= 4u);
+    let minD = select(0.35, 0.56, sp >= 4u);
     let clip = G.viewProj * vec4f(p, 1.0);
     let dist = clip.w;
     if (dist < minD || dist > maxDist) { continue; }
     let ndc = clip.xy / dist;
     let sx = ndc.x * 0.5 + 0.5;
     let sy = 0.5 - ndc.y * 0.5;
-    if (sx < 0.06 || sx > 0.94 || sy < 0.06 || sy > 0.94) { continue; }
+    if (sx < 0.05 || sx > 0.95 || sy < 0.09 || sy > 0.87) { continue; }
 
     let dc = length(vec2f(sx - 0.5, sy - 0.5));
     let diam = FL_DIAM[sp] * (0.82 + 0.36 * r.y) * diamScale;
-    let nightBoost = select(1.0, 1.65, sp == 5u && G.night.w > 0.45);
-    // Strongly favor giant foreground flowers closest to the crosshair!
-    let sc = exp(-(dc * dc) / 0.032) * (diam / (dist * dist * 0.25 + dist * 0.35 + 0.12)) * nightBoost;
+    let nightBoost = select(1.0, 1.45, sp == 5u && G.night.w > 0.45);
+    // Tight reticle-first cone so the flower dead-center under the crosshair ALWAYS beats neighbors!
+    let sc = exp(-(dc * dc) / 0.012) * (diam / (dist * 0.42 + 0.22)) * nightBoost;
     let enc = f32(sp * 16384u + (seed & 16383u)) + 1.0;
 
     if (sc > sc0) {
@@ -226,8 +207,52 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
       res1 = LocalFlower(p, diam, enc, true);
     }
   }
-  if (pickSecond) { return res1; }
-  return res0;
+  return array<LocalFlower, 2>(res0, res1);
+}
+
+fn findLocalRealFlower(k: u32) -> LocalFlower {
+  var res0 = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
+  var res1 = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
+  let fwd2 = normalize(vec2f(G.camFwd.x, G.camFwd.z) + vec2f(1e-4, 0.0));
+  let right2 = vec2f(-fwd2.y, fwd2.x);
+
+  if (k == 24u) {
+    // Dedicated foreground 3x3 reticle super-probe around camera + 1.1m forward (catches close Poppies & arching Moon-Bells!)
+    let centerC = vec2i(floor((G.camPos.xz + fwd2 * 1.1 + HALFW) / CELL));
+    var best = res0;
+    var bestSc = -1.0;
+    for (var oz = -1; oz <= 1; oz++) {
+      for (var ox = -1; ox <= 1; ox++) {
+        let tc = centerC + vec2i(ox, oz);
+        if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { continue; }
+        let pair = evalCellFlowers(vec2u(tc), 5.2, -1.0, 99u, res0, -1.0, res1);
+        let cand = pair[0];
+        if (!cand.valid) { continue; }
+        let clip = G.viewProj * vec4f(cand.p, 1.0);
+        let dist = max(clip.w, 0.35);
+        let ndc = clip.xy / dist;
+        let dc = length(vec2f(ndc.x * 0.5, -ndc.y * 0.5));
+        let sc = exp(-(dc * dc) / 0.010) * (cand.diam / (dist * 0.35 + 0.18));
+        if (sc > bestSc) { bestSc = sc; best = cand; }
+      }
+    }
+    return best;
+  }
+
+  let cellIdx = k >> 1u;
+  let pickSecond = (k & 1u) == 1u;
+  let di = i32(cellIdx % 4u);        // 0, 1, 2, 3 depth bands along fwd2
+  let li = i32(cellIdx / 4u) - 1;    // -1, 0, +1 lateral lanes along right2
+  // Scale ray depth dynamically with telephoto zoom so 180mm reaches 10.5m and 28mm covers 0..6m cleanly at ANY heading!
+  let zoomStep = clamp(0.22 / max(G.camFwd.w, 0.06), 1.0, 2.25);
+  let distAlong = (0.35 + f32(di) * zoomStep) * CELL;
+  let latOff = f32(li) * CELL * (0.85 + 0.35 * f32(di));
+  let sampleXZ = G.camPos.xz + fwd2 * distAlong + right2 * latOff;
+  let tc = vec2i(floor((sampleXZ + HALFW) / CELL));
+  if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return res0; }
+  let pair = evalCellFlowers(vec2u(tc), 10.6, -1.0, 99u, res0, -1.0, res1);
+  if (pickSecond) { return pair[1]; }
+  return pair[0];
 }
 
 @compute @workgroup_size(64) fn csVerify(@builtin(global_invocation_id) gid: vec3u) {
@@ -247,8 +272,13 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     let sit = b.sit * (1.0 - smoothstep(0.0, 0.18, so.w));
     p.y += wingBob(idx, t) * (1.0 - sit);
     let sp = idx % 5u;
-    // Center perched butterfly tracking on the RAISED WINGS rather than its feet on the flower cup!
-    p.y += BFLY_FLY_DIAM[sp] * 0.42 * smoothstep(0.55, 0.95, sit);
+    // Exact match to lens_fauna.wgsl bfly() height & wing-angle centroid so box & depth taps sit dead-center on wings!
+    let bh = rnd3(idx * 131u + 71u);
+    let L = WSIZE[sp] * (0.9 + 0.2 * bh.z);
+    let k = max(1.0, 2.4 * G.misc.x * distance(p, G.camPos.xyz) / L);
+    let rest = 1.46 - 1.05 * smoothstep(0.5, 0.95, sin(t * 1.1 + bh.y * 40.0)) + 0.025 * sin(t * 6.0 + bh.x * 30.0);
+    let sitK = smoothstep(0.8, 1.0, sit);
+    p.y += (0.085 + 0.035 + 0.34 * sin(rest)) * L * k * sitK;
     diam = mix(BFLY_FLY_DIAM[sp], BFLY_SIT_DIAM[sp], smoothstep(0.55, 0.95, sit));
     if (so.w > 0.15) {
       state = -so.w;
@@ -307,27 +337,28 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     return;
   }
 
-  // Exact 4x MSAA averaged reversed-Z occlusion + wing-slab pixel presence test against depthMS (9 taps x 4 samples)!
+  // Exact 4x MSAA averaged reversed-Z occlusion + rendered-geometry depth-slab hit test (13 taps x 4 samples)!
   // clearCnt: nothing in front of the subject (d <= frontZ).
-  // hitCnt (butterflies): actual rendered geometry inside the butterfly's depth slab [backZ, frontZ], catching edge-on slivers!
+  // hitCnt: real rendered pixels inside [backZ, frontZ], blocking empty-sky birds & catching edge-on butterflies!
   let near = 0.04;
-  let frontBias = select(0.65, 0.55, idx >= 95u);
+  let frontBias = select(0.75, 0.55, idx >= 95u);
   let frontDist = max(dist - diam * frontBias, 0.05);
-  let backDist = dist + diam * 0.95;
+  let backDist = dist + diam * 1.35;
   let frontZ = (near / frontDist) * select(1.015, 1.22, idx == 94u);
   let backZ = (near / backDist) * 0.985;
   let cx = sx * W; let cy = sy * H;
-  let sr = clamp(actualPxR * 0.48, 2.5, min(W, H) * 0.14);
+  let sr = clamp(actualPxR * 0.52, 2.5, min(W, H) * 0.14);
 
-  let offs = array<vec2f, 9>(
+  let offs = array<vec2f, 13>(
     vec2f(0.0, 0.0),
-    vec2f(1.0, 0.0), vec2f(-1.0, 0.0), vec2f(0.0, 1.0), vec2f(0.0, -1.0),
-    vec2f(0.7, 0.7), vec2f(-0.7, 0.7), vec2f(0.7, -0.7), vec2f(-0.7, -0.7)
+    vec2f(0.38, 0.0), vec2f(-0.38, 0.0), vec2f(0.0, 0.38), vec2f(0.0, -0.38),
+    vec2f(0.90, 0.0), vec2f(-0.90, 0.0), vec2f(0.0, 0.90), vec2f(0.0, -0.90),
+    vec2f(0.68, 0.68), vec2f(-0.68, 0.68), vec2f(0.68, -0.68), vec2f(-0.68, -0.68)
   );
   var clearCnt = 0.0;
   var hitCnt = 0.0;
   let maxX = i32(W) - 1; let maxY = i32(H) - 1;
-  for (var k = 0u; k < 9u; k++) {
+  for (var k = 0u; k < 13u; k++) {
     let px = clamp(i32(cx + offs[k].x * sr), 0, maxX);
     let py = clamp(i32(cy + offs[k].y * sr), 0, maxY);
     for (var s = 0u; s < 4u; s++) {
@@ -338,12 +369,17 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
       }
     }
   }
-  let clearFrac = clearCnt / 9.0;
+  let clearFrac = clearCnt / 13.0;
+  let hitFrac = hitCnt / 13.0;
   var visFrac = clearFrac;
   if (idx < 40u) {
-    // Combine front clearance with real rendered wing-slab coverage: momentary wing flattening stays lockable (>= 0.44) while truly edge-on slivers drop into Partly Hidden!
-    let presence = smoothstep(0.05, 0.20, hitCnt / 9.0);
-    visFrac = clearFrac * mix(0.50, 1.0, presence);
+    // Centered butterfly wings reliably hit depth slab; unobstructed wings hit 1.0, truly edge-on slivers drop to Partly Hidden!
+    let presence = smoothstep(0.03, 0.16, hitFrac);
+    visFrac = clearFrac * mix(0.52, 1.0, presence);
+  } else if (idx < 94u) {
+    // Flying swallows, kites, dragonflies, bees MUST have actual rendered pixels in the slab (blocks empty-cloud bird scores!)
+    let presence = smoothstep(0.0, 0.08, hitFrac);
+    visFrac = clearFrac * mix(0.18, 1.0, presence);
   }
   OUT[idx * 2u + 1u] = vec4f(sx, sy, pxDiam, visFrac);
 }

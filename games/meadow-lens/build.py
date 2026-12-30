@@ -182,6 +182,9 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .jshot img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:4px;display:block}
 .jshot .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font:700 12px/1.2 Georgia,serif}
 .jshot .sc{font:700 11px/1 ui-monospace,monospace;color:#5a4618}
+.jguide-bar{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(243,207,122,.16)}
+.gchip{font:600 10px/1.15 ui-monospace,monospace;padding:3px 7px;border-radius:99px;border:1px dashed rgba(255,255,255,.16);color:#8d8676;background:rgba(255,255,255,.02)}
+.gchip.got{border-style:solid;border-color:rgba(243,207,122,.5);background:rgba(243,207,122,.16);color:#fbe5a8}
 </style>
 </head>
 <body>
@@ -292,6 +295,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn sec" id="jPinBtn">Hide Subject Pin</button>
+      <button class="btn sec" id="jSaveBtn" style="display:none">Save Photo</button>
       <button class="btn sec" id="jResume">Back to Meadow</button>
       <button class="btn" id="jReset">Load New Roll</button>
     </div>
@@ -299,7 +303,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
   <div class="jbody">
     <div class="jcover">
       <div class="eyebrow">Selected / Best Cover Shot</div>
-      <img id="jcImg" alt="">
+      <img id="jcImg" alt="" style="display:none">
       <div style="display:flex;justify-content:space-between;align-items:baseline">
         <strong id="jcTitle" style="font:700 17px/1.2 Georgia,serif">No photographs yet</strong>
         <span id="jcPts" style="font:700 14px/1 ui-monospace,monospace;color:#f5ce70"></span>
@@ -308,7 +312,10 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
       <div id="jcTags" class="pbreak"></div>
       <ul class="alist" id="jAlist" style="margin-top:8px"></ul>
     </div>
-    <div class="jgrid" id="jGrid"></div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="jgrid" id="jGrid"></div>
+      <div class="jguide-bar" id="jGuideChips"></div>
+    </div>
   </div>
 </div>
 

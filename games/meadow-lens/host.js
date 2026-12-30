@@ -259,6 +259,7 @@ export async function startLensHost(factories, createGame) {
       for (let i = 0; i < trans.length; i++) trans[i].drawTransparent(pass, ctx);
       pass.end();
       for (let i = 0; i < vols.length; i++) vols[i].volumetric(enc, ctx);
+      if (ctx.captureNext && ctx.verifier) ctx.verifier.encodeCapture(enc);
       post.run(enc, context.getCurrentTexture().createView(), null);
     }
     cmds[0] = enc.finish();

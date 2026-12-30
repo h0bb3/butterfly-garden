@@ -23,12 +23,14 @@ export async function createVerifier(ctx) {
   const staticPts = new Float32Array(9 * 4);
   const staticBuf = device.createBuffer({ size: staticPts.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const outBuf = device.createBuffer({ size: N_VER * 2 * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
-  // 3-buffer ring for zero-skip per-frame live verification
+  // 3-buffer ring for zero-skip per-frame live verification + dedicated capture-frame readback buffer
   const rbRing = [0, 1, 2].map(() => ({
     buf: device.createBuffer({ size: N_VER * 2 * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
     busy: false,
     ts: 0,
   }));
+  const captureBuf = device.createBuffer({ size: N_VER * 2 * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  let captureBusy = false;
 
   const bglVerify = device.createBindGroupLayout({
     entries: [
@@ -160,6 +162,8 @@ export async function createVerifier(ctx) {
   }
   queue.writeBuffer(staticBuf, 0, staticPts);
 
+  const captureSubjects = subjects.map(s => ({ ...s }));
+
   let bgVerify = null;
   function rebuildBG() {
     if (!ctx.depthMSView || !ctx.spookBuf) return;
@@ -174,12 +178,11 @@ export async function createVerifier(ctx) {
     });
   }
 
-  let sampleTime = ctx.time;
-  function applyArr(arr, tStamp) {
+  function applyInto(target, arr, tStamp, updateVel) {
     const dt = tStamp - sampleTime;
-    const canVel = dt > 0.004 && dt < 0.6;
+    const canVel = updateVel && dt > 0.004 && dt < 0.6;
     for (let i = 0; i < N_VER; i++) {
-      const s = subjects[i], o = i * 8;
+      const s = target[i], o = i * 8;
       const nx = arr[o], ny = arr[o + 1], nz = arr[o + 2], nst = arr[o + 3];
       if (canVel && i < 94) {
         const vx = (nx - s.x) / dt, vy = (ny - s.y) / dt, vz = (nz - s.z) / dt;
@@ -190,15 +193,14 @@ export async function createVerifier(ctx) {
         } else {
           s.vx = s.vy = s.vz = 0;
         }
-      } else {
+      } else if (updateVel) {
         s.vx = s.vy = s.vz = 0;
       }
-      s.prevState = s.state;
+      s.prevState = updateVel ? s.state : subjects[i].prevState;
       s.x = nx; s.y = ny; s.z = nz; s.state = nst;
       if (s.kind === 'butterfly') {
         s.diam = nst >= 1.0 ? s.diamSit : s.diamFly;
       } else if (i >= 103) {
-        // Decode exact species & unique plant UID from bit-exact state = 1 + sp*16384 + uid
         if (nst >= 1.0) {
           const enc = Math.round(nst - 1.0);
           const sp = Math.min(5, Math.max(0, Math.floor(enc / 16384)));
@@ -216,6 +218,11 @@ export async function createVerifier(ctx) {
       }
       s.sx = arr[o + 4]; s.sy = arr[o + 5]; s.px = arr[o + 6]; s.vis = arr[o + 7];
     }
+  }
+
+  let sampleTime = ctx.time;
+  function applyArr(arr, tStamp) {
+    applyInto(subjects, arr, tStamp, true);
     sampleTime = tStamp;
     api.sampleTime = tStamp;
   }
@@ -263,6 +270,33 @@ export async function createVerifier(ctx) {
           slot.buf.unmap();
           slot.busy = false;
         }).catch(() => { slot.busy = false; });
+      }
+    },
+    // Synchronized shutter-frame GPU verification: runs in the EXACT command encoder of the captured canvas!
+    encodeCapture(enc) {
+      if (!bgVerify) rebuildBG();
+      if (!bgVerify || captureBusy) return false;
+      const cp = enc.beginComputePass();
+      cp.setPipeline(verifyPipe);
+      cp.setBindGroup(0, ctx.bg0);
+      cp.setBindGroup(1, bgVerify);
+      cp.dispatchWorkgroups(2);
+      cp.end();
+      captureBusy = true;
+      enc.copyBufferToBuffer(outBuf, 0, captureBuf, 0, N_VER * 2 * 16);
+      return true;
+    },
+    async readCapture() {
+      if (!captureBusy) return subjects;
+      try {
+        await captureBuf.mapAsync(GPUMapMode.READ);
+        applyInto(captureSubjects, new Float32Array(captureBuf.getMappedRange()), ctx.time, false);
+        captureBuf.unmap();
+        captureBusy = false;
+        return captureSubjects;
+      } catch (_) {
+        captureBusy = false;
+        return subjects;
       }
     },
     async verifyNow(encOptional) {

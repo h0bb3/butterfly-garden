@@ -23,9 +23,9 @@ Polaroid breakdown, Contact Sheet, and Field Guide persistence.
 - `shaders/lens_verify.wgsl` reproduces `flowers.wgsl`'s near-eye ducking for tall flowers (`sp >= 4u`, `< 4 m`) so
   ducks never register as phantom Moon-Bells in empty air, while keeping short ground blooms (`sp < 4u`) lockable
   down to `0.35 m`.
-- Butterfly visibility combines front-clearance checks (`frontBias = 0.65`) with a wing-slab depth hit test
-  (`mix(0.50, 1.0, presence)`) so momentarily folded wings stay lockable (`>= 0.44`) while truly edge-on or occluded
-  butterflies drop into `Partly Hidden (×0.72)`.
+- Butterfly visibility uses a 13-tap 4× MSAA depth-slab test centered on the exact rendered wing centroid (`lens_fauna.wgsl` `L * k` and `rest` angle) so momentarily folded wings stay lockable (`>= 0.44`) when otherwise unobstructed while edge-on or occluded subjects drop into `Partly Hidden (×0.72)`. Flying birds, dragonflies, and bees also require rendered slab hits so bare sky cannot score as wildlife.
+- Shutter captures run `verifier.encodeCapture(enc)` inside the exact WebGPU command encoder of the captured frame (`host.js`), copying the canvas synchronously and awaiting that frame's depth-verified subject positions before placing the Polaroid Subject Pin — eliminating frame-lag drift on fast swallows and rising butterflies.
+- `shaders/lens_verify.wgsl` marches 12 zoom-scaled camera-aligned ray cells plus a 3×3 foreground reticle super-probe (testing both tip and mid-arch Moon-Bells) so the bloom under the center reticle always takes priority over distant neighbors.
 - Spook windows are tracked in simulation time (`ctx.time`, 9 s window) rather than wall-clock seconds so holding
   Focus Breath (`timeScale = 0.22`) never causes a fleeing butterfly to teleport back onto its flower.
 - Viewfinder framing restricts candidate locks to the 16:10 Polaroid crop box (`sx` padded on ultrawide, `sy` inside
