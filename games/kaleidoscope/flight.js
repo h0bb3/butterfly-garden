@@ -247,12 +247,9 @@ export function flightStep(cam, ctx, live) {
   const gx = x - ax * D, gz = z - az * D, e1 = Math.exp(-26 * dt), wx = (gx - CM[0]) / dt / 26, wz = (gz - CM[2]) / dt / 26;
   let cx = gx - wx + (P[17] - CM[0] + wx) * e1, cz = gz - wz + (P[19] - CM[2] + wz) * e1;
   CM[0] = gx; CM[2] = gz;
-  // (and if the lag has let it into the wood in a quick turn: out of it, toward the butterfly)
-  const rc = 0.92 * R, c2 = cx * cx + cz * cz - rc * rc;
-  if (c2 < 0) {
-    const ex = x - cx, ez = z - cz, A = ex * ex + ez * ez + 1e-6, B = cx * ex + cz * ez, q = Math.min((Math.sqrt(B * B - A * c2) - B) / A, 1);
-    cx += ex * q; cz += ez * q;
-  }
+  // (and if the lag takes it into the wood in a quick turn, it goes round the outside)
+  const rc = 0.92 * R, rn = Math.sqrt(cx * cx + cz * cz) + 1e-3;
+  if (rn < rc) { cx *= rc / rn; cz *= rc / rn; }
   T[0] = cx; T[1] = cz; lowest();
   const low = T[5];
   const free = y - ay * D + H, up = free - low, gy = low + 0.5 * (up + Math.sqrt(up * up + 0.3));
