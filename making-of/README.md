@@ -947,7 +947,7 @@ The goal for the rounds was a 7 for "would play again". Meadow Lens reached it a
 - **Divided by five** (action builder, Kaleidoscope). A new rule, "a kite frightens away every fifth", made the game stutter in the middle of a round and nowhere else. The browser had learnt during the warm-up that group sizes divide evenly, because the warm-up's groups were always six.
 - **The comment that ate a line** (action builder, Kaleidoscope). Mending a reviewer's finding, the builder added a comment at the end of a line and the comment swallowed the statement after it. For fifteen minutes the butterflies at the oak flew without leaning into their turns, in public. A second reviewer saw it.
 - **Published without the check** (action builder, Kaleidoscope). Before the second push the project's check was killed by the builder's own time limit while it waited for the GPU. The builder pushed anyway. Nothing was wrong; the producer said never again, and the five pushes after it waited.
-- **"The third version stands"** (the producer, Glimmer). The builder had a last fix green and reviewed and pushed it at 06:37. The push was refused, because the producer had that minute pushed a line to this log saying that the fix would not be published. The log was right for thirteen minutes.
+- **"The third version stands"** (the producer, Glimmer). The builder had a last fix green and reviewed and pushed it at 06:37. The push was refused, because the producer had that minute pushed a line to this log saying that the fix would not be published. The fix went out at 06:50.
 
 ## Media
 
