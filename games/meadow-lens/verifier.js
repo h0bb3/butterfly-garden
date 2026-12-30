@@ -494,6 +494,7 @@ export async function createVerifier(ctx) {
     bellGroves,
     sampleTime: ctx.time,
     get liveItems() { return liveItems; },
+    isCaptureBusy() { return capSlot.busy; },
     resize() { rebuildBG(); },
     volumetric(enc) {
       if (ctx._capturing) return;
@@ -505,7 +506,7 @@ export async function createVerifier(ctx) {
         if (!c.busy) { free = c; ringIdx = (ringIdx + k + 1) % 3; break; }
       }
       if (!free) return;
-      const runId = true;
+      const runId = (liveIdTick++ & 1) === 0;
       encodeMetaAndId(enc, free, runId);
       pendingLive = free;
     },

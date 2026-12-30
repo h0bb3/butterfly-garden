@@ -12,10 +12,10 @@ a link back to the meadow.
 shutter capture, desktop/no-WebGPU fallback, and mid-game device-lost recovery). `lens_fauna.js` / `shaders/lens_fauna.wgsl` render all 190 meadow creatures with simulation-time spook responses and
 generous 11–19 s perch schedules, while `lens_flowers.js` / `shaders/lens_flowers_id.wgsl` render the exact meadow
 wildflowers plus a head-only ID pass. `verifier.js` renders a `384×240` `r32uint` + `r16uint` hardware ID and
-distance buffer directly against the real 4× MSAA full-res scene depth buffer (`depthMS`), plus an unoccluded fauna
-ID pass. Subject identity, screen centroid, pixel size, and clearance (`visiblePixels / expectedPixels`) come
-directly from the rendered visible pixels — zero visible pixels means `Meadow Vista`. `game.js` handles the
-Leica-style optical viewfinder, wildlife-first scoring, Polaroid breakdown, Contact Sheet with click-to-enlarge
+distance buffer directly against the real 4× MSAA full-res scene depth buffer (`depthMS`), plus raw fauna and flower
+ID passes (for clearance against grass, stems, terrain, and cross-class occlusion). Subject identity, screen centroid,
+pixel size, and clearance (`visiblePixels / rawPixels`) come directly from the rendered visible pixels — zero visible
+pixels means `Meadow Vista`. `game.js` handles the Leica-style optical viewfinder, wildlife-first scoring, Polaroid breakdown, Contact Sheet with click-to-enlarge
 lightbox and photo export, and Field Guide persistence.
 
 ## Facts

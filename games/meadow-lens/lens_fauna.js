@@ -1,5 +1,5 @@
 // Meadow Lens custom fauna module: draws all 190 butterflies, bees, dragonflies, gnats, and birds
-// with per-butterfly stealth startle/spook physics AND exact 320x200 hardware ID-buffer passes (occluded & raw).
+// with per-butterfly stealth startle/spook physics AND 384x240 hardware ID-buffer passes (occluded & raw).
 import { shader } from '../../src/core/gpu.js';
 import { lens_fauna } from '@shaders';
 

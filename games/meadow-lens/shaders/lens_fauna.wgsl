@@ -14,7 +14,7 @@ fn idOccPass(pos: vec4f) -> bool {
   let scale = G.screen.xy / vec2f(384.0, 240.0);
   let base = pos.xy * scale;
   let maxP = vec2i(i32(G.screen.x) - 1, i32(G.screen.y) - 1);
-  let zLim = pos.z * 1.018;
+  let zLim = pos.z * 1.005;
   var passCnt = 0u;
   let offs = array<vec2f, 4>(vec2f(-0.9, -0.9), vec2f(0.9, -0.9), vec2f(-0.9, 0.9), vec2f(0.9, 0.9));
   for (var k = 0u; k < 4u; k++) {
