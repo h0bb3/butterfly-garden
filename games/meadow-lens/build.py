@@ -113,8 +113,10 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 #hud{position:fixed;inset:0;pointer-events:none;z-index:4;transition:opacity .25s}
 #hud.hidden{opacity:0}
 #hud.focusing .top-left,#hud.focusing .top-right{opacity:.16}
-.compass{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:300px;height:24px;background:rgba(10,14,11,.52);backdrop-filter:blur(6px);border:1px solid rgba(243,207,122,.2);border-radius:999px;overflow:hidden}
+.compass-wrap{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:3px}
+.compass{width:300px;height:24px;background:rgba(10,14,11,.52);backdrop-filter:blur(6px);border:1px solid rgba(243,207,122,.2);border-radius:999px;overflow:hidden}
 .compass-inner{position:relative;width:100%;height:100%;font:600 10px/24px ui-monospace,monospace;color:#d8ceb8}
+.compass-dist{font:600 9.5px/1 ui-monospace,monospace;color:rgba(246,217,138,.76);text-shadow:0 1px 3px rgba(0,0,0,.85)}
 .top-left{position:fixed;top:12px;left:14px;max-width:340px;background:rgba(10,14,11,.56);backdrop-filter:blur(8px);border:1px solid rgba(243,207,122,.2);border-radius:10px;padding:7px 12px;pointer-events:auto;transition:opacity .22s}
 .tl-row{display:flex;align-items:center;gap:8px;font-size:12px;line-height:1.3;color:#ede6d5}
 .tl-badge{font:700 10px/1 ui-monospace,monospace;padding:3px 6px;border-radius:5px;background:rgba(243,207,122,.18);color:#f6d580;white-space:nowrap}
@@ -143,7 +145,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .bfill{height:100%;background:#79e0c3}
 #lockState{color:#c9c0ac;max-width:310px;overflow:hidden;text-overflow:ellipsis}
 #lockState.ok{color:#9ff2b2}
-#helpPop{position:fixed;right:14px;top:88px;width:270px;background:rgba(12,16,13,.9);backdrop-filter:blur(12px);border:1px solid rgba(243,207,122,.26);border-radius:10px;padding:12px 14px;font-size:12px;line-height:1.55;color:#dfd7c5;display:none;pointer-events:auto;z-index:7}
+#helpPop{position:fixed;right:14px;top:88px;width:296px;background:rgba(12,16,13,.92);backdrop-filter:blur(12px);border:1px solid rgba(243,207,122,.26);border-radius:10px;padding:12px 14px;font-size:11.5px;line-height:1.55;color:#dfd7c5;display:none;pointer-events:auto;z-index:7}
 #helpPop.open{display:block}
 #polaroid{position:fixed;right:16px;bottom:52px;width:262px;background:#faf5e8;color:#1b1a16;border-radius:7px;padding:8px 8px 11px;box-shadow:0 18px 46px rgba(0,0,0,.62);transform:translateY(24px) rotate(1.2deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.2,.9,.2,1),opacity .26s;z-index:6}
 #polaroid.show{transform:translateY(0) rotate(-.8deg);opacity:1}
@@ -157,7 +159,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .ptag{background:#ebe2cd;color:#3d372b;padding:2px 5px;border-radius:4px}
 .ptag.hi{background:#e7cf8f;color:#2c2106}
 .ptag.warn{background:#f3d2cc;color:#6c1e16}
-#toast{position:fixed;top:44px;left:50%;transform:translateX(-50%) translateY(-8px);background:rgba(20,34,22,.92);border:1px solid #8ae09c;color:#eaffef;padding:7px 16px;border-radius:999px;font:600 12.5px/1 system-ui,sans-serif;opacity:0;pointer-events:none;transition:all .26s;z-index:9;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+#toast{position:fixed;bottom:54px;left:50%;transform:translateX(-50%) translateY(8px);max-width:560px;text-align:center;background:rgba(20,34,22,.92);border:1px solid #8ae09c;color:#eaffef;padding:7px 16px;border-radius:999px;font:600 12px/1.25 system-ui,sans-serif;opacity:0;pointer-events:none;transition:all .24s;z-index:9;box-shadow:0 10px 26px rgba(0,0,0,.45)}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 #toast.warn{background:rgba(48,20,16,.94);border-color:#ff8472;color:#ffeae6}
 #journal{position:fixed;inset:0;z-index:12;background:rgba(10,12,10,.9);backdrop-filter:blur(16px);display:none;flex-direction:column;padding:22px 28px;overflow:auto}
@@ -170,8 +172,10 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .jcover{background:rgba(255,255,255,.04);border:1px solid rgba(243,207,122,.2);border-radius:12px;padding:15px;display:flex;flex-direction:column;gap:9px}
 .jcover img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:7px;background:#0e120e}
 .jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(198px,1fr));gap:13px;align-content:start}
-.jshot{background:#f7f1e2;color:#1b1914;border-radius:7px;padding:7px 7px 10px;box-shadow:0 8px 22px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s}
+.jshot{background:#f7f1e2;color:#1b1914;border-radius:7px;padding:7px 7px 10px;box-shadow:0 8px 22px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s,box-shadow .14s;border:2px solid transparent}
 .jshot:hover{transform:translateY(-2px)}
+.jshot.active{border-color:#f3cf7a;box-shadow:0 0 0 2px rgba(243,207,122,.4),0 10px 26px rgba(0,0,0,.48)}
+.jranksub{font:500 11.5px/1.3 ui-monospace,monospace;color:#bfb6a0;margin-top:4px}
 .jshot img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:4px;display:block}
 .jshot .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font:700 12px/1.2 Georgia,serif}
 .jshot .sc{font:700 11px/1 ui-monospace,monospace;color:#5a4618}
@@ -186,14 +190,14 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
   <div class="card">
     <div class="eyebrow">Butterfly Meadow</div>
     <h1>Meadow Lens</h1>
-    <p class="lead">Stalk living butterflies, dragonflies, hawks and rare glowing Moon-Bells with a telephoto macro camera. Crouch so you don't startle perched butterflies, hold your breath to steady the lens, and fill a 12-shot Field Journal roll.</p>
+    <p class="lead">Stalk living butterflies, dragonflies, hawks and glowing Moon-Bells with a telephoto macro camera. Crouch close so you don't startle perched butterflies, hold your breath to steady the lens, and fill a 12-shot Field Journal roll.</p>
     <div id="titleBest" class="bestline"></div>
     <div class="kgrid">
       <div class="krow"><kbd>W A S D</kbd> Walk · <kbd>C</kbd> Crouch stealth</div>
       <div class="krow"><kbd>Drag / Arrows</kbd> Aim · <kbd>L</kbd> Lock mouse</div>
-      <div class="krow"><kbd>Scroll</kbd> / <kbd>1–4</kbd> Zoom 28–240 mm</div>
+      <div class="krow"><kbd>Scroll</kbd> / <kbd>1–4</kbd> Zoom 28–180 mm</div>
       <div class="krow"><kbd>Right Click</kbd> / <kbd>B</kbd> Breath slow-mo</div>
-      <div class="krow"><kbd>Click</kbd> / <kbd>Space</kbd> Fire shutter</div>
+      <div class="krow"><kbd>Click</kbd> / <kbd>Space</kbd> Fire shutter · <kbd>T</kbd> Cycle lock</div>
       <div class="krow"><kbd>F</kbd> UV lens · <kbd>N</kbd> Night · <kbd>R</kbd> Ping</div>
       <div class="krow"><kbd>Q / E</kbd> Elevation · <kbd>Shift</kbd> Sprint</div>
       <div class="krow"><kbd>G</kbd> Contact sheet · <kbd>M</kbd> Sound</div>
@@ -207,7 +211,10 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 </div>
 
 <div id="hud" class="hidden">
-  <div class="compass"><div class="compass-inner" id="compass"></div></div>
+  <div class="compass-wrap">
+    <div class="compass"><div class="compass-inner" id="compass"></div></div>
+    <div class="compass-dist" id="compassDist"></div>
+  </div>
 
   <div class="top-left" id="assignBox" title="Hover to view all 6 assignments (or press G)">
     <div class="tl-row">
@@ -236,11 +243,15 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 
   <div id="helpPop">
     <b style="color:#f5d380">Controls</b><br>
-    <b>WASD</b> Walk · <b>C</b> Crouch stealth · <b>Shift</b> Sprint (spooks nearby butterflies!)<br>
-    <b>Drag / Arrows</b> Aim · <b>L</b> Toggle mouse lock · <b>Q/E</b> Rise/lower<br>
-    <b>Scroll / 1–4 / Z X</b> Zoom 28–240 mm<br>
-    <b>Right-Click / B</b> Hold breath (steady + slow-mo)<br>
-    <b>Click / Space</b> Shoot · <b>F</b> UV lens · <b>N</b> Night · <b>R</b> Ping · <b>G</b> Journal · <b>M</b> Mute
+    <b>WASD</b> Walk · <b>C</b> Crouch stealth · <b>Shift</b> Sprint (spooks butterflies!)<br>
+    <b>Drag / Arrows</b> Aim · <b>L</b> Mouse lock · <b>Q/E</b> Elevation<br>
+    <b>Scroll / 1–4 / Z X</b> Zoom 28–180 mm · <b>T</b> Cycle subject<br>
+    <b>Right-Click / B</b> Hold breath (+120 steady + slow-mo)<br>
+    <b>Click / Space</b> Shoot · <b>F</b> UV · <b>N</b> Night · <b>R</b> Ping · <b>G</b> Journal · <b>M</b> Mute<br>
+    <hr style="border:0;border-top:1px solid rgba(255,255,255,.12);margin:7px 0">
+    <b style="color:#f5d380">Compass &amp; Scoring</b><br>
+    <span style="color:#ffd866">● Gold</span> Perched · <span style="color:#58a6ff">● Blue</span> Morpho · <span style="color:#e6dcc2">● Pale</span> Flying · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell (larger = closer)<br>
+    <b>S / S+</b> needs Portrait or Macro fill (crouch close + hold breath). Retakes score the <b>Upgrade</b>; a 2nd clear creature adds <b>Co-Subject</b>.
   </div>
 
   <div class="bot-bar">
@@ -268,6 +279,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     <div>
       <div class="eyebrow" id="jGuide">Field Guide: 0 / 12 Species</div>
       <h2 id="jTitle">Field Journal</h2>
+      <div class="jranksub" id="jRankSub"></div>
     </div>
     <div class="jsum">
       <div>Roll Score<b id="jScore">0</b></div>

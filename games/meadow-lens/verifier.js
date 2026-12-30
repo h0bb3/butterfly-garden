@@ -1,14 +1,17 @@
-// GPU Subject Verifier for Meadow Lens:
-// Runs csVerify right after the main render pass against the live MSAA hardware depth buffer (ctx.depthMSView),
-// producing 100% pixel-honest screen coordinates, apparent pixel diameter, and unoccluded visibility for all 128 subjects.
+// GPU Subject Verifier for Meadow Lens v2.0:
+// Runs csVerify right after the main render pass against the live 4x MSAA hardware depth buffer (ctx.depthMSView),
+// producing pixel-honest world positions, exact remaining perch timers, apparent pixel diameters, and 4x MSAA visibility.
+// Also tracks per-subject velocity + sample timestamp so the viewfinder re-projects through LIVE viewProj with ZERO camera-pan lag!
 import { shader } from '../../src/core/gpu.js';
 import { lens_verify } from '@shaders';
 
 export const N_VER = 128;
 const BFLY_NAMES = ['Monarch', 'Blue Morpho', 'Swallowtail', 'Brimstone', 'Peacock'];
-const BFLY_PTS = [220, 330, 280, 165, 240];
+const BFLY_PTS = [220, 300, 260, 175, 235];
+const BFLY_FLY_DIAM = [0.102, 0.140, 0.109, 0.069, 0.076];
+const BFLY_SIT_DIAM = [0.072, 0.098, 0.076, 0.050, 0.055];
 const DRAG_NAMES = ['Azure Dragonfly', 'Emerald Dragonfly', 'Crimson Dragonfly'];
-const FLOWER_NAMES = ['Poppy Drift', 'Cornflower Patch', 'Ox-Eye Daisies', 'Buttercup Meadow', 'Foxglove Spire', 'Rare Moon-Bell'];
+const FLOWER_NAMES = ['Poppy Drift', 'Cornflower Patch', 'Ox-Eye Daisies', 'Buttercup Meadow', 'Foxglove Spire', 'Moon-Bell'];
 
 export async function createVerifier(ctx) {
   const { device, queue } = ctx;
@@ -16,7 +19,7 @@ export async function createVerifier(ctx) {
 
   // 26 static slots (indices 94..119):
   //   94: Ancient Meadow Oak
-  //   95..102: 8 genuinely scarce Rare Moon-Bell sanctuaries (spaced >= 18m apart across meadow)
+  //   95..102: 8 Moon-Bell groves across the meadow (blazing cyan bioluminescence at night!)
   //  103..119: 17 lush wildflower patch centers
   const staticPts = new Float32Array(26 * 4);
   const staticBuf = device.createBuffer({ size: staticPts.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -46,7 +49,6 @@ export async function createVerifier(ctx) {
     }),
   ]);
 
-  // Build metadata for all 128 subject slots
   const subjects = [];
   for (let i = 0; i < 40; i++) {
     const sp = i % 5;
@@ -54,17 +56,20 @@ export async function createVerifier(ctx) {
     const name = isWhite ? 'Small White' : BFLY_NAMES[sp];
     subjects.push({
       slot: i, id: 'bf_' + i, kind: 'butterfly', sp, speciesKey: name,
-      name, basePts: isWhite ? 150 : BFLY_PTS[sp],
+      name, basePts: isWhite ? 160 : BFLY_PTS[sp],
+      diamFly: BFLY_FLY_DIAM[sp], diamSit: BFLY_SIT_DIAM[sp], diam: BFLY_FLY_DIAM[sp],
       uvReactive: sp === 1 || sp === 2 || sp === 4 || !isWhite,
-      x: 0, y: 0, z: 0, state: 0, sx: -1, sy: -1, px: 0, vis: 0,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+      state: 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
   }
   for (let i = 0; i < 8; i++) {
     const name = DRAG_NAMES[i % 3];
     subjects.push({
       slot: 40 + i, id: 'dr_' + i, kind: 'dragonfly', sp: i % 3, speciesKey: name,
-      name, basePts: 300, uvReactive: false,
-      x: 0, y: 0, z: 0, state: 0, sx: -1, sy: -1, px: 0, vis: 0,
+      name, basePts: 290, diam: 0.095, uvReactive: false,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+      state: 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
   }
   for (let i = 0; i < 22; i++) {
@@ -72,8 +77,9 @@ export async function createVerifier(ctx) {
     const name = sw ? 'Barn Swallow' : 'Fork-tailed Kite';
     subjects.push({
       slot: 48 + i, id: 'bd_' + i, kind: sw ? 'swallow' : 'kite', sp: sw ? 1 : 0, speciesKey: name,
-      name, basePts: sw ? 260 : 280, uvReactive: false,
-      x: 0, y: 0, z: 0, state: 0, sx: -1, sy: -1, px: 0, vis: 0,
+      name, basePts: sw ? 270 : 280, diam: sw ? 0.30 : 2.2, uvReactive: false,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+      state: 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
   }
   for (let i = 0; i < 24; i++) {
@@ -81,18 +87,19 @@ export async function createVerifier(ctx) {
     const name = hov ? 'Hoverfly' : 'Bumblebee';
     subjects.push({
       slot: 70 + i, id: 'be_' + i, kind: 'bee', sp: hov ? 1 : 0, speciesKey: name,
-      name, basePts: hov ? 155 : 150, uvReactive: false,
-      x: 0, y: 0, z: 0, state: 0, sx: -1, sy: -1, px: 0, vis: 0,
+      name, basePts: hov ? 175 : 170, diam: 0.046, uvReactive: false,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+      state: 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
   }
 
-  // Startup flora scan (64 x 64) using exact cellPeak(tc)
   const oakY = ctx.heightAt(0, 0) + 8.5;
   staticPts[0] = 0; staticPts[1] = oakY; staticPts[2] = 0; staticPts[3] = 12.5;
   subjects.push({
     slot: 94, id: 'oak', kind: 'landmark', sp: 0, speciesKey: 'Ancient Meadow Oak',
-    name: 'Ancient Meadow Oak', basePts: 190, uvReactive: false,
-    x: 0, y: oakY, z: 0, state: 1, sx: -1, sy: -1, px: 0, vis: 0,
+    name: 'Ancient Meadow Oak', basePts: 210, diam: 12.5, uvReactive: false,
+    x: 0, y: oakY, z: 0, vx: 0, vy: 0, vz: 0,
+    state: 1, sx: -1, sy: -1, px: 0, vis: 0,
   });
 
   const moonBells = [], patches = [];
@@ -124,16 +131,14 @@ export async function createVerifier(ctx) {
       }
     }
   }
-  // Pick 8 well-separated iconic Moon-Bell sanctuaries (spaced >= 18m so Moon-Bells feel genuinely scarce & special!)
   moonBells.sort((a, b) => a.r2 - b.r2);
-  const rareBells = [];
+  const bellGroves = [];
   for (const m of moonBells) {
-    if (rareBells.every(o => (o.x - m.x) ** 2 + (o.z - m.z) ** 2 >= 18 * 18)) {
-      rareBells.push(m);
-      if (rareBells.length >= 8) break;
+    if (bellGroves.every(o => (o.x - m.x) ** 2 + (o.z - m.z) ** 2 >= 18 * 18)) {
+      bellGroves.push(m);
+      if (bellGroves.length >= 8) break;
     }
   }
-  // Pick 17 diverse flower patches spaced >= 14m apart
   patches.sort((a, b) => a.r2 - b.r2);
   const keptPatches = [];
   for (const p of patches) {
@@ -144,15 +149,16 @@ export async function createVerifier(ctx) {
   }
 
   for (let i = 0; i < 8; i++) {
-    const m = rareBells[i];
+    const m = bellGroves[i];
     const si = 1 + i;
     if (m) {
-      staticPts[si * 4] = m.x; staticPts[si * 4 + 1] = m.y; staticPts[si * 4 + 2] = m.z; staticPts[si * 4 + 3] = 0.28;
+      staticPts[si * 4] = m.x; staticPts[si * 4 + 1] = m.y; staticPts[si * 4 + 2] = m.z; staticPts[si * 4 + 3] = 0.22;
     }
     subjects.push({
-      slot: 95 + i, id: 'mb_' + i, kind: 'moonbell', sp: 5, speciesKey: 'Rare Moon-Bell',
-      name: 'Rare Moon-Bell', basePts: 340, uvReactive: true,
-      x: m ? m.x : 0, y: m ? m.y : -100, z: m ? m.z : 0, state: m ? 1 : 0, sx: -1, sy: -1, px: 0, vis: 0,
+      slot: 95 + i, id: 'mb_' + i, kind: 'moonbell', sp: 5, speciesKey: 'Moon-Bell',
+      name: 'Moon-Bell', basePts: 175, diam: 0.22, uvReactive: true,
+      x: m ? m.x : 0, y: m ? m.y : -100, z: m ? m.z : 0, vx: 0, vy: 0, vz: 0,
+      state: m ? 1 : 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
   }
   for (let i = 0; i < 17; i++) {
@@ -160,21 +166,22 @@ export async function createVerifier(ctx) {
     const si = 9 + i;
     const sp = p ? p.sp : 0;
     if (p) {
-      staticPts[si * 4] = p.x; staticPts[si * 4 + 1] = p.y; staticPts[si * 4 + 2] = p.z; staticPts[si * 4 + 3] = 0.65;
+      staticPts[si * 4] = p.x; staticPts[si * 4 + 1] = p.y; staticPts[si * 4 + 2] = p.z; staticPts[si * 4 + 3] = 0.60;
     }
     const name = FLOWER_NAMES[sp];
     subjects.push({
       slot: 103 + i, id: 'fl_' + i, kind: 'flower', sp, speciesKey: name,
-      name, basePts: sp === 4 ? 190 : 140, uvReactive: true,
-      x: p ? p.x : 0, y: p ? p.y : -100, z: p ? p.z : 0, state: p ? 1 : 0, sx: -1, sy: -1, px: 0, vis: 0,
+      name, basePts: sp === 4 ? 190 : 145, diam: 0.60, uvReactive: true,
+      x: p ? p.x : 0, y: p ? p.y : -100, z: p ? p.z : 0, vx: 0, vy: 0, vz: 0,
+      state: p ? 1 : 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
   }
-  // 8 dynamic nearby Moon-Bell slots (120..127) — guarantees ANY close Moon-Bell anywhere in the meadow is detected!
   for (let i = 0; i < 8; i++) {
     subjects.push({
-      slot: 120 + i, id: 'mb_loc_' + i, kind: 'moonbell', sp: 5, speciesKey: 'Rare Moon-Bell',
-      name: 'Rare Moon-Bell', basePts: 340, uvReactive: true,
-      x: 0, y: -100, z: 0, state: 0, sx: -1, sy: -1, px: 0, vis: 0,
+      slot: 120 + i, id: 'mb_loc_' + i, kind: 'moonbell', sp: 5, speciesKey: 'Moon-Bell',
+      name: 'Moon-Bell', basePts: 175, diam: 0.22, uvReactive: true,
+      x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0,
+      state: 0, sx: -1, sy: -1, px: 0, vis: 0,
     });
   }
   queue.writeBuffer(staticBuf, 0, staticPts);
@@ -193,46 +200,69 @@ export async function createVerifier(ctx) {
     });
   }
 
-  function applyArr(arr) {
+  let sampleTime = ctx.time;
+  function applyArr(arr, tStamp) {
+    const dt = tStamp - sampleTime;
+    const canVel = dt > 0.005 && dt < 0.8;
     for (let i = 0; i < N_VER; i++) {
       const s = subjects[i], o = i * 8;
-      s.x = arr[o]; s.y = arr[o + 1]; s.z = arr[o + 2]; s.state = arr[o + 3];
+      const nx = arr[o], ny = arr[o + 1], nz = arr[o + 2], nst = arr[o + 3];
+      if (canVel && i < 94) {
+        const vx = (nx - s.x) / dt, vy = (ny - s.y) / dt, vz = (nz - s.z) / dt;
+        // Clamp implausible teleport spikes (e.g. wrap or hover reset)
+        if (vx * vx + vy * vy + vz * vz < 900) {
+          s.vx = s.vx * 0.35 + vx * 0.65;
+          s.vy = s.vy * 0.35 + vy * 0.65;
+          s.vz = s.vz * 0.35 + vz * 0.65;
+        } else {
+          s.vx = s.vy = s.vz = 0;
+        }
+      } else {
+        s.vx = s.vy = s.vz = 0;
+      }
+      s.x = nx; s.y = ny; s.z = nz; s.state = nst;
+      if (s.kind === 'butterfly') s.diam = nst >= 1.0 ? s.diamSit : s.diamFly;
       s.sx = arr[o + 4]; s.sy = arr[o + 5]; s.px = arr[o + 6]; s.vis = arr[o + 7];
     }
+    sampleTime = tStamp;
+    api.sampleTime = tStamp;
   }
 
   let liveBusy = false, useA = true, lastLiveT = -99;
-  let snapPendingCb = null, snapMapped = false;
+  let snapPendingCb = null, snapMapped = false, snapSubmitTime = 0, liveSubmitTime = 0;
 
   const api = {
     name: 'lens_verify',
     order: 95,
     subjects,
-    rareBells,
+    bellGroves,
+    sampleTime: ctx.time,
     requestSnapVerify(cb) { snapPendingCb = cb; },
     resize() { rebuildBG(); },
     volumetric(enc) {
       if (!bgVerify) rebuildBG();
       if (!bgVerify) return;
       const wantSnap = snapPendingCb !== null && !snapMapped;
-      const wantLive = !wantSnap && !liveBusy && Math.abs(ctx.time - lastLiveT) >= 0.09;
+      const wantLive = !wantSnap && !liveBusy && Math.abs(ctx.time - lastLiveT) >= 0.015;
       if (!wantSnap && !wantLive) return;
 
       const cp = enc.beginComputePass();
       cp.setPipeline(verifyPipe);
       cp.setBindGroup(0, ctx.bg0);
       cp.setBindGroup(1, bgVerify);
-      cp.dispatchWorkgroups(2); // 2 * 64 = 128 threads
+      cp.dispatchWorkgroups(2);
       cp.end();
 
       if (wantSnap) {
         enc.copyBufferToBuffer(outBuf, 0, rbSnap, 0, N_VER * 2 * 16);
         snapMapped = true;
+        snapSubmitTime = ctx.time;
       } else if (wantLive) {
         const rb = useA ? rbLiveA : rbLiveB;
         useA = !useA;
         liveBusy = true;
         lastLiveT = ctx.time;
+        liveSubmitTime = ctx.time;
         enc.copyBufferToBuffer(outBuf, 0, rb, 0, N_VER * 2 * 16);
         api._pendingLive = rb;
       }
@@ -240,26 +270,27 @@ export async function createVerifier(ctx) {
     afterSubmit() {
       if (snapMapped && snapPendingCb) {
         const cb = snapPendingCb;
+        const ts = snapSubmitTime;
         snapPendingCb = null;
         rbSnap.mapAsync(GPUMapMode.READ).then(() => {
           const copy = new Float32Array(rbSnap.getMappedRange()).slice();
           rbSnap.unmap();
           snapMapped = false;
-          applyArr(copy);
+          applyArr(copy, ts);
           cb(subjects);
         }).catch(() => { snapMapped = false; });
       }
       if (api._pendingLive) {
         const rb = api._pendingLive;
+        const ts = liveSubmitTime;
         api._pendingLive = null;
         rb.mapAsync(GPUMapMode.READ).then(() => {
-          applyArr(new Float32Array(rb.getMappedRange()));
+          applyArr(new Float32Array(rb.getMappedRange()), ts);
           rb.unmap();
           liveBusy = false;
         }).catch(() => { liveBusy = false; });
       }
     },
-    // Synchronous GPU verification for deterministic startup/capture
     async verifyNow(encOptional) {
       if (!bgVerify) rebuildBG();
       if (!bgVerify) return subjects;
@@ -271,7 +302,7 @@ export async function createVerifier(ctx) {
       enc.copyBufferToBuffer(outBuf, 0, tmp, 0, N_VER * 2 * 16);
       if (!encOptional) queue.submit([enc.finish()]);
       await tmp.mapAsync(GPUMapMode.READ);
-      applyArr(new Float32Array(tmp.getMappedRange()));
+      applyArr(new Float32Array(tmp.getMappedRange()), ctx.time);
       tmp.unmap(); tmp.destroy();
       return subjects;
     },

@@ -1,9 +1,9 @@
-// Pixel-honest GPU subject verifier for Meadow Lens:
-// Runs right after the main render pass using the EXACT rendered hardware depth buffer (depthMS)
+// Pixel-honest GPU subject verifier for Meadow Lens v2.0:
+// Runs right after the main render pass using the EXACT rendered 4x MSAA hardware depth buffer (depthMS)
 // and exact spooked creature positions at G.camPos.w!
 // Outputs 128 subjects x 2 vec4f:
-//   [i*2+0]: worldPos.xyz, state (butterflies: sit 0..1, startled: -1; birds: 0 kite / 1 swallow; moonbell: 1)
-//   [i*2+1]: screenX (0..1), screenY (0..1), apparentPxDiam (at 900p equiv), unoccludedVisFrac (0..1)
+//   [i*2+0]: worldPos.xyz, state (butterflies: startled -1, flying 0..0.68, perched 1.0 + sitRemSec; birds: 0 kite / 1 swallow; flora: 1)
+//   [i*2+1]: screenX (0..1), screenY (0..1), apparentPxDiam (at 900p equiv), unoccludedVisFrac (0..1, 4x MSAA averaged)
 #include "common.inc.wgsl"
 #include "fauna.inc.wgsl"
 
@@ -23,6 +23,20 @@ fn vSpook(i: u32, t: f32) -> vec4f {
   let dist = (2.6 * dt - 0.14 * dt * dt) * settle;
   let lift = (3.4 * smoothstep(0.0, 1.1, dt) + 0.45 * sin(dt * 7.5 + f32(i))) * settle;
   return vec4f(sp.y * dist, lift, sp.z * dist, k);
+}
+
+// Exact seconds remaining before a perched butterfly takes off (matches fauna.inc.wgsl butterflyPath schedule!)
+fn bflySitRem(i: u32, t: f32) -> f32 {
+  if (i < 5u) { return 0.0; }
+  let c = rnd3(i * 6007u + 101u);
+  let T = 22.0 + 16.0 * c.x;
+  let S = 4.0 + 5.0 * c.y;
+  let xk = t / T + c.z;
+  let k = floor(xk);
+  let x = (xk - k) * T;
+  let hk = rnd3(i * 97u + (u32(i32(k)) & 0xffffu) * 613u + 7u);
+  let a = PERCH_IN + hk.x * (T - S - PERCH_IN - PERCH_OUT);
+  return max(0.0, a + S - x);
 }
 
 fn vHover(seed: u32, home: vec2f, reach: f32, period: f32, dash: f32, alt: vec2f, t: f32) -> vec4f {
@@ -61,16 +75,18 @@ fn vBirdP(i: u32, t: f32) -> vec3f {
   return vec3f(p.x, d.r + meadowHeight(d) + 0.5 + 0.7 * (1.0 + sin(a * 9.0 + h.z * 9.0)), p.y);
 }
 
-const BFLY_DIAM = array<f32, 5>(0.13, 0.175, 0.14, 0.092, 0.105);
+// Honest physical silhouette spans matching WSIZE in lens_fauna.wgsl:
+// Open-wing flying span (~1.65 * WSIZE) vs folded perched silhouette (~1.15 * WSIZE).
+const BFLY_FLY_DIAM = array<f32, 5>(0.102, 0.140, 0.109, 0.069, 0.076);
+const BFLY_SIT_DIAM = array<f32, 5>(0.072, 0.098, 0.076, 0.050, 0.055);
 
-// Dynamic Moon-Bell lookup in a 2 m cell right in front of the camera (threads 120..127 -> 8 nearby cells!)
+// Dynamic Moon-Bell lookup in nearby cells right in front of the camera (threads 120..127 -> 8 nearby cells!)
 fn findLocalMoonBell(slotIdx: u32) -> vec4f {
   let fwd = normalize(vec2f(G.camFwd.x, G.camFwd.z) + vec2f(1e-4, 0.0));
   let rt = vec2f(-fwd.y, fwd.x);
-  // 8 offsets spanning 1.8m..8.5m ahead and -3m..+3m across
   let row = f32(slotIdx / 2u);
   let col = select(-1.0, 1.0, (slotIdx & 1u) == 1u);
-  let probe = G.camPos.xz + fwd * (2.2 + row * 2.1) + rt * (col * (0.9 + row * 0.65));
+  let probe = G.camPos.xz + fwd * (1.8 + row * 1.8) + rt * (col * (0.75 + row * 0.55));
   let tc = vec2i(floor((probe + HALFW) / CELL));
   if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return vec4f(0.0, 0.0, 0.0, -1.0); }
   let u = vec2u(tc);
@@ -102,7 +118,7 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
   let t = G.camPos.w;
   var p = vec3f(0.0);
   var state = 0.0;
-  var diam = 0.14;
+  var diam = 0.10;
   var valid = true;
 
   if (idx < 40u) {
@@ -112,30 +128,37 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
     if (so.w > 0.001) { p.y = max(p.y, terrainH(p.xz) + 0.45); }
     let sit = b.sit * (1.0 - smoothstep(0.0, 0.18, so.w));
     p.y += wingBob(idx, t) * (1.0 - sit);
-    state = select(sit, -so.w, so.w > 0.15);   // negative means startled/fleeing!
-    diam = BFLY_DIAM[idx % 5u];
+    let sp = idx % 5u;
+    diam = mix(BFLY_FLY_DIAM[sp], BFLY_SIT_DIAM[sp], smoothstep(0.55, 0.95, sit));
+    if (so.w > 0.15) {
+      state = -so.w;
+    } else if (sit > 0.68) {
+      state = 1.0 + bflySitRem(idx, t);
+    } else {
+      state = sit;
+    }
   } else if (idx < 48u) {
     let i = idx - 40u;
     let h = rnd3(i * 733u + 19u);
     let hv = vHover(i * 53u + 3u, vec2f(cos(h.x * TAU), sin(h.x * TAU)) * (24.0 + 28.0 * h.y), 22.0, 3.0 + 1.5 * h.z, 0.6, vec2f(0.5, 2.0), t);
-    p = hv.xyz; state = hv.w; diam = 0.13;
+    p = hv.xyz; state = hv.w; diam = 0.095;
   } else if (idx < 70u) {
     let i = idx - 48u;
     p = vBirdP(i, t);
     state = f32(i >= 16u);
-    diam = select(2.1, 0.34, i >= 16u);
+    diam = select(2.2, 0.30, i >= 16u);
   } else if (idx < 94u) {
     let i = (idx - 70u) * 5u;
     let h = rnd3(i * 389u + 5u);
     let hv = vHover(i * 31u + 7u, vBeeHome(i / 5u) + (h.xy - 0.5) * 1.5, 2.6, 1.6 + 1.6 * h.z, 0.3, vec2f(0.03, 0.2), t);
-    p = hv.xyz; state = f32(i % 3u == 2u); diam = 0.055;
+    p = hv.xyz; state = f32(i % 3u == 2u); diam = 0.046;
   } else if (idx < 120u) {
     let st = STATIC_PTS[idx - 94u];
     p = st.xyz; diam = st.w; state = 1.0;
     valid = diam > 0.01;
   } else {
     let mb = findLocalMoonBell(idx - 120u);
-    p = mb.xyz; diam = 0.26; state = 1.0;
+    p = mb.xyz; diam = 0.22; state = 1.0;
     valid = mb.w > 0.5;
   }
 
@@ -156,7 +179,6 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
   let sy = 0.5 - ndc.y * 0.5;
   let W = G.screen.x; let H = G.screen.y;
   let tanH = G.camFwd.w;
-  // Apparent diameter normalized to 900px vertical resolution (consistent across 720p/900p/1440p!)
   let pxDiam = (diam / max(2.0 * dist * tanH, 1e-4)) * 900.0;
   let actualPxR = (diam / max(2.0 * dist * tanH, 1e-4)) * H * 0.5;
 
@@ -165,13 +187,12 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
     return;
   }
 
-  // Exact hardware reversed-Z occlusion test against depthMS (9 taps across the subject's screen footprint)!
-  // Reversed-Z: ndc.z = near / dist (near = 0.04). Closer surfaces have LARGER depth.
-  // A sample is unoccluded if hardware depth <= frontSurfaceZ (meaning nothing stands in front of the subject).
+  // Exact 4x MSAA averaged reversed-Z occlusion test against depthMS (9 taps x 4 samples = 36 reads)!
+  // Averaging all 4 MSAA samples eliminates grass-blade / flower-stem single-sample flicker between HUD and shutter!
   let near = 0.04;
   let frontDist = max(dist - diam * 0.95, 0.06);
   let subjZ = near / frontDist;
-  let tol = select(1.08, 1.25, idx == 94u); // slightly generous for the giant Oak canopy's own outer leaves
+  let tol = select(1.08, 1.25, idx == 94u);
   let cx = sx * W; let cy = sy * H;
   let sr = clamp(actualPxR * 0.45, 2.0, min(W, H) * 0.14);
 
@@ -185,8 +206,10 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
   for (var k = 0u; k < 9u; k++) {
     let px = clamp(i32(cx + offs[k].x * sr), 0, maxX);
     let py = clamp(i32(cy + offs[k].y * sr), 0, maxY);
-    let d = textureLoad(depthMS, vec2i(px, py), 0);
-    if (d <= subjZ * tol) { clearCnt += 1.0; }
+    for (var s = 0u; s < 4u; s++) {
+      let d = textureLoad(depthMS, vec2i(px, py), s);
+      if (d <= subjZ * tol) { clearCnt += 0.25; }
+    }
   }
   let visFrac = clearCnt / 9.0;
   OUT[idx * 2u + 1u] = vec4f(sx, sy, pxDiam, visFrac);
