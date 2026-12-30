@@ -603,6 +603,12 @@ What went wrong on the way, in the builder's account:
 - What is left is the ending: "When I reached 45/45 all I got was '4 home +1,000'. The counter then read '47 / 45'." And: "rings flash, a line of text appears, and I am alone on the other side looking at empty grass. The best moment of the game ends behind my back."
 - Change first: "the homecoming. Let me see them stream past me into the oak, stay there as a visible, growing swarm, and fill the tree at 45. That is what the whole game promises".
 
+**After round 4, and the fourth published version, 04:22.** The group flies past its leader into a wide carousel round the ring; a small coloured ring is lit at the oak for every ninth brought home, five at 45, to be seen across the whole meadow; the line always says the number and the points first, then "a swarm!" or "a kaleidoscope!", large, with a chord. The kite's dive follows a turn and takes whoever flies on in the open; only the grass and the oak shake it off. When the light goes the kites grow bolder. Up close the kite has feathers.
+
+![Under the oak in low sun: "24 home +30,000 · a kaleidoscope!" in large letters, rings of light in the air, 50 home](media/rounds/kaleidoscope-r4-after-a-kaleidoscope.jpg)
+
+*After: 45 is told when it happens. For this picture the builder set 24 followers and 26 at home with a script just before the oak; the game's own demo flight gathers only eight at a time.*
+
 | Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) | Round 4 (Opus) |
 |---|---|---|---|---|
 | Would play again | – | 4 | 5 | 6 |
