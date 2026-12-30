@@ -18,18 +18,20 @@ export const IN = new Float64Array(16);
 //    25 in the grass 0/1 | 26 diving 0/1 | 27 flapping 0/1 | 28 how much farther back the camera keeps (m; the game's to set)
 //    29 how far the camera has risen to the top of the grass 0..1 | 30 the camera's pitch
 export const P = new Float64Array(32);
-const T = new Float64Array(4);                     // ground(): in x, z; out ground height, top of the grass
+const T = new Float64Array(8);                     // ground(): in x, z; out ground height, top of the grass, how thick the flowers stand (0..1)
 const RK = new Float64Array(ROCKS.length * 4);
-let hf = null, can = null, groundY0 = 0;
+let hf = null, can = null, flw = null, groundY0 = 0;
 const HN = WORLD.HM_N, HCELL = 2 * WORLD.HM_HALF / HN;
 
 export function initFlight(ctx) {
   const half = ctx.terrain.half;
   hf = ctx.terrain.hf;
   can = new Float32Array(HN * HN);                 // the grass canopy over the ground: meadowHeight() of common.inc.wgsl
+  flw = new Float32Array(HN * HN);                 // the flower patches: the terrain map's own mask, the one the flowers grow by
   for (let k = 0; k < HN * HN; k++) {
     const g = fromHalf(half[k * 4 + 1]), a = fromHalf(half[k * 4 + 3]);
     can[k] = Math.min(1, Math.max(0, g * 2.5)) * (0.30 + 0.38 * g + 0.36 * a);
+    flw[k] = fromHalf(half[k * 4 + 2]);
   }
   groundY0 = ctx.heightAt(0, 0);
   for (let i = 0; i < ROCKS.length; i++) {
@@ -47,6 +49,7 @@ export function ground() {
   T[2] = a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
   const e = can[k], f = can[k + 1], g = can[k + HN], h = can[k + HN + 1];
   T[3] = e + (f - e) * tx + (g - e) * tz + (e - f - g + h) * tx * tz;
+  T[4] = flw[k];
 }
 export { T as GQ };
 
@@ -63,15 +66,20 @@ export function placePlayer(x, up, z, yaw, s) {
 
 // One step of the flight (ctx.dt), then the camera into cam. `live` 0 freezes the controls (the butterfly glides on).
 export function flightStep(cam, ctx, live) {
-  const dt = Math.min(Math.max(ctx.dt, 1e-4), 0.05);
+  const dt = Math.min(Math.max(IN[13] > 1 ? ctx.dt * 0.5 : ctx.dt, 1e-4), 0.05);        // (IN[13]: a slow frame is flown in two steps)
   let yaw = P[7], pitch = P[8];
   if (live > 0) {
-    if (IN[8] > 0) { yaw += IN[0] * 0.0021; pitch -= IN[1] * 0.0021; }
+    if (IN[8] > 0) { yaw += IN[0] * 0.0021; pitch -= IN[1] * 0.0021; if (IN[1] !== 0) P[31] = 0; }
     else {                                          // no mouse lock: the cursor steers by how far from the middle it is
       const cx = IN[9], cy = IN[10], ex = Math.abs(cx) < 0.07 ? 0 : cx, ey = Math.abs(cy) < 0.07 ? 0 : cy;
       yaw += ex * Math.abs(ex) * 2.8 * dt; pitch -= ey * Math.abs(ey) * 2.2 * dt;
+      if (ey !== 0) P[31] = 0;
     }
     yaw += (IN[5] - IN[4]) * 1.6 * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
+    // left alone for a second, the nose comes back to level: a climb that was never ended carried players over everything
+    if (IN[6] > 0 || IN[7] > 0) P[31] = 0;
+    P[31] += dt;
+    if (P[31] > 1) pitch *= Math.exp(-0.7 * dt);
   }
   IN[0] = 0; IN[1] = 0;
   pitch = pitch > 1.35 ? 1.35 : pitch < -1.35 ? -1.35 : pitch;
@@ -96,7 +104,7 @@ export function flightStep(cam, ctx, live) {
   } else s -= 9.8 * hy * dt;                        // wings out: height for speed, speed for height
   const inGrass = P[25];
   s -= (tuck ? 0.003 : flap ? 0.03 : 0.011) * s * s * dt + inGrass * 1.3 * s * dt;
-  if (flap) { const vf = 6.2 + P[21]; if (s < vf) { s += 8.5 * dt; if (s > vf) s = vf; } }
+  if (flap) { const vf = 7.4 + P[21]; if (s < vf) { s += 8.5 * dt; if (s > vf) s = vf; } }
   else if (P[21] > 0 && !tuck) s += P[21] * 0.8 * dt;                                    // a tail wind carries a glide too
   s = s < 1.2 ? 1.2 : s > 22 ? 22 : s;
   let x = P[0], y = P[1], z = P[2];
@@ -145,7 +153,9 @@ export function flightStep(cam, ctx, live) {
   const over = y - T[2] - T[3];
   P[13] = y - T[2]; P[14] = over;
   P[25] = over < -0.06 && T[3] > 0.12 ? 1 : 0;
-  P[15] += ((over > -0.06 && over < 0.5 && T[3] > 0.12 && s > 3.2 ? 1 : 0) - P[15]) * (1 - Math.exp(-7 * dt));
+  // nectar: low over the flowers (their patches are the terrain map's) the butterfly drinks on the wing, and flies the faster for it a while
+  const on = over < 1.8 && T[4] > 0.4 ? 1 : 0;
+  P[15] += (on - P[15]) * (1 - Math.exp(-(on > 0 ? 2.5 : 0.6) * dt));
 
   // wings and body
   P[11] += (flap - P[11]) * (1 - Math.exp(-14 * dt));

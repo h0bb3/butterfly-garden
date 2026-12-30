@@ -66,23 +66,39 @@ struct Hawk {
 }
 
 // A thin column of light over every sleeping butterfly, to find it by
-struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) col: vec3f };
+struct SOut { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) col: vec3f, @location(2) foot: f32 };
 @vertex fn vsSpark(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SOut {
-  let s = SK[ii];
+  let s = SK[ii % SPARK_N];
   let k = vi % 6u;
   let c = vec2f(f32(k == 1u || k >= 4u), f32(k == 2u || k == 3u || k == 5u));
   let d = distance(s.xyz, G.camPos.xyz);
+  if (ii >= SPARK_N) {
+    // its foot: a ring of light lying on the grass, 2.3 m across like the reach of the column. A thing of a known size
+    // on the ground tells how far away it is; the column alone, drawn no thinner than a few pixels, does not.
+    var f: SOut;
+    let q = vec2f(c.x * 2.0 - 1.0, c.y * 2.0 - 1.0);
+    let w = s.xyz + vec3f(q.x * 2.3, 0.22, q.y * 2.3);
+    f.uv = q; f.foot = 1.0;
+    f.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * mix(1.0, fogTransmittance(w), 0.5));
+    f.pos = select(G.viewProj * vec4f(w, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
+    return f;
+  }
   let hs = max(0.14, 3.5 * G.misc.x * d);
   let right = normalize(cross(s.xyz - G.camPos.xyz, vec3f(0.0, 1.0, 0.0)));
-  let H = 2.6 + 0.1 * d;
+  let H = 4.5 + 0.1 * d;
   let p = s.xyz + right * ((c.x * 2.0 - 1.0) * hs) + vec3f(0.0, 0.05 + c.y * H, 0.0);
   var o: SOut;
-  o.uv = vec2f(c.x * 2.0 - 1.0, c.y);
+  o.uv = vec2f(c.x * 2.0 - 1.0, c.y); o.foot = 0.0;
   o.col = mix(vec3f(1.0, 0.8, 0.35), vec3f(0.55, 0.75, 1.0), G.night.w) * (s.w * (0.8 + 0.3 * sin(G.camPos.w * 4.0 + f32(ii) * 2.4)) * (0.4 + 0.6 * 0.14 / hs) * mix(1.0, fogTransmittance(p), 0.5));
   o.pos = select(G.viewProj * vec4f(p, 1.0), vec4f(2.0, 2.0, 2.0, 1.0), s.w <= 0.0);
   return o;
 }
 @fragment fn fsSpark(in: SOut) -> @location(0) vec4f {
+  if (in.foot > 0.5) {
+    let r = length(in.uv);
+    let ring = exp(-(r - 0.82) * (r - 0.82) * 90.0) + 0.22 * saturate(1.0 - r);
+    return vec4f(in.col * (ring * 1.5), 0.0);
+  }
   let f = saturate(1.0 - in.uv.y);          // (not pow(): at the top edge an MSAA sample lies outside, and pow of a negative number is NaN)
   let a = exp(-in.uv.x * in.uv.x * 5.0) * f * f * smoothstep(0.0, 0.04, in.uv.y);
   return vec4f(in.col * (a * 5.0), 0.0);
