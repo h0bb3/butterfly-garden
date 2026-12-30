@@ -1,7 +1,7 @@
-// Engine host for Meadow Lens v1.0:
+// Engine host for Meadow Lens:
 // First import MUST be nogpu.js so browsers without WebGPU cleanly show the fallback card instead of crashing.
 // Reuses all core Butterfly Meadow scene modules + supports desktop/mobile/no-WebGPU detection,
-// dynamic telephoto FOV, smooth night/UV transitions, synchronized shutter frame capture + GPU depth verify.
+// dynamic telephoto FOV, smooth night/UV transitions, synchronized shutter capture + mid-game device-lost recovery.
 import '../../src/core/nogpu.js';
 import { mul, invert, perspRevZ, frustumPlanes, aabbVisible, DEG } from '../../src/core/math.js';
 import { WORLD, SUN_DIR, ROCKS, createTerrainData } from '../../src/core/world.js';
@@ -20,9 +20,16 @@ export async function startLensHost(factories, createGame) {
   const msg = document.getElementById('m');
   const startBtn = document.getElementById('startBtn');
   const BG = window.BG = { ready: false, error: null };
+  let stopped = false;
 
   const showFallback = (reason, isPhone = false) => {
     BG.error = reason;
+    stopped = true;
+    const ov = document.getElementById('o');
+    if (ov) { ov.classList.remove('gone'); ov.classList.add('fallback'); }
+    const hud = document.getElementById('hud');
+    if (hud) hud.classList.add('hidden');
+    if (document.pointerLockElement) document.exitPointerLock();
     if (msg) {
       msg.innerHTML = `${reason} <a href="../../" style="color:#f5d380;text-underline-offset:4px;margin-left:8px">Back to Butterfly Meadow &rarr;</a>`;
       msg.style.color = '#f5d380';
@@ -34,8 +41,8 @@ export async function startLensHost(factories, createGame) {
     }
   };
 
-  // Detect phones / narrow touch screens cleanly (desktop keyboard + mouse required)
-  const isPhone = !Q.has('capture') && ((matchMedia('(pointer: coarse)').matches && window.innerWidth < 900) || window.innerWidth < 640);
+  // Detect phones & touch-only tablets cleanly (desktop keyboard + mouse required)
+  const isPhone = !Q.has('capture') && (matchMedia('(pointer: coarse) and (hover: none)').matches || window.innerWidth < 640);
   if (isPhone) {
     return showFallback('Meadow Lens is built for desktop keyboard & mouse (Chrome or Edge with WebGPU).', true);
   }
@@ -314,6 +321,7 @@ export async function startLensHost(factories, createGame) {
   let last = performance.now();
   const paused = Q.has('capture');
   function loop(now) {
+    if (stopped) return;
     requestAnimationFrame(loop);
     if (paused) return;
     if (resizeDirty) resize();
@@ -337,7 +345,8 @@ export async function startLensHost(factories, createGame) {
     game.drawOverlay();
   }
 
+  if (BG.error) return;
   BG.ready = true;
   if (game.onReady) game.onReady();
-  if (!paused) requestAnimationFrame(loop);
+  if (!paused && !stopped) requestAnimationFrame(loop);
 }

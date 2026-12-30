@@ -1,6 +1,7 @@
-// Pixel-honest GPU subject verifier for Meadow Lens v4.0:
+// Pixel-honest GPU subject verifier for Meadow Lens:
 // Runs right after the main render pass against the live 4x MSAA hardware depth buffer (depthMS).
 // Matches lens_fauna.wgsl extended perch schedule (11..19s perched) AND flowers.wgsl near-eye ducking 1-to-1!
+// Checks BOTH front occlusion AND rendered wing-slab pixel presence so edge-on/hidden butterflies never score S/S+!
 // Slots 0..93: living fauna; 94: Ancient Oak; 95..102: 8 Moon-Bell compass beacons;
 // Slots 103..126: 12 forward cells x 2 distinct real flower species per cell (so T-cycling never loses a neighbor!);
 // Slot 127: telephoto deep-ray real flower probe (5.5..10.5m) for distant Foxgloves/Moon-Bells at 105-180mm!
@@ -306,15 +307,17 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     return;
   }
 
-  // Exact 4x MSAA averaged reversed-Z occlusion test against depthMS (9 taps x 4 samples = 36 reads)!
-  // frontBias=0.65 clears a butterfly's own near wingtip (~4-6cm) while still catching grass/stems >10cm in front!
+  // Exact 4x MSAA averaged reversed-Z occlusion + wing-slab pixel presence test against depthMS (9 taps x 4 samples)!
+  // clearCnt: nothing in front of the subject (d <= frontZ).
+  // hitCnt (butterflies): actual rendered geometry inside the butterfly's depth slab [backZ, frontZ], catching edge-on slivers!
   let near = 0.04;
   let frontBias = select(0.65, 0.55, idx >= 95u);
   let frontDist = max(dist - diam * frontBias, 0.05);
-  let subjZ = near / frontDist;
-  let tol = select(1.015, 1.22, idx == 94u);
+  let backDist = dist + diam * 0.95;
+  let frontZ = (near / frontDist) * select(1.015, 1.22, idx == 94u);
+  let backZ = (near / backDist) * 0.985;
   let cx = sx * W; let cy = sy * H;
-  let sr = clamp(actualPxR * 0.52, 3.0, min(W, H) * 0.15);
+  let sr = clamp(actualPxR * 0.48, 2.5, min(W, H) * 0.14);
 
   let offs = array<vec2f, 9>(
     vec2f(0.0, 0.0),
@@ -322,16 +325,26 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     vec2f(0.7, 0.7), vec2f(-0.7, 0.7), vec2f(0.7, -0.7), vec2f(-0.7, -0.7)
   );
   var clearCnt = 0.0;
+  var hitCnt = 0.0;
   let maxX = i32(W) - 1; let maxY = i32(H) - 1;
   for (var k = 0u; k < 9u; k++) {
     let px = clamp(i32(cx + offs[k].x * sr), 0, maxX);
     let py = clamp(i32(cy + offs[k].y * sr), 0, maxY);
     for (var s = 0u; s < 4u; s++) {
       let d = textureLoad(depthMS, vec2i(px, py), s);
-      if (d <= subjZ * tol) { clearCnt += 0.25; }
+      if (d <= frontZ) {
+        clearCnt += 0.25;
+        if (d >= backZ) { hitCnt += 0.25; }
+      }
     }
   }
-  let visFrac = clearCnt / 9.0;
+  let clearFrac = clearCnt / 9.0;
+  var visFrac = clearFrac;
+  if (idx < 40u) {
+    // Combine front clearance with real rendered wing-slab coverage (edge-on invisible slivers drop below obstructed threshold!)
+    let presence = smoothstep(0.05, 0.20, hitCnt / 9.0);
+    visFrac = clearFrac * mix(0.32, 1.0, presence);
+  }
   OUT[idx * 2u + 1u] = vec4f(sx, sy, pxDiam, visFrac);
 }
 

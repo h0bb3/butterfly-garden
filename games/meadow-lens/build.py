@@ -102,8 +102,10 @@ html,body{margin:0;height:100%;background:#090c08;overflow:hidden;font-family:sy
 h1{margin:0 0 8px;font:italic 400 44px/1.08 Georgia,serif;color:#fbf5e6}
 .lead{margin:0 0 16px;font-size:15px;line-height:1.55;color:#dfd7c5}
 .bestline{display:none;margin:0 0 14px;padding:8px 12px;border-radius:8px;background:rgba(243,207,122,.11);border:1px solid rgba(243,207,122,.28);color:#f7dfa0;font:600 12px/1.3 ui-monospace,monospace}
-.kgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 16px;margin:0 0 20px;padding:13px 15px;background:rgba(0,0,0,.32);border-radius:10px;border:1px solid rgba(255,255,255,.08);font-size:12.5px;color:#d8d0be}
-.krow{display:flex;align-items:center;gap:8px}
+#o.fallback .kgrid{display:none}
+.kgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 14px;margin:0 0 20px;padding:13px 15px;background:rgba(0,0,0,.32);border-radius:10px;border:1px solid rgba(255,255,255,.08);font-size:12px;color:#d8d0be}
+.krow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.35}
+@media (max-width:640px){.card{padding:20px 18px}h1{font-size:34px}.kgrid{grid-template-columns:1fr}}
 kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,207,122,.16);border:1px solid rgba(243,207,122,.38);color:#f9e2a4;font:600 11px/1.3 ui-monospace,monospace;white-space:nowrap}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 24px;border-radius:10px;border:1px solid #f0c96f;background:linear-gradient(180deg,#e9c162,#c89635);color:#171207;font:700 14px/1 system-ui,sans-serif;letter-spacing:.03em;cursor:pointer;transition:transform .12s,filter .12s}
 .btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
@@ -194,12 +196,12 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     <p class="lead">Stalk living butterflies, dragonflies, hawks and glowing Moon-Bells with a telephoto macro camera. Crouch close so you don't startle perched butterflies, hold your breath to steady the lens, and fill a 12-shot Field Journal roll.</p>
     <div id="titleBest" class="bestline"></div>
     <div class="kgrid">
-      <div class="krow"><kbd>W A S D</kbd> Walk · <kbd>C</kbd> Crouch stealth</div>
+      <div class="krow"><kbd>W A S D</kbd> Walk · <kbd>C</kbd> Crouch</div>
       <div class="krow"><kbd>Drag / Arrows</kbd> Aim · <kbd>L</kbd> Lock mouse</div>
-      <div class="krow"><kbd>Scroll</kbd> / <kbd>1–4</kbd> Zoom 28–180 mm</div>
-      <div class="krow"><kbd>Right Click</kbd> / <kbd>B</kbd> Breath slow-mo</div>
-      <div class="krow"><kbd>Click</kbd> / <kbd>Space</kbd> Fire shutter · <kbd>T</kbd> Cycle lock</div>
-      <div class="krow"><kbd>F</kbd> UV lens · <kbd>N</kbd> Night · <kbd>R</kbd> Ping</div>
+      <div class="krow"><kbd>Scroll / 1–4</kbd> Zoom 28–180 mm</div>
+      <div class="krow"><kbd>Right Click / B</kbd> Breath slow-mo</div>
+      <div class="krow"><kbd>Click / Space</kbd> Shoot · <kbd>T</kbd> Cycle</div>
+      <div class="krow"><kbd>F</kbd> UV · <kbd>N</kbd> Night · <kbd>R</kbd> Ping</div>
       <div class="krow"><kbd>Q / E</kbd> Elevation · <kbd>Shift</kbd> Sprint</div>
       <div class="krow"><kbd>G</kbd> Contact sheet · <kbd>M</kbd> Sound</div>
     </div>
@@ -251,8 +253,8 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     <b>Click / Space</b> Shoot · <b>F</b> UV · <b>N</b> Night · <b>R</b> Ping · <b>G</b> Journal · <b>M</b> Mute<br>
     <hr style="border:0;border-top:1px solid rgba(255,255,255,.12);margin:7px 0">
     <b style="color:#f5d380">Compass &amp; Scoring</b><br>
-    <span style="color:#ffd866">● Gold</span> Perched (white ring = new species, dim = on roll) · <span style="color:#58a6ff">● Blue</span> Morpho · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell · <span style="color:#ff9b42">☀</span> Sun<br>
-    <b>S / S+</b> needs clear, centered wildlife framing (crouch close + hold breath). Retakes beat your best photo for an <b>Upgrade +N</b>; another individual of the same species pays <b>×0.70</b>.
+    <span style="color:#ffd866">● Gold</span> Perched · <span style="color:#58a6ff;text-shadow:0 0 2px #ffd866">● Blue</span> Morpho · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell · <span style="color:#ff9b42">☀</span> Sun<br>
+    White ring = species needed · Dim = already on roll. <b>S / S+</b> requires clear, centered wildlife framing (crouch close + hold breath). Retakes score the <b>Upgrade +N</b>; another individual of the same species pays <b>×0.70</b>.
   </div>
 
   <div class="bot-bar">

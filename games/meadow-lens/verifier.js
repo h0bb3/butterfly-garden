@@ -1,7 +1,7 @@
-// GPU Subject Verifier for Meadow Lens v3.0:
+// GPU Subject Verifier for Meadow Lens:
 // Runs csVerify every frame (3-buffer ring!) against the live 4x MSAA hardware depth buffer (ctx.depthMSView).
 // Slots 0..93: living fauna; 94: Ancient Oak; 95..102: 8 Moon-Bell compass beacons;
-// Slots 103..127: 25 dynamic REAL flower blossoms in a 5x5 cell grid around/ahead of the camera (exact blossom heads & unique IDs!).
+// Slots 103..127: 25 dynamic REAL flower blossoms (exact heads, ducking, & unique plant IDs!).
 import { shader } from '../../src/core/gpu.js';
 import { lens_verify } from '@shaders';
 
@@ -23,13 +23,12 @@ export async function createVerifier(ctx) {
   const staticPts = new Float32Array(9 * 4);
   const staticBuf = device.createBuffer({ size: staticPts.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
   const outBuf = device.createBuffer({ size: N_VER * 2 * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
-  // 3-buffer ring for zero-skip per-frame live verification + dedicated shutter readback buffer!
+  // 3-buffer ring for zero-skip per-frame live verification
   const rbRing = [0, 1, 2].map(() => ({
     buf: device.createBuffer({ size: N_VER * 2 * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }),
     busy: false,
     ts: 0,
   }));
-  const rbSnap = device.createBuffer({ size: N_VER * 2 * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
 
   const bglVerify = device.createBindGroupLayout({
     entries: [
@@ -194,6 +193,7 @@ export async function createVerifier(ctx) {
       } else {
         s.vx = s.vy = s.vz = 0;
       }
+      s.prevState = s.state;
       s.x = nx; s.y = ny; s.z = nz; s.state = nst;
       if (s.kind === 'butterfly') {
         s.diam = nst >= 1.0 ? s.diamSit : s.diamFly;
@@ -221,7 +221,6 @@ export async function createVerifier(ctx) {
   }
 
   let ringIdx = 0;
-  let snapPendingCb = null, snapMapped = false, snapSubmitTime = 0;
   let pendingLiveSlot = null;
 
   const api = {
@@ -230,20 +229,16 @@ export async function createVerifier(ctx) {
     subjects,
     bellGroves,
     sampleTime: ctx.time,
-    requestSnapVerify(cb) { snapPendingCb = cb; },
     resize() { rebuildBG(); },
     volumetric(enc) {
       if (!bgVerify) rebuildBG();
       if (!bgVerify) return;
-      const wantSnap = snapPendingCb !== null && !snapMapped;
       let freeSlot = null;
-      if (!wantSnap) {
-        for (let k = 0; k < 3; k++) {
-          const cand = rbRing[(ringIdx + k) % 3];
-          if (!cand.busy) { freeSlot = cand; ringIdx = (ringIdx + k + 1) % 3; break; }
-        }
+      for (let k = 0; k < 3; k++) {
+        const cand = rbRing[(ringIdx + k) % 3];
+        if (!cand.busy) { freeSlot = cand; ringIdx = (ringIdx + k + 1) % 3; break; }
       }
-      if (!wantSnap && !freeSlot) return;
+      if (!freeSlot) return;
 
       const cp = enc.beginComputePass();
       cp.setPipeline(verifyPipe);
@@ -252,30 +247,12 @@ export async function createVerifier(ctx) {
       cp.dispatchWorkgroups(2);
       cp.end();
 
-      if (wantSnap) {
-        enc.copyBufferToBuffer(outBuf, 0, rbSnap, 0, N_VER * 2 * 16);
-        snapMapped = true;
-        snapSubmitTime = ctx.time;
-      } else if (freeSlot) {
-        freeSlot.busy = true;
-        freeSlot.ts = ctx.time;
-        enc.copyBufferToBuffer(outBuf, 0, freeSlot.buf, 0, N_VER * 2 * 16);
-        pendingLiveSlot = freeSlot;
-      }
+      freeSlot.busy = true;
+      freeSlot.ts = ctx.time;
+      enc.copyBufferToBuffer(outBuf, 0, freeSlot.buf, 0, N_VER * 2 * 16);
+      pendingLiveSlot = freeSlot;
     },
     afterSubmit() {
-      if (snapMapped && snapPendingCb) {
-        const cb = snapPendingCb;
-        const ts = snapSubmitTime;
-        snapPendingCb = null;
-        rbSnap.mapAsync(GPUMapMode.READ).then(() => {
-          const copy = new Float32Array(rbSnap.getMappedRange()).slice();
-          rbSnap.unmap();
-          snapMapped = false;
-          applyArr(copy, ts);
-          cb(subjects);
-        }).catch(() => { snapMapped = false; });
-      }
       if (pendingLiveSlot) {
         const slot = pendingLiveSlot;
         pendingLiveSlot = null;
