@@ -77,6 +77,7 @@ Times are Swedish time (CET).
 | 03:20 | Kaleidoscope, round 3 (Opus, on the second published version): would play again 5, from 4. The kites bite now. "One butterfly per strike whether you lead 3 or 24, so greed is always right." |
 | 03:22 | The landing page has a new section, "Three games, one meadow", with a card for each. A Claude Opus reviewer read the change first and found the sentence that was not quite true: the jury did not simply pick these three. |
 | 03:38 | Meadow Lens, round 6, on the live page: 6 of 10 for the fourth time. A picture of empty sky was scored as a barn swallow. The sixth critic to a friend: "don't trust the camera when it tells you what you photographed." |
+| 03:48 | Kaleidoscope, third version live: a kite now scatters a fifth of a large group, and the followers fly where you can see them. |
 
 ## The pitches
 
@@ -554,7 +555,21 @@ The kites bite now, and the critic tested it on purpose. What it found instead i
 
 *The critic's picture. Three hours earlier this bird could not be seen at all.*
 
-**After round 3.** A strike at a large group scatters more of it the larger it is; the followers fly in view, around the leader; those who have come home circle the oak, so that the swarm you are building can be seen to grow; a longer warning before the dive and a rest between kites.
+**After round 3, and the third published version, 03:48.** A kite takes one and frightens away every fifth of the rest, so a large group is a real risk; one kite at a time, with six to nine seconds of rest between them; it hangs longer before it dives, and "it hangs over you: into the grass!" is said in time; the followers fly in view, around the leader; those who have come home circle the oak, so that the swarm you are building can be seen to grow.
+
+![Seven butterflies in yellow and orange fly in view around the blue leader over the flowers, the oak and its ring of light ahead](media/rounds/kaleidoscope-r3-after-followers-in-view.jpg)
+
+*After: the swarm is in the picture.*
+
+![Six frames: a kite sees the group, hangs, takes one, another flees, and the rest come home](media/clips/kaleidoscope-after-round-3-strip.jpg)
+
+*Six frames from the builder's clip of the same version (17 s), with the kite's new feathers. The critic had called the bird "flat brown planes, no feathers".*
+
+What went wrong on the way, in the builder's account:
+
+- The new rules broke the warm-up twice, and nothing showed: the browser threw away its fast code in the middle of a game, over a division by five that it had taken for whole numbers, because the groups in the warm-up were always six.
+- The feather shader gave a black page without an error message. The page stood at "waking the meadow…".
+- Before the second push the project's check was killed by the builder's own time limit while it waited its turn for the GPU. The builder pushed anyway; the check of the live page passed afterwards. Before the third push it let the check finish.
 
 | Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) |
 |---|---|---|---|
