@@ -269,7 +269,7 @@ function flockStep(ctx) {
   // home: into the ring of light under the oak with a group
   {
     const dx = x - HOME[0], dy = y - homeY, dz = z - HOME[2];
-    if ((dx * dx + dz * dz < 56 || x * x + z * z < 42) && dy > -3 && dy < 6 && nf > 0) {          // the ring and around it, and the oak itself: a near miss is not a miss
+    if ((dx * dx + dz * dz < 81 || x * x + z * z < 64) && dy > -3 && dy < 6 && nf > 0) {          // the ring and around it, and the oak itself: a near miss is not a miss
       const pts = nf * (nf + 1) * 50, was = S[4], next = was < GOAL ? GOAL : was < KAL ? KAL : was < 75 ? 75 : was < 110 ? 110 : 1e9;
       // they fly on from where they are into the swarm about the oak, one after the other: the leader sees them stream past
       for (let i = 0; i < nf; i++) { const h = ((S[4] + i | 0) % NHOME) * 5, f = i * 8; HM[h] = S[11] + i * 0.03; HM[h + 1] = FL[f + 7]; HM[h + 2] = FL[f]; HM[h + 3] = FL[f + 1]; HM[h + 4] = FL[f + 2]; }
