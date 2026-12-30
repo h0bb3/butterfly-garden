@@ -172,8 +172,8 @@ function rules(ctx) {
   // (a frame can come with dt = 0: dividing by it made every kite's bank NaN, and a bird with a NaN in its frame is not drawn at all)
   // The step is the flight's own, with its ceiling: on a slow frame both lose the same time.
   const dt = Math.min(Math.max(IN[13] > 1 ? ctx.dt * 0.5 : ctx.dt, 1e-4), 0.05), x = P[0], z = P[2];
-  S[1] -= dt; S[8] += dt;
-  if (W[0] < 0 && S[4] >= 110 && S[3] === 0 && S[1] > 12) S[1] -= 8 * dt;       // all are home and the oak has no wish left: now the night may come S[11] += dt; S[15] += dt; S[9] *= Math.exp(-1.4 * dt);
+  S[1] -= dt; S[8] += dt; S[11] += dt; S[15] += dt; S[9] *= Math.exp(-1.4 * dt);
+  if (W[0] < 0 && S[4] >= 110 && S[3] === 0 && S[1] > 12) S[1] -= 8 * dt;       // all are home and the oak has no wish left: now the night may come
   const n = 1 - S[1] / DUSK;
   ctx.NS[1] = n < 0 ? 0 : n > 1 ? 1 : Math.sqrt(n);          // (the root: the sky has to turn while there is still time to see it and fly home)
   // in the grass or under the oak's crown no kite can see the butterflies
