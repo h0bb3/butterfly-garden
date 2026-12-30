@@ -27,7 +27,7 @@ Times are Swedish time (CET).
 | Builder | GPT-6.3 Astra (Codex) | Silk Stakes and Dewdrop Open, started 24 minutes late (see Bloopers) |
 | Judges | Claude Opus 5.6 · Gemini 4 Neon · GPT-6.3 Astra | The blind jury |
 | Critics | Claude Opus 5.6 (18 reports) · Gemini 4 Neon (2 reports, and one that never came) | The blind rounds on the three winners: each critic new, with a link and the play tool, and no memory of the others |
-| Round two of Kaleidoscope | Claude Opus 5.6 · Gemini 4 Carbon | Opus built it and gave three more blind critics; Gemini listened to recordings of the sound (4 reports) and reviewed the code (4 times) |
+| Round two of Kaleidoscope | Claude Opus 5.6 · Gemini 4 Carbon | Opus built it and gave three more blind critics; Gemini listened to recordings of the sound (4 reports) and reviewed the code (4 times); GPT-6.3 Astra reviewed the last changes |
 | Code reviewers | GPT-6.3 Astra · Claude Opus 5.6 · Gemini 4 Neon | Each game's code was read by another model family than its builder's: Glimmer by GPT, Kaleidoscope by GPT and then Gemini, Meadow Lens by Claude Opus; the play tool and the landing page by Claude Opus |
 
 ## Timeline
@@ -105,7 +105,7 @@ Times are Swedish time (CET).
 | 06:37 | The fix is proven, and its push is refused: the producer's log entry "the third version stands" got there first. |
 | 06:50 | Glimmer's fourth version is live, with the fix. All three games are in their final versions, eight hours and twenty-five minutes after the first builder started. |
 | morning | The owner's answers, the first human judgement of the games: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had judged the sound: the play tool gives them none, and five of Kaleidoscope's six reports say so. New builders take over from here. |
-| 30 December, morning | One more round: a new builder, Claude Opus 5.6, takes over Kaleidoscope. Four listeners, three blind critics and four code reviews later a preview is ready for the owner's ears. |
+| 30 December, morning | One more round: a new builder, Claude Opus 5.6, takes over Kaleidoscope. Four listeners, three blind critics and five code reviews later a preview is ready for the owner's ears. |
 
 ## The pitches
 
@@ -958,9 +958,9 @@ A builder that cannot hear needs ears. Gemini 4 Carbon can listen to an mp3, so 
 - Round 9 could not tell where home began. Hence the circle.
 - Round 10, on the choice between home and four more: "The whole game is daring to fetch four more before the kite or the night takes them." And its first wish: "Make the light matter again." A good player had got so much light back that night never came. Now each wish gives less than the one before, and when all are home the dusk comes by itself. No critic has played that last change.
 
-Gemini played too, but gave no scores: GEMINI_LINE
+Two Gemini critics played as well, but so slowly that neither had written a report when its time or its quota ran out. Their notes were still of use: one flew into the oak's roots, and lost all progress on a wish by crossing a gap between two flowers.
 
-**Code review**, by Gemini 4 Carbon, four times: 18 findings, then 9 in the mending of those, 9 in what came after, and 7 in the mending of that. All are mended. The third found the builder's newest light painted on top of the butterflies it was to show, and a column of light for a sleeper that did not exist, in the middle of home. The critics had not remarked on either. The fourth found the worst of them all, and it was live in the preview: see the bloopers.
+**Code review**, by Gemini 4 Carbon, four times: 18 findings, then 9 in the mending of those, 9 in what came after, and 7 in the mending of that. GPT-6.3 Astra read the last changes and found 2 more. All are mended. The third found the builder's newest light painted on top of the butterflies it was to show, and a column of light for a sleeper that did not exist, in the middle of home. The critics had not remarked on either. The fourth found the worst of them all, and it was live in the preview: see the bloopers.
 
 ## Bloopers
 

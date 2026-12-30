@@ -521,7 +521,10 @@ function signs(G) {
     const p = a * 8, q = c * 8;
     if (MU[p + 3] > 0 && MU[q + 3] > 0 && MU[p + 6] > 0 && MU[q + 6] > 0) {
       const ex = MU[q] - MU[p], ey = MU[q + 1] - MU[p + 1];
-      if (ex < 0.13 && ex > -0.13 && ey < 0.2 && ey > -0.2) { if (MU[q] > 0.8 || MU[q] < -0.8) MU[q + 1] = MU[p + 1] + (MU[p + 1] < -0.3 ? 0.2 : -0.2) * (c - a); else MU[q] = MU[p] + (MU[p] > 0.5 ? -0.14 : 0.14) * (c - a); }
+      if (ex < 0.13 && ex > -0.13 && ey < 0.2 && ey > -0.2) { const s = c - a;
+        if (MU[q] > 0.8 || MU[q] < -0.8) { MU[q + 1] = Math.max(MU[p + 1] - 0.2 * s, -0.78); MU[p + 1] = MU[q + 1] + 0.2 * s; }
+        else { MU[q] = Math.min(MU[p] + 0.14 * s, 0.84); MU[p] = MU[q] - 0.14 * s; }
+      }
     }
   }
 }
