@@ -91,6 +91,9 @@ Times are Swedish time (CET).
 | 05:22 | Kaleidoscope, round 7: would play again 6, fun 7. "You always want four more before you dare go home." |
 | 05:29 | Meadow Lens, round 9, on the rebuilt camera: would play again 7 again. |
 | 05:30 | Meadow Lens 9.2 is live. |
+| 05:39 | Kaleidoscope, sixth version live. |
+| 05:47 | Glimmer, third version live. |
+| 05:51 | Glimmer, round 5: would play again 6, fun 7. Ten calls read off the light; in round 2 it was none. |
 
 ## The pitches
 
@@ -689,6 +692,8 @@ Round 2, the Gemini critic that started at 02:00, never wrote a report.
 - Hiding is no longer "one cheap button"; the fault has moved to the words on the screen: the message that decides whether you lose butterflies "is the smallest and worst placed on screen."
 - And one that every critic has touched: "The swarm disappears among flowers. Orange, yellow and white butterflies look like petals, so the number tells you how many you have, not your eyes." A game about butterflies, on a meadow built to be full of colour.
 
+**The sixth published version, 05:39, and a correction at 05:52.** What round 7 played, and what it and a second code review asked for: the kite waits over a hidden group, and whether you are hidden is said in the middle of the screen; the best score stands beside the score, as something to beat.
+
 | Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) | Round 4 (Opus) | Round 5 (Opus) | Round 6 (Opus) | Round 7 (Opus) |
 |---|---|---|---|---|---|---|---|
 | Would play again | – | 4 | 5 | 6 | 6 | 6 | 6 |
@@ -788,14 +793,25 @@ A point down from round 3, on a build that is, fault for fault, better. Two crit
 
 And a find of another kind, in the builder's words the most important of the night: the warm-up no longer reached the notebook's code, so the browser threw away its fast code the first time the notebook wrote, also in the version that was live. The engine calls a game's controls only every third step while it warms up, and the game had counted time from those calls.
 
-| Glimmer | Jury | Round 1 (Gemini) | Round 2 (Opus) | Round 3 (Opus) | Round 4 (Opus) |
+**Round 5, and the third published version, 05:47.** Critic: a new Claude Opus 5.6, on the build that was published. [The whole report](critique/glimmer-r5.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Its three nights |
 |---|---|---|---|---|---|
-| Would play again | – | 5 | 6 | 7 | 6 |
-| Fun | 6, 8, 9 | 7 | 7 | 8 | 7 |
-| Controls | – | 6 | 6 | 6 | 7 |
-| Clarity | – | 7 | 8 | 7 | 8 |
-| Use of the meadow | 8, 9, 9 | 4 | 7 | 8 | 8 |
-| Where the critic read the call | – | the box | the box | the light | mostly the box |
+| **6** | 7 | 6 | 7 | 7 | 1184 and 1358 points on the first two; two wrong answers a night |
+
+- To a friend, for the fourth time in nearly the same words: "You are a firefly in a gorgeous night meadow, cracking a small flash code for each colour, and the best moment is when you answer one you have never heard."
+- Read off the light before it was written: ten calls in three nights, by the game's own count. In round 2 it was none.
+- The best second is one no earlier critic could have had: "The violet firefly was out of view to my right, and I read long long short short from its glow on the grass and foxgloves, then answered a tongue I had never heard."
+- The major fault is in the puzzle itself, found by the first critic who thought hard enough to meet it: "a pair's three examples can fail to settle its rule." Two rules fitted everything the violet pair said.
+
+| Glimmer | Jury | Round 1 (Gemini) | Round 2 (Opus) | Round 3 (Opus) | Round 4 (Opus) | Round 5 (Opus) |
+|---|---|---|---|---|---|---|
+| Would play again | – | 5 | 6 | 7 | 6 | 6 |
+| Fun | 6, 8, 9 | 7 | 7 | 8 | 7 | 7 |
+| Controls | – | 6 | 6 | 6 | 7 | 6 |
+| Clarity | – | 7 | 8 | 7 | 8 | 7 |
+| Use of the meadow | 8, 9, 9 | 4 | 7 | 8 | 8 | 7 |
+| Calls read off the light, as the game counted them | – | – | 0 | 3 the first night | 2 | 10 |
 
 *The rounds follow here as they come in.*
 
