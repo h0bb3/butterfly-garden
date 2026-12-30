@@ -63,6 +63,8 @@ Times are Swedish time (CET).
 | 00:57 | Kaleidoscope's first whole build goes to a Gemini critic. On the way the builder finds out why the Opus judge "never saw the danger": the kites have been invisible all evening (see Bloopers). |
 | 00:58 | Glimmer's first whole build goes to a Gemini critic, for three nights. Pairs now start talking when you arrive, and stand in a ring of light borrowed from Echo Light. |
 | 01:27 | Meadow Lens, round 1: the Opus critic would play again at 5 of 10. "It gives top marks for specks": a swallow it could not see, 44 metres away, got a B. Gemini starts on version 2.0. |
+| 01:40 | Kaleidoscope's code review (GPT-6.3 Astra): "15 of 17 dives ended after one frame." The kites, visible at last, could still almost never catch anyone. |
+| 01:41 | Meadow Lens, round 2, a new Opus critic on version 2.0: 5 of 10 again, for new reasons. A patch of empty grass got S+; the critic stalked the sun on the compass, taking it for a butterfly. Version 3.0 follows, and a third critic. |
 
 ## The pitches
 
@@ -360,6 +362,27 @@ So the jury's fault was half mended: the judge in the camera no longer rewards w
 *And the critic's best moment, the same roll.*
 
 **Version 2.0, after round 1.** What the builder changed: the lock now weighs the centre of the picture and prefers animals to flowers in a corner, and the frame no longer trails behind a moving subject; size in the picture and distance decide the grade, in steps the player can read, and every point is shown in the tags ("1 210 = 1 210"); a swallow at 44 metres does not lock at all; crouching is now at flower height and pays (creeping up and holding your breath both give points), and a perched butterfly counts down before it leaves; the assignments change from roll to roll.
+
+**Round 2.** Critic: a new Claude Opus 5.6, who had seen neither version 1.0 nor the first critic's words. Three rolls again. [The whole report](critique/meadow-lens-r2.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **5** | 6 | 7 | goal 8, score 4, end 9 | 6 ("visually 9, as a play space 4") | 0 critical, 4 major, 5 moderate, 7 minor |
+
+The same score as round 1, for new reasons. Everything the first critic found was gone; the second critic found what was behind it.
+
+- To a friend: "A stunning meadow where you creep up on butterflies with a camera, except the camera often doesn't see what you see."
+- "Scenery never flees, so stalking is the worse investment. Only 4 of my 36 frames were scoring butterfly photos." The oak, from 32 metres and without moving: 850 points, grade S. A patch of grass at night: 1,135, S+. "My best stalked butterfly also paid exactly 1,135."
+- "A bracket around mostly grass and stems was graded 'Buttercup, Macro Fill, 259px, 97% clear'. Seconds later a large buttercup low in the centre of the frame gave 'NO LOCK'." The flowers the game knew about were points in a grid, not the flowers on the screen.
+- "The arithmetic is honest: tags add up […] The *judgement* is not reliable."
+- And from the list of things still unclear: "That the sun icon on the compass isn't a gold 'perched' marker. I walked towards it." The critic stalked the sun.
+- The best moment: "the Brimstone stalk, with breath held, S+, and the butterfly lifting off right after the shutter."
+
+![Night, ultraviolet: a large glowing buttercup in the middle of the picture with "NO LOCK" under it, and beside it a Polaroid of grass graded S+, 1135](media/build/meadow-lens-r2-s-plus-for-grass.jpg)
+
+*The second critic's picture. In the viewfinder: a buttercup the camera cannot see ("NO LOCK"). In the Polaroid: the picture before, of grass, graded S+.*
+
+**Version 3.0, after round 2.** The photo is judged at the instant of the click, with exactly what the viewfinder showed; the grid of pretend flowers is gone and the camera now finds the real flower heads around the player; only living animals can reach the two highest grades, so the oak and the flowers give a good picture and no more; the kites in the sky can be photographed; the sun on the compass looks like a sun.
 
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
 
