@@ -1,5 +1,5 @@
 // Meadow Lens flowers module: renders the exact Butterfly Meadow wildflowers (via src/shaders/flowers.wgsl)
-// AND exposes drawId(pass, bgOcc) rendering ONLY flower heads (LODs 0..3, 0..16m) into the 320x200 hardware ID buffer!
+// AND exposes drawId(pass, bgOcc) rendering ONLY flower heads (LODs 0..3, 0..16m) into the 384x240 hardware ID buffer!
 import { shader, bufferFrom } from '../../src/core/gpu.js';
 import { flowers, lens_flowers_id } from '@shaders';
 

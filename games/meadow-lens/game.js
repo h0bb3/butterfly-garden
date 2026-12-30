@@ -32,12 +32,12 @@ const ASSIGNMENT_SLOTS = [
       check: s => s.score > 0 && s.primary && s.primary.kind === 'butterfly' && s.primary.isMacro },
   ],
   [
-    { id: 'morpho', title: 'Electric Morpho', desc: 'Close-up portrait of a Blue Morpho (75px+)',
-      check: s => s.score > 0 && s.primary && s.primary.name === 'Blue Morpho' && s.primary.px >= 75 },
-    { id: 'swallowtail', title: 'Royal Swallowtail', desc: 'Close-up portrait of a Swallowtail (72px+)',
-      check: s => s.score > 0 && s.primary && s.primary.name === 'Swallowtail' && s.primary.px >= 72 },
-    { id: 'peacock', title: 'Painted Wings', desc: 'Close-up portrait of a Peacock or Monarch (72px+)',
-      check: s => s.score > 0 && s.primary && (s.primary.name === 'Peacock' || s.primary.name === 'Monarch') && s.primary.px >= 72 },
+    { id: 'morpho', title: 'Electric Morpho', desc: 'Portrait or Macro of a Blue Morpho (68px+)',
+      check: s => s.score > 0 && s.primary && s.primary.name === 'Blue Morpho' && s.primary.px >= 68 },
+    { id: 'swallowtail', title: 'Royal Swallowtail', desc: 'Portrait or Macro of a Swallowtail (68px+)',
+      check: s => s.score > 0 && s.primary && s.primary.name === 'Swallowtail' && s.primary.px >= 68 },
+    { id: 'peacock', title: 'Painted Wings', desc: 'Portrait or Macro of a Peacock or Monarch (68px+)',
+      check: s => s.score > 0 && s.primary && (s.primary.name === 'Peacock' || s.primary.name === 'Monarch') && s.primary.px >= 68 },
   ],
   [
     { id: 'uv_bloom', title: 'Ultraviolet Bloom', desc: 'Wildflower or Moon-Bell close-up with UV Lens (F, 70px+)',
@@ -659,10 +659,10 @@ export async function createMeadowLensGame(ctx) {
   function vistaInfo(isNight, useUv, backlight, camPitch, nightVal = ctx.nightVal()) {
     const deepNight = nightVal >= 0.85;
     const lookingAtSky = camPitch > 0.18;
-    // Scenic landscapes earn an honest B once per roll while keeping wildlife portraits kings (800-1600+)!
-    if (deepNight && lookingAtSky) return { key: 'vista_sky', title: 'Moonlit Sky', score: 260, grade: 'B', tags: [{ label: 'Moonlit Sky +180', hi: true }, { label: 'Starlit Mood +80', hi: true }] };
-    if (deepNight && useUv) return { key: 'vista_uv', title: 'UV Nocturne Vista', score: 260, grade: 'B', tags: [{ label: 'UV Nocturne +180', hi: true }, { label: 'Ultraviolet Mood +80', hi: true }] };
-    if (!isNight && backlight) return { key: 'vista_gold', title: 'Golden Meadow Vista', score: 220, grade: 'B', tags: [{ label: 'Meadow Vista +130' }, { label: 'Golden Light +90', hi: true }] };
+    // Letters follow the exact point bands (<320 = C, >=320 = B) so grades never contradict scores!
+    if (deepNight && lookingAtSky) return { key: 'vista_sky', title: 'Moonlit Sky', score: 260, grade: 'C', tags: [{ label: 'Moonlit Sky +180', hi: true }, { label: 'Starlit Mood +80', hi: true }] };
+    if (deepNight && useUv) return { key: 'vista_uv', title: 'UV Nocturne Vista', score: 260, grade: 'C', tags: [{ label: 'UV Nocturne +180', hi: true }, { label: 'Ultraviolet Mood +80', hi: true }] };
+    if (!isNight && backlight) return { key: 'vista_gold', title: 'Golden Meadow Vista', score: 220, grade: 'C', tags: [{ label: 'Meadow Vista +130' }, { label: 'Golden Light +90', hi: true }] };
     return { key: 'vista_day', title: isNight ? 'Nocturne Meadow' : 'Meadow Vista', score: 80, grade: 'C', tags: [{ label: `${isNight ? 'Nocturne Meadow' : 'Meadow Vista'} +80` }, { label: 'Tip: Lock a wildlife or flower subject', warn: true }] };
   }
 
@@ -730,19 +730,21 @@ export async function createMeadowLensGame(ctx) {
       const prevSt = s.prevState ?? 0;
       const landing = s.kind === 'butterfly' && !perched && !startled && s.state > 0.22 && s.state < 1.0 && prevSt < 1.0 && s.state > prevSt;
 
-      // Pixel-true ranking: reticle-weighted visible pixels (retW), creatures before flowers, fresh before DUP 0!
+      // Pixel-true ranking: reticle-weighted visible pixels (retW), living wildlife strongly prioritized over flowers, fresh over DUP 0!
       const isFlora = s.kind === 'flower' || s.kind === 'moonbell';
       let kindBoost = 1.0;
       if (!isFlora && s.kind !== 'landmark') {
-        kindBoost = isNight ? 5.5 : 8.5;
+        kindBoost = isNight ? 14.0 : 28.0;
       } else if (s.kind === 'moonbell') {
-        kindBoost = isNight ? 2.2 : (useUv ? 1.2 : 1.0);
+        kindBoost = isNight ? 2.4 : (useUv ? 1.2 : 1.0);
       } else if (s.kind === 'landmark') {
         kindBoost = 1.1;
       }
-      const stickyBonus = ((liveMode || snap) && s.id === activeStickyId && s.retW >= 3.0) ? 1.35 : 1.0;
+      // Sticky hysteresis only applies while subject remains genuinely near the reticle (prevents edge-hijack on fast swings!)
+      const stickyBonus = ((liveMode || snap) && s.id === activeStickyId && s.retW >= 8.0 && dc <= 0.22) ? 1.35 : 1.0;
       const clipRank = clipped ? 0.65 : 1.0;
-      const dupRank = (isFlora && bestById.has(s.id) && s.id !== activeManualId) ? 0.30 : 1.0;
+      // Independent of activeManualId so lockable baseRank ordering stays 100% stable during T-cycling!
+      const dupRank = (isFlora && bestById.has(s.id)) ? 0.30 : 1.0;
       const baseRank = (s.retW + 0.08 * Math.sqrt(s.visPx)) * kindBoost * (0.45 + 0.55 * s.vis) * clipRank * dupRank;
       const heroRank = baseRank * stickyBonus;
 
@@ -1223,7 +1225,7 @@ export async function createMeadowLensGame(ctx) {
       } else if (primary.isMid) {
         if (isAerial) hint = atMaxZoom ? `${est.finalGrade} · WAIT FOR CLOSER PASS` : `${est.finalGrade} · ZOOM IN`;
         else if (isFlyingInsect) hint = atMaxZoom ? `${est.finalGrade} · TRACK CLOSER` : `${est.finalGrade} · ZOOM OR TRACK CLOSER`;
-        else if (isFlora) hint = `${est.finalGrade} · CLOSER FOR A`;
+        else if (isFlora) hint = `${est.finalGrade} · CLOSER FOR MACRO`;
         else hint = crouch ? `${est.finalGrade} · CREEP CLOSER FOR S` : `${est.finalGrade} · CROUCH CLOSER FOR S`;
       } else {
         const tl = primary.kind === 'landmark' ? 'CANOPY' : primary.isMacro ? 'MACRO' : isFlora ? 'CLOSE-UP' : 'PORTRAIT';
