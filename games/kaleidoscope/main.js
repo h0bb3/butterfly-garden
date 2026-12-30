@@ -403,7 +403,8 @@ function showHud(ctx) {
 
 const Q = new URLSearchParams(location.search), DEMO = Q.has('demo'), STEP = Q.has('step') && !DEMO, BRAVE = Q.has('brave');
 // ?demo: this flies instead of the player (and the warm-up flies with it: it takes every turn the rules have).
-function bot(dt) {
+function bot(ctx) {
+  const dt = ctx.dt;
   let tx = 0, ty = 0, tz = 0;
   if (S[3] >= 7 || (S[3] > 0 && S[1] < 22)) { tx = HOME[0]; ty = homeY; tz = HOME[2]; }
   else {
@@ -456,7 +457,7 @@ function warmView(n) {                            // a view from behind the play
 function warm(cam, ctx) {
   const n = S[21]++;
   if ((n >> 8) & 1) { IN[2] = (n >> 4) & 1; IN[3] = (n >> 6) & 1; IN[4] = (n >> 5) & 1; IN[8] = (n >> 7) & 1; IN[0] = (n % 13) - 6; IN[1] = (n % 7) - 3; IN[9] = (n % 11) / 5 - 1; }
-  else { IN[4] = IN[8] = IN[0] = IN[1] = IN[9] = 0; bot(ctx.dt); }
+  else { IN[4] = IN[8] = IN[0] = IN[1] = IN[9] = 0; bot(ctx); }
   if (n % 41 === 40) stage(n / 41 | 0);
   warmView(n);
   if (S[1] <= 0) S[1] = DAY;
@@ -469,7 +470,7 @@ const game = {
     S[10] += ctx.dt;
     if (S[6]) warm(cam, ctx);
     const st = S[0];
-    if (st === 1 && (!STEP || IN[12] > 0)) { if (DEMO) bot(ctx.dt); flightStep(cam, ctx, 1); rules(ctx); events(); showHud(ctx); }
+    if (st === 1 && (!STEP || IN[12] > 0)) { if (DEMO) bot(ctx); flightStep(cam, ctx, 1); rules(ctx); events(); showHud(ctx); }
     else if (st === 1 || st === 3) hold(cam);     // paused, or ?step with no key held: time stands still
     else orbit(cam, ctx);
   },
@@ -549,7 +550,7 @@ async function createGame(ctx) {
     ctx.mainPipeline({ label: 'signs', module: mod, vs: 'vsMark', fs: 'fsMark', layouts: [bgl], ...onTop }),
     ctx.mainPipeline({ label: 'rings', module: rmod, layouts: [rbgl], ...glow }),
   ]);
-  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HOME, homeY, go, reset, snd: () => [sfx ? sfx.state : "none", out ? out.gain.value : -1], fn: { flightStep, rules, flockStep, kiteStep, drawStep, signs, showHud, events } };
+  window.GAME = { S, P, IN, FL, SL, HK, HU, MU, HOME, homeY, go, reset, snd: () => [sfx ? sfx.state : "none", out ? out.gain.value : -1], fn: { flightStep, rules, flockStep, kiteStep, drawStep, signs, showHud } };
   return {
     name: 'kaleidoscope',
     compute() { const q = ctx.queue; q.writeBuffer(hb, 0, HU); q.writeBuffer(sb, 0, SU); q.writeBuffer(rb, 0, RU); q.writeBuffer(mb, 0, MU); q.writeBuffer(lb, 0, LU); },
