@@ -202,11 +202,15 @@ function reset(ctx) {
 const glyphs = (bits, len) => { let s = ''; for (let i = 0; i < len; i++) s += (bits >> i) & 1 ? '<u class="l"></u>' : '<u class="s"></u>'; return s; };
 function say(i, bits, len, ctx) {            // firefly i begins to flash a pattern, and is heard
   UB[i] = bits; UL[i] = len; UT[i] = GT[7]; durOf(bits, len); UE[i] = GT[7] + DUR[0];
+  voice(i, ctx, 0);
+}
+function voice(i, ctx, from) {               // the tones of what firefly i is flashing, from so many seconds into it (after a pause: the rest)
+  const bits = UB[i], len = UL[i];
   const dx = POS[i * 3] - ctx.camPos[0], dy = POS[i * 3 + 1] - ctx.camPos[1], dz = POS[i * 3 + 2] - ctx.camPos[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (d > 45) return;
   const pan = Math.max(-1, Math.min(1, (dx * ctx.camRight[0] + dz * ctx.camRight[2]) / (d + 2))), g = 0.2 / (1 + d * d / 60), hz = SPECIES[ROLE[i] === ELDER ? OLD : SPC[i]].hz;
   let s = 0;
-  for (let k = 0; k < len; k++) { const L = (bits >> k) & 1; tone(L ? hz : hz * 1.5, L ? LONG : SHORT, g, 'sine', s, pan); s += (L ? LONG : SHORT) + GAP; }
+  for (let k = 0; k < len; k++) { const L = (bits >> k) & 1; if (s >= from) tone(L ? hz : hz * 1.5, L ? LONG : SHORT, g, 'sine', s - from, pan); s += (L ? LONG : SHORT) + GAP; }
 }
 function note(sp, cb, cl, ab, al, kind) {
   for (let n = 0; n < LOG.length; n++) {
@@ -293,6 +297,7 @@ function again(cam, ctx) {
   const n = GS[16] + 1;
   NIGHT[0] = n; reset(ctx); GS[16] = n; GS[9] = 1; GS[0] = 1; GS[8] = 7; GT[0] = ctx.time; GT[7] = ctx.time;      // (reset() has set the waited time to nought: the night's clock is the engine's again)
   place(cam); ctx.NS[1] = 1; if (ctx.NS[0] < 0.75) ctx.NS[0] = 0.75; show('menu', false); text('top', '');
+  N[0] = 0; N[1] = 0; drawStat(); drawBook(); drawTalk(); text('clk', '0:00');       // nothing of the night before is left for a frame
   hint(n >= 2 ? 'A new night. Tonight even the green ones have changed their tongue: nothing is as it was.' : 'A new night, and new tongues. The green ones still answer as they always did. The old one, they say, will end in a tongue of its own.');
 }
 function place(cam) {
@@ -348,7 +353,11 @@ const game = {
     if (PAUSE[0]) {                                   // the night waits: its clock stands still (GT[10] is how long it has waited), nothing moves
       if (!live) rehearse(cam, ctx);
       GT[10] += dt; hold(cam);
-      for (let e = 0; e < EVN[0]; e++) if (EVQ[e] === 9 || EVQ[e] === 1 || EVQ[e] === 5) { PAUSE[0] = 0; hush(0); if (live) show('menu', false); break; }
+      for (let e = 0; e < EVN[0]; e++) if (EVQ[e] === 9 || EVQ[e] === 1 || EVQ[e] === 5) {
+        PAUSE[0] = 0; hush(0); if (live) show('menu', false);
+        for (let i = 0; i < NP; i++) if (UT[i] > 0 && GT[7] < UE[i]) voice(i, ctx, GT[7] - UT[i]);     // what was being flashed sounds on from where it stood
+        break;
+      }
       EVN[0] = 0;
       return;
     }
