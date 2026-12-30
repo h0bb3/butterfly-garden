@@ -164,6 +164,10 @@ def main():
                 fails.append(f"{name}: still heard after it was cut ({quiet:.4f})")
             if m["tail"] > 0.003:
                 fails.append(f"{name}: still sounding at the end ({m['tail']:.4f})")
+            if float(np.abs(mono[: int(0.4 * RATE)]).max()) < 0.03:
+                fails.append(f"{name}: nothing sounds before the cut")
+            if "pause" in name and float(np.abs(mono[int(1.05 * RATE):int(2.0 * RATE)]).max()) < 0.03:
+                fails.append(f"{name}: the rest of the call does not sound after the pause")
     near, far = got["green call, beside you"], got["green call, 25 m off to the left"]
     if not (far["rms"] < near["rms"] * 0.35 and far["bright"] < near["bright"] * 0.7):
         fails.append("a far call is not softer and duller than a near one")

@@ -23,7 +23,7 @@ canvas{width:100vw;height:100vh;display:block;outline:0;cursor:crosshair}
 #book{max-height:calc(100vh - 150px);overflow:hidden;box-sizing:border-box}#book.more{border-bottom:2px dotted #f3cf7a99}#book.more h4:after{content:"  · wheel turns the pages";font:11px system-ui,sans-serif;color:#9aa3b8}
 @media (max-width:1100px){#book{width:214px;font-size:11px}#top{left:200px;right:250px;font-size:14px}}
 #book .ln{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;margin:4px 0;white-space:nowrap}
-#book .g{gap:4px}#book .g u{height:7px}.g.m u.s{width:7px}.g.m u.l{width:18px}
+#book .g{gap:4px;flex-wrap:wrap;row-gap:3px;min-width:0}#book .ln .to{flex:none}#book .g u{height:7px}.g.m u.s{width:7px}.g.m u.l{width:18px}
 #book .sp{margin-top:6px;font-weight:600}
 #keys{left:16px;bottom:12px;font:12px/1.7 system-ui,sans-serif;color:#c9d0e0;background:#0007;padding:6px 12px;border-radius:8px}#keys b{color:#f3cf7a;font-weight:600}
 #menu{position:fixed;inset:0;display:flex;background:#03050a99;z-index:5;overflow:auto}

@@ -372,7 +372,7 @@ function ask(c) {
   }
   ASK[0] = GS[7]; ASK[1] = GS[6]; ASK[2] = c; GS[24] = 1;
 }
-function toggleBook() { if (!GS[9]) return; const b = el('book'); b.style.display = b.style.display === 'none' ? '' : 'none'; }
+function toggleBook() { if (!GS[9]) return; const b = el('book'); b.style.display = b.style.display === 'none' ? '' : 'none'; BOOKAT[0] = -2; GS[8] |= 2; }      // (opened again, it turns to what matters now)
 const BEST = { score: 0, stars: 0, time: 0 };
 try {
   const b = JSON.parse(localStorage.getItem('glimmer.best') || '{}');
@@ -665,7 +665,7 @@ const game = {
         rp = READ[i] ? i : rp;
         // a pair in the middle of the picture, within 34 m, that I have not all of: too far off to be read, and the box says so
         const mid = zc > 14 && zc < 34 && Math.abs(mx * rx + mz * rz) < zc * ta * 0.5 && Math.abs(mx * ux + my * uy + mz * uz) < zc * th * 0.5 ? 1 : 0;
-        const off = (Math.abs(mx * rx + mz * rz) + Math.abs(mx * ux + my * uy + mz * uz)) / zc;
+        const ox = (mx * rx + mz * rz) / zc, oy = (mx * ux + my * uy + mz * uz) / zc, off = ox * ox + oy * oy;
         if (mid && !near && NW[sp] < 3 && off < fo) { fo = off; fp = 1 + sp; }
         // a call of my own: when the pair has ended what it was saying, the one that answers answers me
         if (GS[24] === 1 && GS[5]) GS[24] = 0;        // (the night is over: the question is dropped)
@@ -698,7 +698,7 @@ const game = {
       if (PEND[i] && t >= UE[i] - GAP) {              // the answer's last flash is over: if I watched most of the exchange, it is in the notebook now
         const c = i - 1, k = PEND[i] - 1, b = EX[c * 6 + k * 2], l = EX[c * 6 + k * 2 + 1];
         PEND[i] = 0;
-        if (GS[0] && WT[c] > 0.6 * (XE[c] - XS[c])) {
+        if (GS[0] && !GS[5] && WT[c] > 0.6 * (XE[c] - XS[c])) {          // (not once the night is over: its last words stand)
           rule(RULE[sp], b, l); note(sp, b, l, R2[0], R2[1], 0); GS[14] |= 1 << sp;
             if (sp === 0 && GS[1] > 0) { /* the green one has been answered already */ }
             else if (sp === 0) once(0, 'One calls, the other answers, and your notebook keeps it. Now find a green one that calls alone, under a thread of light, and give it its answer: J short, K long.');

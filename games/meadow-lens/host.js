@@ -100,8 +100,8 @@ export async function startLensHost(factories, createGame) {
     timeScale: 1.0,
     nightVal: () => NS[0],
     senseVal: () => SSF[0],
-    setNightTarget(v) { NS[1] = v ? 1 : 0; },
-    setSenseTarget(v) { SSF[1] = v ? 1 : 0; },
+    setNightTarget(v, now) { NS[1] = v ? 1 : 0; if (now) NS[0] = NS[1]; },       // (now: at once, without the dusk)
+    setSenseTarget(v, now) { SSF[1] = v ? 1 : 0; if (now) SSF[0] = SSF[1]; },
     setFov(fovRad) {
       ctx.fovY = fovRad;
       const th = Math.tan(fovRad * 0.5);
