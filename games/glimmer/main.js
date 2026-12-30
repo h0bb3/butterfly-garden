@@ -316,7 +316,7 @@ function place(cam) {
 // optimized again every number is boxed.  `python games/glimmer/check.py --cover` lists what a play ran and this did not.
 function rehearse(cam, ctx) {
   const n = RH[0]++, ph = n % 75, slot = (n / 75) | 0, part = slot % 8, round = (slot / 8) | 0;
-  if (n === 0 || (GS[5] === 2 && ph === 0)) { SEED[0] = (SEED[0] + 1) >>> 0; NIGHT[0] = (3 - RH[4] % 3) % 3; reset(ctx); RH[4]++; RH[5] = round; }
+  if (n === 0 || (GS[5] === 2 && ph === 0)) { SEED[0] = (SEED[0] + 1) >>> 0; NIGHT[0] = (3 - RH[4] % 3) % 3; reset(ctx); GT[7] = ctx.time; RH[4]++; RH[5] = round; }
   if (!GS[0]) EVQ[EVN[0]++] = 9;
   if (GS[5] === 2 || (GS[5] === 1 && ph % 25 === 5)) EVQ[EVN[0]++] = 8;       // Enter at the result (again() does nothing in a rehearsal), and too early
   if (part < 3) {                                   // watch a pair: first from too far to read it, then from three metres
@@ -422,8 +422,8 @@ const game = {
     }
     if (tg >= 0) {      // its first call for me waits until I have slowed down beside it (four seconds at most): the first flash is not gone before I look
       const v2 = cam[5] * cam[5] + cam[6] * cam[6] + cam[7] * cam[7];
-      const wait = (v2 > 6 ? 0.5 : 0) * (t - GT[8] < 4 ? 1 : 0) * (UT[tg] < GT[8] ? 1 : 0);     // (no && here: the warm-up never flies, and what it has not computed throws the code away)
-      NEXT[tg] = Math.max(NEXT[tg], t + wait);
+      const wait = (v2 > 6 ? 0.5 : 0) * (UT[tg] < GT[8] ? 1 : 0) * (MT[tg] < GT[8] ? 1 : 0);     // (not after an answer of mine; no && here: the warm-up never flies, and what it has not computed throws the code away)
+      NEXT[tg] = Math.max(NEXT[tg], Math.min(t + wait, GT[8] + 4));
     }
     const st = tg >= 0 || GS[5] ? 0 : behind ? behind : GS[19] > 4 ? 15 + GS[19] : GS[19] > 0 ? 9 + GS[19] : GS[10] >= 0 && best < 256 ? 2 : 0;
     if (st !== GS[26]) { GS[26] = st; GS[8] |= 1; }
