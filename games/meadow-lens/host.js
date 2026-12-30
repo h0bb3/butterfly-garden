@@ -46,6 +46,10 @@ export async function startLensHost(factories, createGame) {
     }
   };
 
+  // Whatever fails while the meadow is set up (a shader, a buffer, a module), the page says so and links back,
+  // instead of standing at "waking the meadow" for ever (entry.js calls this when startLensHost rejects).
+  BG.fail = e => { console.warn(e); if (!BG.error) showFallback('Meadow Lens could not start in this browser.'); };
+
   // Detect phones & touch-only tablets cleanly (desktop keyboard + mouse required)
   const isPhone = !Q.has('capture') && (matchMedia('(pointer: coarse) and (hover: none)').matches || window.innerWidth < 640);
   if (isPhone) {
@@ -96,8 +100,8 @@ export async function startLensHost(factories, createGame) {
     timeScale: 1.0,
     nightVal: () => NS[0],
     senseVal: () => SSF[0],
-    setNightTarget(v) { NS[1] = v ? 1 : 0; },
-    setSenseTarget(v) { SSF[1] = v ? 1 : 0; },
+    setNightTarget(v, now) { NS[1] = v ? 1 : 0; if (now) NS[0] = NS[1]; },       // (now: at once, without the dusk)
+    setSenseTarget(v, now) { SSF[1] = v ? 1 : 0; if (now) SSF[0] = SSF[1]; },
     setFov(fovRad) {
       ctx.fovY = fovRad;
       const th = Math.tan(fovRad * 0.5);
@@ -340,7 +344,7 @@ export async function startLensHost(factories, createGame) {
     NS[0] += nd > nm ? nm : nd < -nm ? -nm : nd;
     const sd = SSF[1] - SSF[0], sm = rdt / 0.4;
     SSF[0] += sd > sm ? sm : sd < -sm ? -sm : sd;
-    ctx.dt = rdt * ctx.timeScale;
+    ctx.dt = rdt * ctx.timeScale; ctx.realDt = rdt;
     ctx.time += ctx.dt;
     game.tick(rdt);
     prepare();

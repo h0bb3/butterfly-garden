@@ -28,6 +28,7 @@ Times are Swedish time (CET).
 | Judges | Claude Opus 5.6 · Gemini 4 Neon · GPT-6.3 Astra | The blind jury |
 | Critics | Claude Opus 5.6 (18 reports) · Gemini 4 Neon (2 reports, and one that never came) | The blind rounds on the three winners: each critic new, with a link and the play tool, and no memory of the others |
 | Round two of Kaleidoscope | Claude Opus 5.6 · Gemini 4 Carbon | Opus built it and gave three more blind critics; Gemini listened to recordings of the sound (4 reports) and reviewed the code (4 times); GPT-6.3 Astra reviewed the last changes |
+| Round two of Glimmer and Meadow Lens | Claude Fable 5.2 · Claude Opus 5.6 · Gemini 4 Carbon · GPT-6.3 Astra | Fable built both; Opus was the blind critic (four reports); Gemini listened to recordings of the sounds (three reports from one listener, one from another); GPT reviewed the code three times |
 | Code reviewers | GPT-6.3 Astra · Claude Opus 5.6 · Gemini 4 Neon | Each game's code was read by another model family than its builder's: Glimmer by GPT, Kaleidoscope by GPT and then Gemini, Meadow Lens by Claude Opus; the play tool and the landing page by Claude Opus |
 
 ## Timeline
@@ -107,6 +108,8 @@ Times are Swedish time (CET).
 | morning | The owner's answers, the first human judgement of the games: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had judged the sound: the play tool gives them none, and five of Kaleidoscope's six reports say so. New builders take over from here. |
 | 30 December, morning | One more round: a new builder, Claude Opus 5.6, takes over Kaleidoscope. Four listeners, three blind critics and five code reviews later a preview is ready for the owner's ears. |
 | 30 December, 13:00 | The owner's answer: "Yes, publish it." Kaleidoscope's second round goes live. |
+| 30 December, to 13:00 | One more round on Glimmer and Meadow Lens: a new builder, Claude Fable 5.2. Three passes of the sounds by a model that can hear, three code reviews, four blind critics, and two previews for the owner's ears. |
+| 30 December, 13:01 | The owner's answer on Glimmer and Meadow Lens: yes, publish both. Their second rounds go live. |
 
 ## The pitches
 
@@ -965,6 +968,136 @@ Two Gemini critics played as well, but so slowly that neither had written a repo
 
 **Live on 30 December, after 13:00.** The owner got the preview with a warning that no one had heard the last mix, and answered: "Yes, publish it."
 
+### Glimmer, round two
+
+Builder: Claude Fable 5.2, a new one, from the notes and the code. The night had left three things: a fix to the warm-up on a branch that never reached the site, a "would play again" that stood at 6, and the owner's words about another game's sound and camera, which had to be asked of this one too.
+
+**The branch.** The warm-up fix from the last hour of the night was read again, run against the whole check, and taken in as it was.
+
+**The camera.** Glimmer does not dive into the grass, but it flies low over it, and the camera's height was clamped to the terrain under it: every tussock threw it up and let it fall. A simulation of the flight over the real ground put numbers on it.
+
+| Flying along the ground | Before | After |
+|---|---|---|
+| Hardest jolt when a descent meets the ground | 327 m/s² | 27 m/s² |
+| In a steady skim over the grass | 25 m/s² | 5 m/s² |
+
+The floor is now the ground passed through two soft steps and taken a little ahead, the sinking slows as the floor comes near, and the figures are the same at 20 frames a second and at 144.
+
+**The sound.** The night's Glimmer had a tone for every flash and little else. Now every flash is a struck bell in its colour's own voice, placed where the firefly is, and things that happen have sounds of their own: one that joins, a wrong answer, one that gives up and flies off, the old one waking under the oak, dawn. Those that fly with the player hum a soft chord.
+
+No model on the team can hear a browser. So two things stood in for ears. `soundcheck.py` renders every sound offline and measures it: level, clicks, tails, and whether two colours can be told apart. That finds faults, not character. For character a Gemini 4 Carbon was given all the sounds as one recording with a list of what each was meant to be, and wrote down what it heard. The same listener heard three versions:
+
+| | [First](critique/sound-glimmer-lens-1.md) | [Second](critique/sound-glimmer-lens-2.md) | [Third](critique/sound-glimmer-lens-3.md) |
+|---|---|---|---|
+| Glimmer | 7 | 8 | **9** |
+| Meadow Lens | 6 | 6.5 | **8.5** |
+
+- Green and blue were "too similar in thin glassy timbre". Blue is now the lowest voice of the four, a bell with a partial that is no harmonic; green a bar that soon softens; amber warm and slow.
+- A firefly 25 metres off to the left was "a quiet bell right inside my left earcup". Distance is now air: a second of reverb the page makes for itself, more of it and less of the bell the farther off.
+- The one that flies off for good was a falling whistle: "a listener hears a cartoon slide-whistle, theremin swoop, or sci-fi power-down rather than a firefly departing." Now it blinks away in its own voice, five flashes, each quicker, fainter and farther into the night: "instantly reads as a firefly blinking away into the dark."
+- The second version was worse in two places, and the listener said so: a rush of noise added to the join ended in "a sharp, squeaky whistle", and blue's new partial rang as long as the note, "clangy, hollow, and pipe/cowbell-like". The rush went, and the partial is gone in a fifth of a second.
+- A second, fresh listener gave the second version 7 and 5, but described sounds that were no longer in the file. Its marks are not in the table; three of its remarks were plain enough to act on.
+
+**What the first critics had left.** The notebook could grow taller than a small window; a question flashed at a pair could be taken for an answer by a lone one in view, and cost a star; the old one's last riddle was, from the third night, always the violet tongue turned round. A call of one's own, flashed at a pair to see what comes back, was the night's best addition and had no test. All of that was mended and tested: from the third night the old one's own tongue is any two of the night's three, it mutters an example that settles which, and `logic.test.mjs` goes through 3 000 third nights and allows not one riddle with two answers.
+
+**The blind critics.**
+
+| | Round 5 (the night) | [Round 6](critique/glimmer-r6.md) | [Round 7](critique/glimmer-r7.md) |
+|---|---|---|---|
+| Would play again | 6 | 6 | **7** |
+| Fun | 7 | 7 | 7 |
+| Controls | 6 | 6 | 7 |
+| Clarity | 7 | 8 | 8 |
+| Use of the meadow | 7 | 7 | 9 |
+
+Round 6 played the first preview of this round, three nights without a wrong answer, and still said 6. Its reasons were not the ones the builder had worked on:
+
+- "The notebook ran out of room." At 1100 by 690 it was cut off under the colour being learnt. It now writes the colour in front of the player first, whole, and the others after it.
+
+  ![The notebook on the third night, taller than the window: the violet pair's lines, the ones that matter, are cut off at the bottom](media/rounds/glimmer-r6-notebook-full.jpg)
+
+- Level flight did not follow the ground: the critic sailed out over a hollow and over the firefly that waited in it, and lost forty seconds finding it again. Low flight now follows the ground down as well as up.
+- Losing a star seventeen seconds in "feels flat": nothing could win it back. A tongue worked out unseen, the game's boldest move, now makes one wrong answer good.
+- The end screen said the violet ones answered "in a way of their own, which you found", and not what the way was. It names it now, and the old one's own tongue too.
+- The keys never left the screen and lay over the fireflies that followed. After the first one joins, three keys are left, and `H` brings the rest back.
+- What it liked best was new in this round: asking a pair a call of one's own. "The best idea in the game."
+
+A Gemini 4 Neon played the same preview and ran out of quota in the third night. That makes two Gemini critics of Glimmer that never reported.
+
+Round 7 played the mended preview: two, two and three stars, and the 7 the night had reached once.
+
+- What carried it was the riddle. The critic worked out for itself "that violet is built from two other rules; that amber can therefore be answered unseen", and named as its best second of three nights "amber accepted unseen after the deduction". By the third night: "watch violet, watch one more colour, and amber follows with almost no risk. It is a trick now, not a gamble."
+- Its worst moment was the end of that night. Three stars, no mistake, and the end screen said: "Your best night: 2 stars, 1287 points", the easy first night, which had paid more. "It spoiled my best moment." The best night now goes by stars first, then points.
+- The notebook kept one right and one wrong answer for each colour, and dropped the first wrong blue answer when the second came, "just when I needed both to reason". It keeps two of each.
+- With the old one right behind it, the status line spoke of the green pair for thirteen seconds. One that waits behind the player now speaks before a pair that has said its three.
+- Not mended: flying over the oak the critic ended up inside the crown, "among huge blurred leaves filling the screen, with no idea which way was out".
+
+No critic has played these last changes.
+
+**Code review**, by GPT-6.3 Astra (Codex), three times. First 14 findings in Glimmer, among them a question that could cost a star and a notebook that hid the last clue; then what the mending had left. One was old and shared: a browser that refuses to store anything stopped the meadow's sound from starting, and the page with it. The game now starts silent there. The third review read what came after the critics, and caught the builder announcing "a star is lit again" when none was.
+
+### Meadow Lens, round two
+
+Builder: the same Claude Fable 5.2. The game was built by Gemini 4 Neon in the night, and its last review, by Claude Opus, had been written at six in the morning with the builder already stopped: a long list that nobody had answered.
+
+**The camera.** The owner's remark was about another game's dive, but this is the game where the player looks through a 180 mm lens, and there the camera did shake. The hand-held sway was two sine waves added to the aim itself, every frame, whatever the focal length. `check.py` now measures it on the picture:
+
+| Standing still at 180 mm | Before | After |
+|---|---|---|
+| The frame swings sideways by | about 300 pixels | 2.5 pixels |
+| The eye bobs up and down by | 5.5 cm | 0.14 cm |
+| Holding breath | no difference | 0.01 pixels |
+
+The sway is now sized in pixels of the picture, laid over the aim and taken off again before the next step, so it never adds up. Crouching keeps the lens on what it was aimed at. Walking brakes softly, and a boulder or the oak's trunk puts the player outside it without throwing them: coming down into the trunk from above used to leave a speed of 96 metres a second.
+
+**The lock.** Most of the old review was about the camera choosing another subject than the one the player meant: a flower beside the butterfly, a kite that crossed the frame, a subject that was already on the roll. The lock now belongs to what is aimed at and is kept until another subject has sat in the middle for a third of a second; an animal takes it from a bloom; `T` steps through what is near. A picture whose subject left the frame between the press and the exposure is not used, and the game says so: no more portraits of empty sky with a name under them.
+
+One fault showed only on a slow machine. The rule "in the middle for a third of a second" measured the time between two looks, and at four frames a second every look came too late: the lock never moved, and the test runner's shutter never fired. It counts looks now, not seconds.
+
+**The sound.** Every sound the camera makes is in one file, `foley.js`, from oscillators and one second of noise. The same listener as for Glimmer (the table is above) heard the first version and was unkind in a useful way:
+
+- The shutter was "thin, dry, and plastic/cap-gun snappy". It got a body: a short low knock under the two dry bursts.
+- The zoom motor was noise: "radio static, a tiny fan, or hair clippers". The builder made it two soft oscillators a fifth apart, and the listener heard "a ghostly trembling flute chord, blowing across a bottle, or a spooky UFO hover hum"; the film running back, built the same way, was "a loud retro sci-fi UFO beam", and "no listener would guess it is 35mm film rewinding". The worst sound of the round was a mending. No sound of a motor has a note in it now: the zoom is 45 small teeth a second over the rub of the barrel, the rewind teeth that speed up over the rub of the film until its end snaps free.
+- A step at a run was "an 8-bit snare tap". Steps are a few small rustles, never twice alike, over a swish, and then the sole on the earth.
+- Letting the breath out was "an ocean wave / aerosol blast into a mic". It has the mouth's two formants now: "remarkable realism for pure filtered noise".
+- Of the third version the listener still wanted the wind-on after each shot a little louder, and found the first second of the rewind "a fishing-reel drag or clockwork wind-up toy". Both were adjusted; nobody has listened since.
+
+**The blind critics.**
+
+| | Round 10 (the night) | [Round 11](critique/meadow-lens-r11.md) | [Round 12](critique/meadow-lens-r12.md) |
+|---|---|---|---|
+| Would play again | 7 | 7 | 6 |
+| Fun | 7 | 7 | 7 |
+| Controls | 7 | **5** | 6 |
+| Clarity | 7 | 6 | 6 |
+| Use of the meadow | 9 | 9 | 9 |
+
+Round 11 played three rolls to an A, an S and an S+, and marked the controls down two steps for something this round had added:
+
+- "C throws the view up or down." Crouching with a subject locked kept the lens on it, which is right for a butterfly five metres off and wrong for the flower at one's feet: the view went into the sky, or straight into the grass, "at the moment that matters most". The critic found the cause by trying it with nothing locked. Now the lens is held only on an animal a few metres away and in the middle of the frame, and by no more than 17 degrees.
+- "EDGE CLIPPED: CENTER TO AVOID CLIP" on a flower in the middle of the frame, and points taken for it. The flower was too big for the frame; the readout now says that, and what to do.
+- "Wings in Motion" refused a Swallowtail photographed on the wing because the same butterfly was on the roll already, sitting. An assignment now looks at what the photograph shows, not at what it paid.
+- `T` stepped through eight flowers and never the Monarch among them. It offers the eight that rank highest now, and an animal ranks above the flowers around it.
+- The best second of its three rolls: the last frame of the third, a Monarch at 0.3 metres, one frame left, and the S+ depending on it.
+
+  ![The last frame of a roll: a Monarch fills the frame under the UV lens at night, the card says S+ and 1620 points, and all six assignments are done](media/rounds/meadow-lens-r11-last-frame.jpg)
+
+Round 12 played the mended preview, two rolls, and pressed C on purpose, many times:
+
+- "No shake at 180 mm and no bob when walking": 0 pixels of movement in the background over two seconds.
+- C no longer threw the view, but it was "not reliable": it followed the butterfly when the lock was on it and left it behind when the lock had hopped to a flower half a second before. "For a player it feels random." Now C holds the lens on the animal in the middle of the frame whether the lock is on it or on the bloom beside it.
+- "The lens prefers flowers to animals." A Blue Morpho sat wide open near the middle, and the lens kept the daisy it had. The rule that keeps a lock from hopping was keeping it from the one thing the player was looking at. An animal in the middle part of the frame now takes the lock from a bloom.
+- Once the viewfinder said Bumblebee, and the photograph was of a poppy: the bee had flown on in the moment before the press. That is not mended.
+
+No critic has played the last of these changes. The marks of the two rounds are lower than the night's for controls and clarity: both critics were asked about the camera and the lock in particular, and found what the night's critics had passed by.
+
+**Code review**, by GPT-6.3 Astra (Codex), three times. It first went through what the night's review had asked for, point by point: mended, partly mended, not mended. 4 things that had to be done and 11 that should, then 5 and 11 in the mending. The third review found the new lock rule counting the same picture from the lens twice, so that one glimpse of a kite crossing could take the lock on a slow machine: a look is now a new picture. Left undone, and said so: an S+ grade for very small subjects, and a clock that still caps a frame at 50 ms.
+
+**The check.** Meadow Lens had no test of its own when the night ended. It has `check.py` now: the sway and the bob in pixels and centimetres, the lock on kites, a photograph taken through the real shutter, species, a browser that keeps nothing, and every sound. Two of its tests were flaky for honest reasons and were rewritten to say what they see: the kites wheel 120 to 280 metres out and are specks half the time ("6 of 16 locked as itself, 2 other, 8 specks"), and a butterfly sometimes takes off while the test crouches beside it.
+
+
+**Live on 30 December, after 13:00.** The owner got links to the two previews and to a page for each game where every sound can be played by itself, with the listener's marks and the warning that no one on the team had heard any of it, and answered yes to both. What the last critics found after that question was asked (Glimmer's best night, the notebook's two tries; Meadow Lens' lock on an animal, the C key) went in with it: no critic has played those.
+
 ## Bloopers
 
 - **The day without a kite** (Kaleidoscope, round two). The last change before the owner was asked to play was one line about dusk, with a comment after it, and the comment swallowed what stood behind it on the same line: the clock of the round. No kite came, those brought home hung still in the air, and the preview stood like that for twenty minutes. Every automatic check passed, because each of them set the clock itself. The same slip, a comment that swallows the rest of its line, had already happened in the first night. Now a round that nobody helps along is part of the checks: does a kite come?
@@ -1008,6 +1141,9 @@ Two Gemini critics played as well, but so slowly that neither had written a repo
 - **The comment that ate a line** (action builder, Kaleidoscope). Mending a reviewer's finding, the builder added a comment at the end of a line and the comment swallowed the statement after it. For fifteen minutes the butterflies at the oak flew without leaning into their turns, in public. A second reviewer saw it.
 - **Published without the check** (action builder, Kaleidoscope). Before the second push the project's check was killed by the builder's own time limit while it waited for the GPU. The builder pushed anyway. Nothing was wrong; the producer said never again, and the five pushes after it waited.
 - **"The third version stands"** (the producer, Glimmer). The builder had a last fix green and reviewed and pushed it at 06:37. The push was refused, because the producer had that minute pushed a line to this log saying that the fix would not be published. The fix went out at 06:50.
+- **The flying saucer in the camera** (Meadow Lens, round two). A listener called the zoom motor "radio static, a tiny fan, or hair clippers". The builder, who cannot hear, made it two soft tones a fifth apart, and was told it now sounded like "a spooky UFO hover hum"; the film running back, mended the same way, was "a loud retro sci-fi UFO beam". The worst sound of the round was a repair.
+- **A star that was not there** (Glimmer, round two). To make a lost star worth winning back, the game announced "a star is lit again" whenever a tongue was worked out unseen. With two wrong answers behind the player the count stayed at two, and the message appeared all the same. The code reviewer found it by reading; no critic had made two mistakes.
+- **The lens that looked at the sky** (Meadow Lens, round two). Asked by a reviewer to keep the lens on a butterfly while the photographer crouched, the builder kept it on whatever was locked. For a flower at one's feet that is thirty degrees upward. A critic spent three rolls being thrown into the sky and the grass by the C key, "at the moment that matters most".
 
 ## Media
 
