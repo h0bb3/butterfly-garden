@@ -78,6 +78,8 @@ Times are Swedish time (CET).
 | 03:22 | The landing page has a new section, "Three games, one meadow", with a card for each. A Claude Opus reviewer read the change first and found the sentence that was not quite true: the jury did not simply pick these three. |
 | 03:38 | Meadow Lens, round 6, on the live page: 6 of 10 for the fourth time. A picture of empty sky was scored as a barn swallow. The sixth critic to a friend: "don't trust the camera when it tells you what you photographed." |
 | 03:48 | Kaleidoscope, third version live: a kite now scatters a fifth of a large group, and the followers fly where you can see them. |
+| 03:55 | Glimmer, second version live: the call is read off the firefly's light, and the box writes it only the second time. |
+| 03:57 | Kaleidoscope, round 4: would play again 6, fun 7. 47 butterflies home in one round. "The best moment of the game ends behind my back." |
 
 ## The pitches
 
@@ -571,12 +573,24 @@ What went wrong on the way, in the builder's account:
 - The feather shader gave a black page without an error message. The page stood at "waking the meadow…".
 - Before the second push the project's check was killed by the builder's own time limit while it waited its turn for the GPU. The builder pushed anyway; the check of the live page passed afterwards. Before the third push it let the check finish.
 
-| Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) |
-|---|---|---|---|
-| Would play again | – | 4 | 5 |
-| Fun | 7, 8, 8 | 5 | 6 |
-| Use of the meadow | 9, 10, 10 | 5 | 7 |
-| Largest group brought home | 4 | 17 | 24 |
+**Round 4.** Critic: another new Claude Opus 5.6, on the third version. Three rounds to nightfall: 31, 21 and 47 home. [The whole report](critique/kaleidoscope-r4.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **6** | 7 | 7 | 7 | 8 | none critical, 4 major |
+
+- To a friend, and for the first time the sentence has no "but" in it: "You're a butterfly gathering a swarm in a gorgeous meadow, and the fun is daring to pick up one more cluster before you run for the oak."
+- The best second: "I had 41/45 and night was coming. The kite dived straight at me, filled half the sky and missed, and I had exactly the four I needed."
+- The choice that round 3 called empty is a choice now: "I turned home at 25 because the oak was near, a kite was on me and I had nothing banked."
+- What is left is the ending: "When I reached 45/45 all I got was '4 home +1,000'. The counter then read '47 / 45'." And: "rings flash, a line of text appears, and I am alone on the other side looking at empty grass. The best moment of the game ends behind my back."
+- Change first: "the homecoming. Let me see them stream past me into the oak, stay there as a visible, growing swarm, and fill the tree at 45. That is what the whole game promises".
+
+| Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) | Round 4 (Opus) |
+|---|---|---|---|---|
+| Would play again | – | 4 | 5 | 6 |
+| Fun | 7, 8, 8 | 5 | 6 | 7 |
+| Use of the meadow | 9, 10, 10 | 5 | 7 | 8 |
+| Largest group brought home | 4 | 17 | 24 | 25 |
 
 ### Glimmer (Claude Fable 5.2, the night builder)
 
