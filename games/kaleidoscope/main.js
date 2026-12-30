@@ -240,7 +240,7 @@ function kiteStep(ctx) {
       if (nf === 0 || HK[o + 14] > 0.8 + 1.2 * bold + 0.09 * nf) {         // nothing to take, or the group has gone to ground and stayed there (the longer, the bigger it is): it gives up
         st = 2; HK[o + 7] = 8 + 5 * rnd(); S[26] = (6 + 3 * rnd()) * (1 - 0.55 * bold);
         if (nf > 0) ev(7, 0);
-      } else if (HK[o + 13] > 1.1 - 0.4 * bold || HK[o + 12] > 6) {
+      } else if (S[12] < 1 && (HK[o + 13] > 1.1 - 0.4 * bold || HK[o + 12] > 6)) {      // (never at a group it cannot see: over one it waits, and gives up)
         // it tips over and comes down at the last in line: turned at it from the first frame (it flew ahead of the
         // group, its back to it, and a dive that began so was counted as having passed its prey at once)
         const ax = gx - px, ay = gy - py, az = gz - pz, al = Math.sqrt(ax * ax + ay * ay + az * az) + 1e-6;
@@ -357,7 +357,7 @@ function drawStep(ctx) {
     const a = dir * t * (0.5 + 0.05 * (i % 5)) + i * 2.4, R = (1.6 + 0.9 * (i * 5 % 7)) * bloom;
     const hh = (0.6 + 0.65 * (i * 3 % 7)) * bloom + 0.4 * Math.sin(t * 0.9 + i), ca = Math.cos(a), sa = Math.sin(a);
     BF[b] = sx + (HOME[0] + ca * R - sx) * e; BF[b + 1] = sy + (homeY + hh - sy) * e; BF[b + 2] = sz + (HOME[2] + sa * R - sz) * e; BF[b + 3] = t * (56 + i % 7) + i;
-    BF[b + 4] = P[3] + (-sa * dir - P[3]) * e + 0.013; BF[b + 5] = 0.25; BF[b + 6] = P[5] + (ca * dir - P[5]) * e + 0.007;      // (a little off, so that the two headings never cancel to straight up) BF[b + 7] = 0.3 * dir * e;
+    BF[b + 4] = P[3] + (-sa * dir - P[3]) * e + 0.013; BF[b + 5] = 0.25; BF[b + 6] = P[5] + (ca * dir - P[5]) * e + 0.007; BF[b + 7] = 0.3 * dir * e;      // (a little off: the two headings do not meet at straight up)
     BF[b + 8] = 1; BF[b + 9] = HM[h + 1]; BF[b + 10] = 1.5; BF[b + 11] = 0; BF[b + 12] = 0; BF[b + 13] = 7;      // (drawn no smaller than a fleck of colour: the swarm is seen from across the meadow)
   }
   CNT[0] = 1 + nf + ns + nh;
@@ -492,9 +492,11 @@ function showHud(ctx) {
   if (nf * 8 + st !== SHOWN[1]) {
     // what decides whether butterflies are lost is said in the middle of the screen too, not only under the count
     const was = SHOWN[1] & 7;
-    if (st === 5 && was !== 5) { say('hidden: stay down till it goes', '#bfe6a8', 1); S[20] = 8; }
-    else if (st === 6 && was !== 6) say('your group is getting down…', '#ffc08a', 1);
-    else if (st === 2 && (was === 5 || was === 6)) say('it sees you again!', '#ffc08a', 1);
+    if (nf > 0) {                                 // (not on the frame a group comes home under a kite: nobody is left to hide)
+      if (st === 5 && was !== 5) { say('hidden: stay down till it goes', '#bfe6a8', 1); S[20] = 8; }
+      else if (st === 6 && was !== 6) say('your group is getting down…', '#ffc08a', 1);
+      else if (st === 2 && (was === 5 || was === 6)) say('it sees you again!', '#ffc08a', 1);
+    }
     SHOWN[1] = nf * 8 + st; $('ch').textContent = nf;
     $('chn').textContent = nf === 0 ? 'with you' : st === 3 ? 'a kite is diving!' : st === 2 ? 'a kite has seen you' : st === 5 ? 'hidden: stay down till it goes' : st === 6 ? 'your group is getting down…' : (st === 1 ? 'hidden  ·  ' : st === 4 ? 'getting down  ·  ' : '') + 'worth ' + (nf * (nf + 1) * 50).toLocaleString('en') + ' at the oak';
     $('chn').style.color = st === 3 ? '#ff8a70' : st === 2 || st === 6 ? '#ffc08a' : st === 1 || st === 5 ? '#bfe6a8' : '';
@@ -563,8 +565,8 @@ function warmView(n) {                            // a view from behind the play
 // The warm-up's part of a frame: the bot flies, now and then chance does, and stage() sets up what is rare.
 function warm(cam, ctx) {
   const n = S[21]++;
-  if ((n >> 8) & 1) { IN[2] = (n >> 4) & 1; IN[3] = (n >> 6) & 1; IN[4] = (n >> 5) & 1; IN[8] = (n >> 7) & 1; IN[0] = (n % 13) - 6; IN[1] = (n % 7) - 3; IN[9] = (n % 11) / 5 - 1; IN[10] = (n % 9) / 4 - 1; }
-  else { IN[4] = IN[8] = IN[0] = IN[1] = IN[9] = IN[10] = 0; bot(ctx); }
+  if ((n >> 8) & 1) { IN[2] = (n >> 4) & 1; IN[3] = (n >> 6) & 1; IN[4] = (n >> 5) & 1; IN[8] = (n >> 7) & 1; IN[6] = (n >> 9) & 1; IN[7] = (n >> 10) & 1; IN[0] = (n % 13) - 6; IN[1] = (n % 7) - 3; IN[9] = (n % 11) / 5 - 1; IN[10] = (n % 9) / 4 - 1; }
+  else { IN[4] = IN[8] = IN[6] = IN[7] = IN[0] = IN[1] = IN[9] = IN[10] = 0; bot(ctx); }
   if (n % 53 === 0) { P[8] = n & 64 ? 1.5 : -1.5; P[6] = 30; P[16] = n & 128 ? 5 : -5; }       // the limits: pitch, speed, bank
   if (n % 59 === 0) P[31] = 2;                    // the nose left alone (stage() puts the player anew before a second has passed)
   if (n % 7 === 3) ctx.dt = 0.08;                 // and a slow frame, flown in two steps
