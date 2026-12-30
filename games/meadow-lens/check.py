@@ -150,7 +150,7 @@ def play(page):
     # 220 m, and the lens used to take whichever was largest), and of the others the readout says why not
     g("BG.game._debug.aimAt(b => b.slot === 5, 30)")
     g(SIM, 0.5)
-    locked, told, far, kite, near = 0, 0, 0, None, 1e9
+    locked, told, other, far, kite, near = 0, 0, 0, 0, None, 1e9
     for i in range(48, 64):
         r = g(FOLLOW, [i, 14, 180, f"bd_{i - 48}"])
         if r["lock"] and r["lock"]["id"] == f"bd_{i - 48}":
@@ -158,9 +158,11 @@ def play(page):
             far += r["dist"] > 220
             if r["dist"] < near:
                 kite, near = i, r["dist"]
+        elif r["lock"] and r["lock"]["kind"] == "kite":
+            other += 1                                  # (too small itself, and a larger kite beside it in the frame has the lock)
         elif r["miss"] and ("too small" in r["miss"]["why"] or "hidden" in r["miss"]["why"]):
             told += 1
-    ok(locked >= 3 and told >= (16 - locked) * 0.7, f"{locked} of the 16 kites are large enough in the long lens to be locked, each as itself ({far} beyond 220 m); of the other {16 - locked} the readout says why not ({told})")
+    ok(locked >= 8 and locked + other + told == 16, f"{locked} of the 16 kites are locked when I aim at them, each as itself ({far} beyond 220 m, where none could be); {other} are too small and a larger kite beside them has the lock; of {told} the readout says why not")
     if kite is not None:
         seen0 = g("BG.game._debug.state().seen")
         r = g(SHOOT, [kite, 180, f"bd_{kite - 48}"])
