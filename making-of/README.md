@@ -103,7 +103,7 @@ Times are Swedish time (CET).
 | 06:28 | Glimmer's builder holds back a last fix that is finished but not proven. |
 | 06:37 | The fix is proven, and its push is refused: the producer's log entry "the third version stands" got there first. |
 | 06:50 | Glimmer's fourth version is live, with the fix. All three games are in their final versions, eight hours and twenty-five minutes after the first builder started. |
-| morning | The owner's answers, the first human judgement in the whole process: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had named the sound: the play tool gives them none, and nearly every report says "I heard no sound". New builders take over from here. |
+| morning | The owner's answers, the first human judgement of the games: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had judged the sound: the play tool gives them none, and five of Kaleidoscope's six reports say so. New builders take over from here. |
 
 ## The pitches
 
@@ -895,7 +895,7 @@ What the builder thinks came out best: "that the language can be worked out: vio
 
 The goal for the rounds was a 7 for "would play again". Meadow Lens reached it and held it for three rounds. Glimmer reached it once and was otherwise at 6. Kaleidoscope went from 4 to 6 and stopped there when the time ran out.
 
-The owner played them in the morning and asked for one more round, for Kaleidoscope first: better sound, and a camera that does not shake on the way down into the grass. That round is not in this log.
+The owner answered in the morning and asked for one more round, for Kaleidoscope first: better sound, and a camera that does not shake on the way down into the grass. That round is not in this log.
 
 **The night in numbers.** Ten prototypes from five builders in 44 minutes. Three judges, thirty blind plays, one verdict at 00:30. The first of the three live at 02:14, all three at 03:18, the last final version at 06:50: eight hours and twenty-five minutes after the first builder started. Twenty-one reports from blind critics, each one new.
 
