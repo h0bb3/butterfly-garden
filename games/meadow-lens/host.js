@@ -29,6 +29,8 @@ export async function startLensHost(factories, createGame) {
     if (ov) { ov.classList.remove('gone'); ov.classList.add('fallback'); }
     const hud = document.getElementById('hud');
     if (hud) hud.classList.add('hidden');
+    const j = document.getElementById('journal');
+    if (j) j.classList.remove('open');
     if (document.pointerLockElement) document.exitPointerLock();
     if (msg) {
       msg.innerHTML = `${reason} <a href="../../" style="color:#f5d380;text-underline-offset:4px;margin-left:8px">Back to Butterfly Meadow &rarr;</a>`;

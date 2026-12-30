@@ -320,6 +320,8 @@ export async function createMeadowLensGame(ctx) {
   }
 
   function openJournal(open) {
+    if (open && window.BG && window.BG.error) return;
+    if (journalTimer) { clearTimeout(journalTimer); journalTimer = 0; }
     journalOpen = open;
     $('journal').classList.toggle('open', open);
     if (open) {
@@ -583,9 +585,9 @@ export async function createMeadowLensGame(ctx) {
         finalScore = upgradeDelta;
         photoPts = isRepeatInd ? Math.round(intrinsicTotal * 0.70) : totalWithNew;
         status = 'upgrade';
-        // Never downgrade a letter grade on an Upgrade!
+        // Never downgrade a letter grade on an Upgrade; grade repeat-species upgrades on discounted photoPts!
         const prevG = bestGradeById.get(primary.id) || 0;
-        gradeIdx = Math.max(prevG, scoreToGradeIdx(totalWithNew));
+        gradeIdx = Math.max(prevG, scoreToGradeIdx(photoPts));
         finalGrade = GRADE_LIST[gradeIdx];
         const dispNew = isRepeatInd ? intrinsicTotal : totalWithNew;
         finalTags = [
@@ -711,7 +713,7 @@ export async function createMeadowLensGame(ctx) {
       const sitRem = s.kind === 'butterfly' && s.state >= 1.0 ? Math.max(0, s.state - 1.0) : 0;
       const startled = s.kind === 'butterfly' && s.state < -0.1;
       const prevSt = s.prevState ?? 0;
-      const landing = s.kind === 'butterfly' && !perched && !startled && s.state > 0.22 && s.state < 1.0 && prevSt < 1.0 && s.state > prevSt + 0.004;
+      const landing = s.kind === 'butterfly' && !perched && !startled && s.state > 0.22 && s.state < 1.0 && prevSt < 1.0 && s.state > prevSt;
 
       const spotW = Math.exp(-((dc / 0.21) * (dc / 0.21)));
       const sizeW = Math.min(2.6, Math.sqrt(px / 64));
@@ -1408,9 +1410,10 @@ export async function createMeadowLensGame(ctx) {
 
   // ---- INPUTS ----
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // Always keep M mute synced with src/audio.js even on the title screen!
+    if (window.BG && window.BG.error) return;
+    // Always keep M mute synced with src/audio.js (even with modifiers or on the title screen)!
     if (e.code === 'KeyM' && !e.repeat) { foley.setMuted(!foley.isMuted()); updatePills(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!started) {
       if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); startGame(); }
       return;
@@ -1517,7 +1520,7 @@ export async function createMeadowLensGame(ctx) {
   });
 
   function startGame() {
-    if (started) return;
+    if (started || (window.BG && window.BG.error)) return;
     started = true;
     $('o').classList.add('gone');
     $('hud').classList.remove('hidden');

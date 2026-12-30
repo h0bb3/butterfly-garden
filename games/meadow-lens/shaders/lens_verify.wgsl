@@ -341,9 +341,9 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
   let clearFrac = clearCnt / 9.0;
   var visFrac = clearFrac;
   if (idx < 40u) {
-    // Combine front clearance with real rendered wing-slab coverage (edge-on invisible slivers drop below obstructed threshold!)
+    // Combine front clearance with real rendered wing-slab coverage: momentary wing flattening stays lockable (>= 0.44) while truly edge-on slivers drop into Partly Hidden!
     let presence = smoothstep(0.05, 0.20, hitCnt / 9.0);
-    visFrac = clearFrac * mix(0.32, 1.0, presence);
+    visFrac = clearFrac * mix(0.50, 1.0, presence);
   }
   OUT[idx * 2u + 1u] = vec4f(sx, sy, pxDiam, visFrac);
 }
