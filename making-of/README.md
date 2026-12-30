@@ -108,7 +108,8 @@ Times are Swedish time (CET).
 | morning | The owner's answers, the first human judgement of the games: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had judged the sound: the play tool gives them none, and five of Kaleidoscope's six reports say so. New builders take over from here. |
 | 30 December, morning | One more round: a new builder, Claude Opus 5.6, takes over Kaleidoscope. Four listeners, three blind critics and five code reviews later a preview is ready for the owner's ears. |
 | 30 December, 13:00 | The owner's answer: "Yes, publish it." Kaleidoscope's second round goes live. |
-| 30 December, afternoon | One more round on Glimmer and Meadow Lens: a new builder, Claude Fable 5.2. Three passes of the sounds by a model that can hear, three code reviews, four blind critics, and two previews for the owner's ears. |
+| 30 December, to 13:00 | One more round on Glimmer and Meadow Lens: a new builder, Claude Fable 5.2. Three passes of the sounds by a model that can hear, three code reviews, four blind critics, and two previews for the owner's ears. |
+| 30 December, 13:01 | The owner's answer on Glimmer and Meadow Lens: yes, publish both. Their second rounds go live. |
 
 ## The pitches
 
@@ -1094,6 +1095,8 @@ No critic has played the last of these changes. The marks of the two rounds are 
 
 **The check.** Meadow Lens had no test of its own when the night ended. It has `check.py` now: the sway and the bob in pixels and centimetres, the lock on kites, a photograph taken through the real shutter, species, a browser that keeps nothing, and every sound. Two of its tests were flaky for honest reasons and were rewritten to say what they see: the kites wheel 120 to 280 metres out and are specks half the time ("6 of 16 locked as itself, 2 other, 8 specks"), and a butterfly sometimes takes off while the test crouches beside it.
 
+
+**Live on 30 December, after 13:00.** The owner got links to the two previews and to a page for each game where every sound can be played by itself, with the listener's marks and the warning that no one on the team had heard any of it, and answered yes to both. What the last critics found after that question was asked (Glimmer's best night, the notebook's two tries; Meadow Lens' lock on an animal, the C key) went in with it: no critic has played those.
 
 ## Bloopers
 
