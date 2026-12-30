@@ -72,6 +72,16 @@ def play(page, name):
     page.keyboard.press("Enter")
     wait(page, 0.5)
     ok(g("BG.game.GS[0] === 1 && document.getElementById('menu').style.display === 'none'"), f"{name}: Enter starts the night")
+    wait(page, 1.2)
+    page.keyboard.press("KeyP")
+    wait(page, 0.3)
+    c0 = g("BG.game.GT[7] - BG.game.GT[0]")
+    wait(page, 3)
+    c1 = g("BG.game.GT[7] - BG.game.GT[0]")
+    ok("Paused" in g("document.getElementById('menuin').textContent") and abs(c1 - c0) < 0.05, f"{name}: P pauses: the night's clock stands still")
+    page.keyboard.press("KeyP")
+    wait(page, 0.5)
+    ok(g("document.getElementById('menu').style.display === 'none'"), f"{name}: P again, and the night goes on")
     role = g("[...BG.game.ROLE]")
     lonely = [i for i, r in enumerate(role) if r == 2]
     callers = [i for i, r in enumerate(role) if r == 0]
