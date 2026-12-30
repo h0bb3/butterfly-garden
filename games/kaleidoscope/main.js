@@ -206,7 +206,7 @@ function wishStep() {
     else if (c === 6) W[2] = 0;
     else if (c === 7 || c === 8) W[2] += 1;
   }
-  W[3] = P[15] > 0.5 && nf >= 5 ? W[3] + dt : 0;
+  W[3] = P[15] > 0.5 && nf >= 5 ? W[3] + dt : W[3] > dt ? W[3] - 0.5 * dt : 0;       // (a gap between two flowers takes a little back, not all)
   let g = 0;
   if (w === 0 || w === 5) g = home > nf ? home : nf;
   else if (w === 1) g = home >= 5 && W[17] > 0 ? 1 : 0;         // (home, they are out of the kite's sight in the same frame: asked as it began)

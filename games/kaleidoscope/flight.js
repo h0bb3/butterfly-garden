@@ -28,7 +28,12 @@ const HN = WORLD.HM_N, HCELL = 2 * WORLD.HM_HALF / HN;
 
 export function initFlight(ctx) {
   const half = ctx.terrain.half;
-  hf = ctx.terrain.hf;
+  // the ground, and on it the oak's roots as one low mound: they stand up to half a metre out of it, and one flew into them
+  hf = Float32Array.from(ctx.terrain.hf);
+  for (let k = 0; k < HN * HN; k++) {
+    const x = ((k % HN) + 0.5) * HCELL - WORLD.HM_HALF, z = (((k / HN) | 0) + 0.5) * HCELL - WORLD.HM_HALF, r = Math.sqrt(x * x + z * z);
+    if (r < 5) hf[k] += 0.62 * (1 - r / 5);
+  }
   can = new Float32Array(HN * HN);                 // the grass canopy over the ground: meadowHeight() of common.inc.wgsl
   flw = new Float32Array(HN * HN);                 // the flower patches: the terrain map's own mask, the one the flowers grow by
   for (let k = 0; k < HN * HN; k++) {
