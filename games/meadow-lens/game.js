@@ -172,7 +172,7 @@ export async function createMeadowLensGame(ctx) {
   const lowCrouch = () => crouch && altOffset < 1.3;
   // When I crouch or stand with a subject locked, the lens stays on the point it was aimed at.
   const aimPt = new Float64Array(3);
-  let aimHold = 0, aimPitch0 = 0, awayId = null, awayT = 0, awaySeen = 0;
+  let aimHold = 0, aimPitch0 = 0, awayId = null, awayT = 0, awaySeen = 0, looks = 0;      // (looks: how many times the live view has been judged; a slow machine has few a second)
   // A hand-held lens is never quite still: about a pixel and a half on the screen whatever the zoom, less crouched,
   // nothing while I hold my breath.  It is laid over the aim each frame and taken off again: it never moves the aim itself.
   let swayYaw = 0, swayPitch = 0, swayGain = 0, swayT = 0;
@@ -771,6 +771,7 @@ export async function createMeadowLensGame(ctx) {
     // ... and it is kept: the subject I have stays mine while it is near the reticle, until another sits in the very
     // middle while mine has drifted off (I have aimed at the other), or mine is on the roll and a fresh one is as near.
     const mine = activeStickyId && candidates.find(c => c.id === activeStickyId);
+    if (liveMode) looks++;
     if (mine && primary && primary.id !== mine.id && mine.retW >= 2.0 && mine.dc <= 0.34) {
       // I have aimed at the other: it sits in the very middle and mine has drifted off; or it is at least as near the
       // middle as mine and plainly the subject (an animal before a bloom, or three times the weight: a butterfly on the
@@ -779,8 +780,8 @@ export async function createMeadowLensGame(ctx) {
       const plainly = (flora(mine) && !flora(primary) && primary.kind !== 'landmark') || primary.heroRank > 3 * mine.heroRank;
       let aimedAway = !(bestById.has(primary.id) && !bestById.has(mine.id))
         && ((primary.dc < 0.07 && mine.dc > 0.14) || (primary.dc < 0.12 && primary.dc <= mine.dc + 0.02 && plainly));
-      if (liveMode) {           // (it has to stay so for a third of a second, without a break: one that flies across does not take the lock)
-        if (aimedAway) { if (awayId !== primary.id || nowS - awaySeen > 0.25) { awayId = primary.id; awayT = nowS; } awaySeen = nowS; aimedAway = nowS - awayT > 0.3; } else awayId = null;
+      if (liveMode) {           // (it has to stay so for a third of a second, look after look without a break: one that flies across does not take the lock)
+        if (aimedAway) { if (awayId !== primary.id || awaySeen !== looks - 1) { awayId = primary.id; awayT = nowS; } awaySeen = looks; aimedAway = nowS - awayT > 0.3; } else awayId = null;
       }
       const staleMine = bestById.has(mine.id) && !bestById.has(primary.id) && primary.dc <= mine.dc + 0.05;
       if (!aimedAway && !staleMine) primary = mine;

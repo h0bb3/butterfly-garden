@@ -112,7 +112,7 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
 //   hum()     those that fly with me hum their notes, softly: the more of them, the fuller the chord
 // A pause cuts the two ways into the echo (bus, send) off for good, with the tones that were already on their way,
 // and what sounds after it goes two new ways: nothing is heard that the frozen night has not shown yet.
-let AC = null, MASTER = null, OFFLINE = 0, rev = null, bus = null, send = null, wet = null, humG = null, noise = null, muted = 0, lastG = null;
+let AC = null, MASTER = null, OFFLINE = 0, rev = null, bus = null, send = null, wet = null, humG = null, muted = 0, lastG = null;
 const WAVE = [], HUMS = [], SAID = [];           // SAID[who]: the way out of what firefly who is flashing now (still() closes it)
 export const QUIET = new Uint8Array(1);            // 1: nothing sounds (while the warm-up rehearses the game)
 export const FL = new Float64Array([0.15, 0.52, 0.21]);     // a short flash, a long one, the dark between two (s): the game's own
@@ -121,7 +121,7 @@ export const VOL = new Float64Array([1]);          // how loud the whole page is
 try { const v = +localStorage.getItem('glimmer.vol'); if (v >= 0.25 && v <= 1.5) VOL[0] = v; } catch (e) { /* no storage: as loud as it comes */ }
 const TIMBRE = [                                   // the harmonics of each voice
   [1, 0.3, 0.06, 0.02],                            // 0 green: a bar of glass
-  [1, 0.4, 0.2, 0.08, 0.03],                       // 1 amber: warm, a reed
+  [1, 0.4, 0.12, 0.04],                            // 1 amber: warm
   [1, 0.06, 0.02],                                 // 2 blue: nearly pure
   [1, 0, 0.33, 0, 0.12],                           // 3 hollow (a wrong answer)
   [1, 0.4, 0.15, 0.12, 0.04],                      // 4 the old one: a deep bell
@@ -132,10 +132,10 @@ const TIMBRE = [                                   // the harmonics of each voic
 // how soon it is gone (s); what a long flash sinks to and how fast (s); how loud a short one is.
 const VOICE = [
   [0.008, 3, 0.3, 0.02, 0.45, 0.09, 1],            // green: struck, and soon softer
-  [0.014, 4, 0.1, 0.02, 0.7, 0.12, 1],             // amber: it holds
-  [0.01, 2.76, 0.22, 0.2, 0.7, 0.12, 0.85],        // blue: a bell, its odd partial rings on
-  [0.016, 4, 0, 0.02, 0.7, 0.12, 1],
-  [0.02, 2.76, 0.1, 0.3, 0.7, 0.12, 1],            // the old one: a larger bell
+  [0.014, 4, 0.1, 0.02, 0.5, 0.2, 1],              // amber: it glows on, and sinks slowly
+  [0.01, 2.76, 0.15, 0.07, 0.6, 0.16, 0.85],       // blue: a bell, with an odd partial as it is struck
+  [0.016, 4, 0, 0.02, 0.35, 0.14, 1],              // hollow: it dies away
+  [0.02, 2.76, 0.1, 0.12, 0.4, 0.22, 1],           // the old one: a larger bell
   [0.012, 4, 0.2, 0.022, 0.7, 0.12, 1],
   [0.012, 4, 0.2, 0.022, 0.7, 0.12, 1],
 ];
@@ -161,9 +161,6 @@ export function into(ac, master, offline) {
   rev.connect(lp).connect(cv).connect(wet);
   wet.connect(master);
   humG = ac.createGain(); humG.gain.value = muted ? 0 : 1; humG.connect(master);
-  const n = ac.sampleRate, nb = ac.createBuffer(1, n, n), d = nb.getChannelData(0);     // a second of noise, for the rush of one that joins
-  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-  noise = nb;
   lanes();
   if (!offline) setVolume(0);
 }
@@ -252,14 +249,9 @@ export function phrase(sp, bits, len, from, gain, pan, dist, who) {
 export function sting(kind, sp, pan) {
   if (QUIET[0] || !ready()) return;
   const t = AC.currentTime + 0.01, hz = HZ[sp];
-  if (kind === 0) {                                // its own note, the fifth, the sixth and the ninth above, and sparks
+  if (kind === 0) {                                // its own note, the fifth, the sixth and the octave above: four small bells, nothing else
     const dest = place(pan, 2);
-    for (let k = 0; k < 4; k++) voiceBell(dest, t + 0.1 + k * 0.09, hz * [1, 1.5, 1.6875, 2.25][k], 0.22, [0.1, 0.09, 0.08, 0.06][k], sp, 0);
-    for (let k = 0; k < 3; k++) bell(place(k === 1 ? 0.7 : -0.7 + k * 0.5, 6), t + 0.5 + k * 0.08, hz * [3, 4, 4.5][k], 0.15, 0.022, 6, 0, 0);     // sparks
-    const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();      // and the rush of its flight to me
-    n.buffer = noise; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.55);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.04, t + 0.25); g.gain.linearRampToValueAtTime(0, t + 0.7);
-    n.connect(f).connect(g).connect(dest); n.start(t); n.stop(t + 0.8);
+    for (let k = 0; k < 4; k++) voiceBell(dest, t + 0.1 + k * 0.09, hz * [1, 1.5, 1.6875, 2][k], 0.22, [0.1, 0.09, 0.08, 0.06][k], sp, 0);
   } else if (kind === 1) {                         // two hollow notes, the second a little under the first: its light goes out
     const dest = place(pan, 14);
     bell(dest, t + 0.12, 311.1, 0.3, 0.12, 3, 1); bell(dest, t + 0.42, 293.7, 0.42, 0.12, 3, 1);
@@ -316,7 +308,7 @@ export function hum(n0, n1, n2, n3) {
     }
   }
   const n = [n0, n1, n2, n3];
-  for (let sp = 0; sp < 4; sp++) HUMS[sp].gain.setTargetAtTime(0.006 * Math.sqrt(n[sp]), AC.currentTime, n[sp] ? 1.2 : 2.5);
+  for (let sp = 0; sp < 4; sp++) HUMS[sp].gain.setTargetAtTime(0.0046 * Math.sqrt(n[sp]), AC.currentTime, n[sp] ? 1.2 : 2.5);
 }
 
 // ---------------- the page ----------------

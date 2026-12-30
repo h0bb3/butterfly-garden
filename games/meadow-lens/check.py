@@ -169,7 +169,7 @@ def play(page):
         st = g("BG.game._debug.state()")
         last = st["last"] or {"title": None, "distant": False}
         ok(r["shots"] == 1 and last["title"] == "Fork-tailed Kite" and "Fork-tailed Kite" in st["seen"] and "Fork-tailed Kite" not in seen0, f"a kite photographed through the real shutter counts as a species ({'a Distant one too' if last['distant'] else 'this one was closer than Distant'})" + ("" if r["shots"] == 1 else f" (no frame exposed in {r['frames']} frames)"))
-        ok("Fork-tailed Kite" in g("JSON.parse(localStorage.getItem('meadow-lens-save-v2')).guide"), "and is ticked in the Field Guide")
+        ok("Fork-tailed Kite" in g("(JSON.parse(localStorage.getItem('meadow-lens-save-v2')) || {}).guide || []"), "and is ticked in the Field Guide")
 
     # the real shutter, and a new roll
     n0 = g("BG.game._debug.state().shots")
