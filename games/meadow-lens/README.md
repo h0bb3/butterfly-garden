@@ -74,9 +74,22 @@ lightbox and photo export, and Field Guide persistence.
   so `M` silences all of it and `,` `.` set one level for the page (`meadow-lens-vol`). `soundcheck.py` measures
   each; `check.py` runs it; a model that can hear judged them (`making-of/critique/sound-r1.md` and after).
 - The lock is kept look by look, not second by second: another subject takes it only after it has been the one aimed
-  at in every judging of the live view for a third of a second (`looks`), so a slow machine with four frames a
-  second still lets the lock move. An animal as near the middle takes it from a bloom. Crouching or standing up,
-  the lens is held on what it had and the lock is its own again as soon as the grass lets it be seen (`aimId`).
+  at in every new picture from the lens for a third of a second (`looks`, `fresh`: the same picture judged twice is
+  one look), so a slow machine with four frames a second still lets the lock move, and one glimpse does not. An
+  animal in the middle part of the frame (within 0.3 of it) takes the lock from a bloom, also an animal that is on
+  the roll, unless the bloom is plainly nearer the middle. T steps through the eight that rank highest near the
+  reticle, from left to right.
+- C (crouch, stand) holds the lens on an animal that is being stalked: 2 to 14 m off, within 0.3 of the middle, the
+  locked one or the nearest to the middle, and by 0.3 rad at most (`aimPt`, `aimId`); the lock is its own again as
+  soon as the grass lets it be seen, until the eye has settled. Nothing is held on a bloom or on something nearer:
+  a critic's view went into the sky for the flower at their feet. Q, E, the arrows, the mouse, T and the journal
+  let go of it.
+- An assignment looks at what the photograph shows (`counts`): one of a subject that is on the roll already pays
+  nothing, but can still be the butterfly on the wing or the bloom by night that was asked for. An assignment that
+  asks for points still needs them.
+- The film runs back when the twelfth photograph is on the roll (`foley.rewind()`), not at the press; a new roll
+  stills what is left of it. The zoom motor runs down by itself if nobody tells it again for 1.5 s (a page that
+  has stopped).
 - Against the trunk, a boulder or the edge I am put outside it and only the speed into it is taken away (being put
   outside is not a speed: coming down into the trunk from above used to leave me with 96 m/s).
 - The meadow's sound is mixed on the room's clock (`ctx.realDt`, in `entry.js`): holding my breath and the journal

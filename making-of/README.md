@@ -1001,13 +1001,13 @@ One fault showed only on a slow machine. The rule "in the middle for a third of 
 
 **The blind critics.**
 
-| | Round 10 (the night) | [Round 11](critique/meadow-lens-r11.md) | LENS_R12_HEAD |
+| | Round 10 (the night) | [Round 11](critique/meadow-lens-r11.md) | [Round 12](critique/meadow-lens-r12.md) |
 |---|---|---|---|
-| Would play again | 7 | 7 | LENS_R12_AGAIN |
-| Fun | 7 | 7 | LENS_R12_FUN |
-| Controls | 7 | **5** | LENS_R12_CONTROLS |
-| Clarity | 7 | 6 | LENS_R12_CLARITY |
-| Use of the meadow | 9 | 9 | LENS_R12_MEADOW |
+| Would play again | 7 | 7 | 6 |
+| Fun | 7 | 7 | 7 |
+| Controls | 7 | **5** | 6 |
+| Clarity | 7 | 6 | 6 |
+| Use of the meadow | 9 | 9 | 9 |
 
 Round 11 played three rolls to an A, an S and an S+, and marked the controls down two steps for something this round had added:
 
@@ -1019,7 +1019,14 @@ Round 11 played three rolls to an A, an S and an S+, and marked the controls dow
 
   ![The last frame of a roll: a Monarch fills the frame under the UV lens at night, the card says S+ and 1620 points, and all six assignments are done](media/rounds/meadow-lens-r11-last-frame.jpg)
 
-LENS_R12_TEXT
+Round 12 played the mended preview, two rolls, and pressed C on purpose, many times:
+
+- "No shake at 180 mm and no bob when walking": 0 pixels of movement in the background over two seconds.
+- C no longer threw the view, but it was "not reliable": it followed the butterfly when the lock was on it and left it behind when the lock had hopped to a flower half a second before. "For a player it feels random." Now C holds the lens on the animal in the middle of the frame whether the lock is on it or on the bloom beside it.
+- "The lens prefers flowers to animals." A Blue Morpho sat wide open near the middle, and the lens kept the daisy it had. The rule that keeps a lock from hopping was keeping it from the one thing the player was looking at. An animal in the middle part of the frame now takes the lock from a bloom.
+- Once the viewfinder said Bumblebee, and the photograph was of a poppy: the bee had flown on in the moment before the press. That is not mended.
+
+No critic has played the last of these changes. The marks of the two rounds are lower than the night's for controls and clarity: both critics were asked about the camera and the lock in particular, and found what the night's critics had passed by.
 
 **Code review**, by GPT-6.3 Astra (Codex), three times. It first went through what the night's review had asked for, point by point: mended, partly mended, not mended. 4 things that had to be done and 11 that should, then 5 and 11 in the mending. The third review found the new lock rule counting the same picture from the lens twice, so that one glimpse of a kite crossing could take the lock on a slow machine: a look is now a new picture. Left undone, and said so: an S+ grade for very small subjects, and a clock that still caps a frame at 50 ms.
 
