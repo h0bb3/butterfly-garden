@@ -37,7 +37,7 @@ const PJ = new Float64Array(4);
 //    21 the warm-up's step counter | 22 frames that run whatever step mode says | 23 this frame's step (s)
 //    24 seconds since the nectar's note | 25 on nectar 0/1 | 26 seconds until a kite may mark again | 27 a kite is at it 0/1
 //    28 seconds since the edge was told | 29 how many are drawn at the oak | 30 the kites' boldness was told 0/1 | 31 the swarm at the oak in bloom 0..1 (45 are home)
-const S = new Float64Array(32);
+const S = new Float64Array(40);
 const SHOWN = new Int32Array(8).fill(-1);
 const PB = new Float64Array(5), PAL = new Float64Array([1, 0.5, 0.12, 0.3, 0.55, 1, 1, 0.85, 0.25, 1, 0.4, 0.7, 0.55, 1, 0.65]);      // the five small rings about the ring home: how lit each is; their colours
 const NHOME = 48, HM = new Float64Array(NHOME * 5);    // those at home, as many as are drawn about the oak: when each sets off for it (S[11]), its species, where it was then
@@ -48,7 +48,7 @@ const NHOME = 48, HM = new Float64Array(NHOME * 5);    // those at home, as many
 const EV = new Int32Array(20), EA = new Float64Array(16);
 function ev(code, a) { const n = EV[0]; if (n < 15) { EV[1 + n] = code; EA[n] = a; EV[0] = n + 1; } }
 const WVP = new Float32Array(144);                // the warm-up's stand-in for the globals: a view that turns
-let canvas, hud, ov, msg, extra, flash, warn, again = 0, roundSeed = 7, ROUNDS = 0, sfx = null, out = null, everLocked = false, C = null, homeY = 0, baseY = 0;
+let canvas, hud, ov, msg, extra, flash, warn, again = 0, roundSeed = 7, ROUNDS = 0, BEST = 0, sfx = null, out = null, everLocked = false, C = null, homeY = 0, baseY = 0;
 
 let seed = 7;
 const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -129,7 +129,11 @@ function rules(ctx) {
   ctx.NS[1] = n < 0 ? 0 : n > 1 ? 1 : Math.sqrt(n);          // (the root: the sky has to turn while there is still time to see it and fly home)
   // in the grass or under the oak's crown no kite can see the butterflies
   const rr = Math.sqrt(x * x + z * z);
-  S[12] = P[25] > 0 || (rr < 9 && P[13] < 6) ? 1 : 0;
+  // (a group takes its time to get down, the longer the bigger it is: S[32] is how long the leader has been in cover.
+  // Going to ground was one button that cost nothing, whatever one led)
+  const cov = P[25] > 0 || (rr < 9 && P[13] < 6) ? 1 : 0;
+  S[32] = cov > 0 ? S[32] + dt : 0;
+  S[12] = cov > 0 && S[32] >= 0.05 * S[3] ? 1 : 0;
 
   S[23] = dt;                                     // (the parts read the step from here: a number handed to a function that V8 has not inlined is boxed)
   flockStep(ctx);
@@ -162,7 +166,7 @@ function flockStep(ctx) {
   P[21] = (nf > 0 ? (nf > 12 ? 3.6 : 0.6 + 0.25 * nf) : 0) + 2.8 * P[15];
   S[24] += dt; S[28] += dt;
   S[31] += ((S[4] >= 45 ? 1 : 0) - S[31]) * (1 - Math.exp(-0.8 * dt));
-  if (IN[14] > 0 && S[28] > 6) { S[28] = 0; ev(12, 0); }
+  if (IN[14] > 0 && S[28] > 14) { S[28] = 0; ev(12, 0); }
   if (P[15] > 0.5 && S[25] < 1) { S[25] = 1; if (S[24] > 5) { S[24] = 0; ev(10, 0); } } else if (P[15] < 0.25) S[25] = 0;
   for (let i = 0; i < nf; i++) {
     const f = i * 8, w = t * 2.3 + i * 2.4, a = i * 2.39996 + 0.6 * Math.sin(t * 0.7 + i), rad = 0.21 * Math.sqrt(i + 1.5) * wide, bk = 0.1 + 0.06 * Math.sqrt(i + 1);
@@ -202,7 +206,7 @@ function kiteStep(ctx) {
   const busy = S[27];                             // a kite was at it in the last frame
   // as the light goes they grow bold: they come oftener, hang a shorter while, and wait longer over a group gone to ground
   const bold = S[1] > 90 ? 0 : S[1] < 20 ? 1 : (90 - S[1]) * 0.0142857;
-  if (S[1] < DUSK - 8 && S[30] < 1) { S[30] = 1; ev(14, 0); }       // (said when the sky shows it)
+  if (S[1] < DUSK - 18 && S[30] < 1) { S[30] = 1; ev(14, 0); }       // (said when the sky shows it)
   S[27] = 0;
   const wave = 1 + (S[11] > 45 || nf >= 8 ? 1 : 0) + (S[11] > 100 || nf >= 16 ? 1 : 0);
   const L = ctx.sunDir, lx = L[0] / L[1] * 0.5, lz = L[2] / L[1] * 0.5;
@@ -231,7 +235,7 @@ function kiteStep(ctx) {
       if (S[13] < 1) { S[13] = 1; S[14] = i; }
       if (d < 5) { HK[o + 13] += dt; if (HK[o + 15] < 1) { HK[o + 15] = 1; ev(11, i); } }       // it hangs there: the moment to go to ground
       HK[o + 14] = S[12] ? HK[o + 14] + dt : 0;
-      if (nf === 0 || HK[o + 14] > 0.8 + 1.2 * bold) {         // nothing to take, or the group has gone to ground and stayed there: it gives up
+      if (nf === 0 || HK[o + 14] > 0.8 + 1.2 * bold + 0.12 * nf) {         // nothing to take, or the group has gone to ground and stayed there (the longer, the bigger it is): it gives up
         st = 2; HK[o + 7] = 8 + 5 * rnd(); S[26] = (6 + 3 * rnd()) * (1 - 0.55 * bold);
         if (nf > 0) ev(7, 0);
       } else if (HK[o + 13] > 1.1 - 0.4 * bold || HK[o + 12] > 6) {
@@ -434,6 +438,7 @@ function events() {
     const c = EV[1 + j], a = EA[j];
     if (c === 1) { tone(note(Math.min(a - 1, 13)), note(Math.min(a - 1, 13)), 0.5, 0.09, 'triangle'); say(a + (a === 1 ? ' butterfly follows you' : ' butterflies follow you')); }
     else if (c === 2 || c === 3 || c === 13) {
+      warn.style.opacity = 0;
       // the number first, always: the biggest homecoming once showed none
       for (let i = 0; i < Math.min(a, c === 13 ? 14 : 10); i++) tone(note(i), note(i), c === 13 ? 1.6 : 0.7, 0.08, 'triangle', i * 0.07);
       say(a + ' home  +' + (a * (a + 1) * 50).toLocaleString('en') + (c === 3 ? '  ·  a swarm!' : c === 13 ? '  ·  a kaleidoscope!' : ''), '#ffe9a8');
@@ -462,7 +467,7 @@ function over() {
   if (document.pointerLockElement) document.exitPointerLock();
   hud.style.opacity = 0; hud.style.visibility = 'hidden'; C.sense = 1;
   const name = home >= 45 ? 'a kaleidoscope' : home >= GOAL ? 'a swarm' : home >= 8 ? 'a flutter' : 'a few';
-  msg.innerHTML = `Night has fallen. ${home >= GOAL ? 'They are home.' : S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${home < GOAL ? ' (' + GOAL + ' make a swarm)' : home < 45 ? ' (45 make a kaleidoscope)' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group ${S[5]} &middot; ${S[7]} lost to the kites`;
+  msg.innerHTML = `Night has fallen. ${S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : home >= GOAL ? 'They are home.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${home < GOAL ? ' (' + GOAL + ' make a swarm)' : home < 45 ? ' (45 make a kaleidoscope)' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group brought home ${S[5]} &middot; ${S[7]} taken or scared off by the kites`;
   extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div><div style="font-size:13px;opacity:.8">next time the sleepers lie somewhere else</div>';
   ov.style.opacity = 1; ov.style.visibility = '';
   if (DEMO) again = setTimeout(go, 6000);
@@ -480,12 +485,12 @@ function orbit(cam, ctx) {
 }
 
 function showHud(ctx) {
-  const sc = Math.round(S[2]), bar = Math.round(Math.max(0, S[1]) / DAY * 300), nf = S[3], st = S[13] > 1 ? 3 : S[13] > 0 ? 2 : S[12] ? 1 : 0;
-  if (sc !== SHOWN[0] || S[4] !== SHOWN[2]) { SHOWN[0] = sc; SHOWN[2] = S[4]; $('sc').textContent = S[4] >= 45 ? S[4] : S[4] + ' / ' + (S[4] >= GOAL ? 45 : GOAL); $('scl').textContent = (S[4] >= 45 ? 'home, a kaleidoscope  ·  ' : S[4] >= GOAL ? 'home, a swarm  ·  ' : 'home  ·  ') + sc.toLocaleString('en') + ' points'; }
-  if (nf * 4 + st !== SHOWN[1]) {
-    SHOWN[1] = nf * 4 + st; $('ch').textContent = nf;
-    $('chn').textContent = nf === 0 ? 'with you' : st === 3 ? 'a kite is diving!' : st === 2 ? 'a kite has seen you' : (st === 1 ? 'hidden  ·  ' : '') + 'worth ' + (nf * (nf + 1) * 50).toLocaleString('en') + ' at the oak';
-    $('chn').style.color = st === 3 ? '#ff8a70' : st === 2 ? '#ffc08a' : st === 1 ? '#bfe6a8' : '';
+  const sc = Math.round(S[2]), bar = Math.round(Math.max(0, S[1]) / DAY * 300), nf = S[3], st = S[13] > 1 ? 3 : S[13] > 0 ? (S[12] ? 5 : S[32] > 0 ? 6 : 2) : S[12] ? 1 : S[32] > 0 ? 4 : 0;
+  if (sc !== SHOWN[0] || S[4] !== SHOWN[2]) { SHOWN[0] = sc; SHOWN[2] = S[4]; $('sc').textContent = S[4] >= 45 ? S[4] : S[4] + ' / ' + (S[4] >= GOAL ? 45 : GOAL); $('scl').textContent = (S[4] >= 45 ? 'home, a kaleidoscope  ·  ' : S[4] >= GOAL ? 'home, a swarm  ·  ' : 'home  ·  ') + sc.toLocaleString('en') + ' points' + (BEST > 0 ? sc > BEST ? '  ·  a new best!' : '  ·  best ' + BEST.toLocaleString('en') : ''); }
+  if (nf * 8 + st !== SHOWN[1]) {
+    SHOWN[1] = nf * 8 + st; $('ch').textContent = nf;
+    $('chn').textContent = nf === 0 ? 'with you' : st === 3 ? 'a kite is diving!' : st === 2 ? 'a kite has seen you' : st === 5 ? 'hidden: stay down till it goes' : st === 6 ? 'your group is getting down…' : (st === 1 ? 'hidden  ·  ' : st === 4 ? 'getting down  ·  ' : '') + 'worth ' + (nf * (nf + 1) * 50).toLocaleString('en') + ' at the oak';
+    $('chn').style.color = st === 3 ? '#ff8a70' : st === 2 || st === 6 ? '#ffc08a' : st === 1 || st === 5 ? '#bfe6a8' : '';
   }
   if (bar !== SHOWN[3]) { SHOWN[3] = bar; $('barf').style.transform = 'scaleX(' + bar / 300 + ')'; $('barl').textContent = S[1] < 32 ? 'night is coming' : 'daylight'; }
   const keys = S[11] < (ROUNDS > 1 ? 8 : 25) || ROUNDS < 2 && S[4] === 0 && S[11] < 60 ? 1 : 0;       // the keys' line goes when they are known: it lay where the followers fly
@@ -535,7 +540,7 @@ function stage(j) {
   else if (c === 2) { placePlayer(HOME[0], HOME[1], HOME[2], j, 6); herd(5 + j % 9); }                                                            // home with a group
   else if (c === 4) { placePlayer(j & 16 ? 40 : 17, 3, j & 16 ? 40 : 3, j, 6); herd(6); HK[6] = HK[22] = HK[38] = 0; HK[7] = 0; S[26] = S[27] = 0; S[11] = 20; }                                                              // a kite marks
   else if (c === 6) { placePlayer(40, 3, 40, j, 6); herd(3 + j % 17); HK[6] = 1; HK[0] = FL[f]; HK[1] = FL[f + 1] + 0.3; HK[2] = FL[f + 2]; HK[3] = 0; HK[4] = -1; HK[5] = 0; }     // it takes one
-  else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); HK[6] = j & 16 ? 1 : 3; HK[14] = 0.79; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
+  else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); S[32] = 1; HK[6] = j & 16 ? 1 : 3; HK[14] = 3.2; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
   else if (c === 10) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = P[0] + 5; HK[1] = P[1] + 1; HK[2] = P[2]; HK[3] = 1; HK[4] = 0; HK[5] = 0; }                // it overshoots
   else if (c === 12) { placePlayer(40, 3, 40, j, 6); herd(j & 16 ? NF : 6); HK[6] = 3; HK[12] = HK[14] = HK[15] = 0; HK[13] = j & 32 ? 1.09 : 0.45; HK[0] = P[0] + P[3] * AHEAD; HK[1] = P[1] + ABOVE; HK[2] = P[2] + P[5] * AHEAD; }  // it hangs, then stoops; and a full group
   else { S[1] = 0.001; SL[4] = SL[9] = SL[14] = 0; SL[19] = 1; placePlayer(SL[15], 0.5, SL[17], j, 6); S[3] = 0; }                                // night falls; the last of a cluster wakes
@@ -594,7 +599,7 @@ const game = {
     extra.innerHTML = `<table><tr><td>Space &middot; left button</td><td>beat your wings: fly on, climb, rise out of the grass</td></tr><tr><td>let go</td><td>glide</td></tr><tr><td>Shift &middot; right button</td><td>fold your wings and dive, into the grass</td></tr><tr><td>mouse &middot; A D &middot; arrows</td><td>steer</td></tr><tr><td>low over the flowers</td><td>nectar: you fly faster</td></tr></table>
 <div class="lg"><span><svg viewBox="-10 -10 20 20"><path d="M0-9Q1.5-1.5 9 0Q1.5 1.5 0 9Q-1.5 1.5-9 0Q-1.5-1.5 0-9Z" fill="#fff1c4"/></svg>a sleeper: fly through its column of light and it follows you</span>
 <span><svg viewBox="-10 -10 20 20"><circle r="6" fill="none" stroke="#ffc04d" stroke-width="2.6"/></svg>home: the ring of light under the oak. A big group counts for far more than two small ones; a small ring lights for every nine brought home</span>
-<span><svg viewBox="-10 -10 20 20"><path d="M-8 2L0-4L8 2" fill="none" stroke="#ff4b2e" stroke-width="2.8"/></svg>a kite. It comes round in front of you, calls, and dives at the last in your line: fly on in the open and it takes one, and frightens more away the bigger your group. Hide in the grass, or under the oak</span></div>
+<span><svg viewBox="-10 -10 20 20"><path d="M-8 2L0-4L8 2" fill="none" stroke="#ff4b2e" stroke-width="2.8"/></svg>a kite. It comes round in front of you, calls, and dives at the last in your line: fly on in the open and it takes one, and frightens more away the bigger your group. Hide in the grass, or under the oak, and stay down: a big group takes longer to hide</span></div>
 <div class="go">click, or press Enter, to fly</div>`;
     ov.style.opacity = 1; ov.style.visibility = '';
     if (DEMO) go();
@@ -608,6 +613,7 @@ function sound() {                                // the game's notes: after a c
 }
 function go() {
   ROUNDS++;
+  try { BEST = DEMO ? 0 : +localStorage.getItem('bm-kaleidoscope') || 0; } catch (e) {}      // the best so far stands beside the points: something to beat, also after 45
   if (S[0] === 0 || S[0] === 2) {
     if (S[0] === 2 && S[10] < 1.2) return;
     roundSeed = Q.has('seed') ? +Q.get('seed') | 0 : DEMO ? 7 : (Math.random() * 2147483647) | 0;       // another meadow each round (the demo's is always the same)

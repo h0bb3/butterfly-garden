@@ -75,7 +75,9 @@ export function flightStep(cam, ctx, live) {
       yaw += ex * Math.abs(ex) * 2.8 * dt; pitch -= ey * Math.abs(ey) * 2.2 * dt;
       if (ey !== 0) P[31] = 0;
     }
-    yaw += (IN[5] - IN[4]) * 2.9 * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
+    // the keys: a tap is a small correction, a held key swings round (at one rate a tap overshot, or a turn was wider than a sleeper's ring)
+    IN[15] += (Math.abs(IN[5] - IN[4]) - IN[15]) * (1 - Math.exp(-5 * dt));
+    yaw += (IN[5] - IN[4]) * (1.7 + 1.6 * IN[15]) * dt; pitch += (IN[6] - IN[7]) * 1.2 * dt;
     // left alone for a second, the nose comes back to level: a climb that was never ended carried players over everything
     if (IN[6] > 0 || IN[7] > 0) P[31] = 0;
     P[31] += dt;
