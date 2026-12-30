@@ -62,7 +62,7 @@ Times are Swedish time (CET).
 | 00:50 | Gemini has Meadow Lens 1.0 built, 20 minutes after the verdict, with the jury's first fix in it: the camera now checks, against the depth of the picture it actually drew, that the subject can be seen. A Claude Opus critic who has never seen the game starts playing. |
 | 00:57 | Kaleidoscope's first whole build goes to a Gemini critic. On the way the builder finds out why the Opus judge "never saw the danger": the kites have been invisible all evening (see Bloopers). |
 | 00:58 | Glimmer's first whole build goes to a Gemini critic, for three nights. Pairs now start talking when you arrive, and stand in a ring of light borrowed from Echo Light. |
-| 01:20 | Meadow Lens, round 1: the Opus critic would play again at 5 of 10. "It gives top marks for specks": a swallow it could not see, 44 metres away, got a B. Gemini starts on version 2.0. |
+| 01:27 | Meadow Lens, round 1: the Opus critic would play again at 5 of 10. "It gives top marks for specks": a swallow it could not see, 44 metres away, got a B. Gemini starts on version 2.0. |
 
 ## The pitches
 
