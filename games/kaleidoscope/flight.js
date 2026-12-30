@@ -174,10 +174,11 @@ export function flightStep(cam, ctx, live) {
     if (r > WORLD.R - 0.5) { x *= (WORLD.R - 0.5) / r; z *= (WORLD.R - 0.5) / r; }
   }
   if (y > 38) hy -= (y - 38) / 8 * 5 * dt;
-  if (r < 1.8 && y < groundY0 + 6.5) {
-    if (r < 1e-3) { x = 1.8; z = 0; r = 1.8; }
+  const kr = y > groundY0 + 8.5 ? 0 : y < groundY0 + 6.5 ? 1.8 : 0.9 * (groundY0 + 8.5 - y);       // (narrower toward the top: one that sank down on it was thrown out a metre and a half in one frame)
+  if (r < kr) {
+    if (r < 1e-3) { x = kr; z = 0; r = kr; }
     const nx = x / r, nz = z / r, d = hx * nx + hz * nz;
-    x = nx * 1.8; z = nz * 1.8;
+    x = nx * kr; z = nz * kr;
     if (d < 0) { hx -= d * nx; hz -= d * nz; bump = 1; }
   }
   for (let i = 0; i < RK.length; i += 4) {
@@ -235,7 +236,7 @@ export function flightStep(cam, ctx, live) {
   let D = 0.62 + P[28] + 0.8 * CM[6], H = 0.17 + 0.3 * P[28];
   // The trunk: where it would stand between them the camera draws in toward the butterfly, along its own line, so that the
   // butterfly stays in the middle (pushed aside, it lost it out of the picture). It lets go softly at the trunk's side and over it.
-  const tr = groundY0 + 7.5 - P[18], R = 1.7 * (tr < 0 ? 0 : tr > 2 ? 1 : tr * 0.5), aa = ax * ax + az * az + 1e-4, xa = x * ax + z * az, rr2 = x * x + z * z, h2 = rr2 - xa * xa / aa;
+  const tr = groundY0 + 7.5 - P[18], rr2 = x * x + z * z, R = Math.min(1.7 * (tr < 0 ? 0 : tr > 2 ? 1 : tr * 0.5), Math.max(Math.sqrt(rr2) - 0.1, 0)), aa = ax * ax + az * az + 1e-4, xa = x * ax + z * az, h2 = rr2 - xa * xa / aa;
   let cut = 1;
   if (xa > 0 && h2 < R * R) {
     const t = (xa - Math.sqrt(aa * (R * R - h2))) / aa, m = (R - Math.sqrt(Math.max(h2, 0))) * 2.5;
