@@ -29,9 +29,9 @@ def main():
     ap.add_argument("--js", help="script to run once the game has started")
     ap.add_argument("--query", default="")
     ap.add_argument("--alloc", action="store_true", help="V8's sampling heap profile of the flight: bytes per frame, by function (use a --dev build)")
-    ap.add_argument("--deopt", help="file for V8's trace of every time it drops optimized code, and why (use a --dev build)")
+    ap.add_argument("--tiers", action="store_true", help="at the end, how V8 runs each per-frame function of GAME.fn (use a --dev build): anything but optimized code boxes its numbers")
     a = ap.parse_args()
-    extra = ["--no-sandbox", f"--js-flags=--trace-deopt --redirect-code-traces --redirect-code-traces-to={a.deopt}"] if a.deopt else []
+    extra = ["--js-flags=--allow-natives-syntax"] if a.tiers else []
     out = pathlib.Path(a.out).resolve(); out.mkdir(parents=True, exist_ok=True)
     vid = None
     w, h = (int(v) for v in a.size.split("x"))
@@ -87,6 +87,13 @@ def main():
         f1 = page.evaluate("BG.frameCount()")
         page_error = page.evaluate('BG.error')
         print(f"fps {(f1 - f0) / (time.time() - t0):.1f}  error: {page_error}")
+        if a.tiers:
+            bits = {16: "optimized", 32: "maglev", 64: "turbofan", 128: "interpreted", 16384: "to be dropped", 32768: "baseline"}
+            st = page.evaluate("Object.fromEntries(Object.entries(GAME.fn).map(([k, f]) => [k, eval('%GetOptimizationStatus(f)')]))")
+            print("tiers:", ", ".join(f"{k} " + "+".join(n for b, n in bits.items() if v & b) for k, v in st.items()))
+            slow = [k for k, v in st.items() if not v & (16 | 32 | 64) or v & 16384]
+            if slow:
+                errors.append("not optimized: " + ", ".join(slow))
         if heap:
             prof = heap.send("HeapProfiler.stopSampling")["profile"]
             n = page.evaluate("BG.frameCount()") - hf0
