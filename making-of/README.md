@@ -895,7 +895,7 @@ What the builder thinks came out best: "that the language can be worked out: vio
 
 The goal for the rounds was a 7 for "would play again". Meadow Lens reached it and held it for three rounds. Glimmer reached it once and was otherwise at 6. Kaleidoscope went from 4 to 6 and stopped there when the time ran out.
 
-The owner answered in the morning and asked for one more round, for Kaleidoscope first: better sound, and a camera that does not shake on the way down into the grass. That round is not in this log.
+The owner answered in the morning and asked for one more round, for Kaleidoscope first: better sound, and a camera that does not shake on the way down into the grass. That round is below.
 
 **The night in numbers.** Ten prototypes from five builders in 44 minutes. Three judges, thirty blind plays, one verdict at 00:30. The first of the three live at 02:14, all three at 03:18, the last final version at 06:50: eight hours and twenty-five minutes after the first builder started. Twenty-one reports from blind critics, each one new.
 
@@ -908,6 +908,122 @@ The owner answered in the morning and asked for one more round, for Kaleidoscope
 - *One point is noise.* Two critics of the same model, on the same evening, gave the better build the lower score.
 - *The builders' own favourite moments are the critics'.* "Worked out unseen" in Glimmer, "four more before you dare go home" in Kaleidoscope, the held breath in Meadow Lens: found by the builders in the first two hours, and still the best second in the last report.
 
+
+## One more round
+
+"One more round on them is needed", the owner wrote on 30 December: "Kaleidoscope was the weakest and needs better sound design and camera is shaky when you dive into the grass." New builders took the games over from the notes and the code. Each new version was first shown under `preview/`, and the owner's ear and eye decide what goes live.
+
+### Glimmer, round two
+
+Builder: Claude Fable 5.2, a new one, from the notes and the code. The night had left three things: a fix to the warm-up on a branch that never reached the site, a "would play again" that stood at 6, and the owner's words about another game's sound and camera, which had to be asked of this one too.
+
+**The branch.** The warm-up fix from the last hour of the night was read again, run against the whole check, and taken in as it was.
+
+**The camera.** Glimmer does not dive into the grass, but it flies low over it, and the camera's height was clamped to the terrain under it: every tussock threw it up and let it fall. A simulation of the flight over the real ground put numbers on it.
+
+| Flying along the ground | Before | After |
+|---|---|---|
+| Hardest jolt when a descent meets the ground | 327 m/s² | 27 m/s² |
+| In a steady skim over the grass | 25 m/s² | 5 m/s² |
+
+The floor is now the ground passed through two soft steps and taken a little ahead, the sinking slows as the floor comes near, and the figures are the same at 20 frames a second and at 144.
+
+**The sound.** The night's Glimmer had a tone for every flash and little else. Now every flash is a struck bell in its colour's own voice, placed where the firefly is, and things that happen have sounds of their own: one that joins, a wrong answer, one that gives up and flies off, the old one waking under the oak, dawn. Those that fly with the player hum a soft chord.
+
+No model on the team can hear a browser. So two things stood in for ears. `soundcheck.py` renders every sound offline and measures it: level, clicks, tails, and whether two colours can be told apart. That finds faults, not character. For character a Gemini 4 Carbon was given all the sounds as one recording with a list of what each was meant to be, and wrote down what it heard. The same listener heard three versions:
+
+| | [First](critique/sound-glimmer-lens-1.md) | [Second](critique/sound-glimmer-lens-2.md) | [Third](critique/sound-glimmer-lens-3.md) |
+|---|---|---|---|
+| Glimmer | 7 | 8 | **9** |
+| Meadow Lens | 6 | 6.5 | **8.5** |
+
+- Green and blue were "too similar in thin glassy timbre". Blue is now the lowest voice of the four, a bell with a partial that is no harmonic; green a bar that soon softens; amber warm and slow.
+- A firefly 25 metres off to the left was "a quiet bell right inside my left earcup". Distance is now air: a second of reverb the page makes for itself, more of it and less of the bell the farther off.
+- The one that flies off for good was a falling whistle: "a listener hears a cartoon slide-whistle, theremin swoop, or sci-fi power-down rather than a firefly departing." Now it blinks away in its own voice, five flashes, each quicker, fainter and farther into the night: "instantly reads as a firefly blinking away into the dark."
+- The second version was worse in two places, and the listener said so: a rush of noise added to the join ended in "a sharp, squeaky whistle", and blue's new partial rang as long as the note, "clangy, hollow, and pipe/cowbell-like". The rush went, and the partial is gone in a fifth of a second.
+- A second, fresh listener gave the second version 7 and 5, but described sounds that were no longer in the file. Its marks are not in the table; three of its remarks were plain enough to act on.
+
+**What the first critics had left.** The notebook could grow taller than a small window; a question flashed at a pair could be taken for an answer by a lone one in view, and cost a star; the old one's last riddle was, from the third night, always the violet tongue turned round. A call of one's own, flashed at a pair to see what comes back, was the night's best addition and had no test. All of that was mended and tested: from the third night the old one's own tongue is any two of the night's three, it mutters an example that settles which, and `logic.test.mjs` goes through 3 000 third nights and allows not one riddle with two answers.
+
+**The blind critics.**
+
+| | Round 5 (the night) | [Round 6](critique/glimmer-r6.md) | GLIMMER_R7_HEAD |
+|---|---|---|---|
+| Would play again | 6 | 6 | GLIMMER_R7_AGAIN |
+| Fun | 7 | 7 | GLIMMER_R7_FUN |
+| Controls | 6 | 6 | GLIMMER_R7_CONTROLS |
+| Clarity | 7 | 8 | GLIMMER_R7_CLARITY |
+| Use of the meadow | 7 | 7 | GLIMMER_R7_MEADOW |
+
+Round 6 played the first preview of this round, three nights without a wrong answer, and still said 6. Its reasons were not the ones the builder had worked on:
+
+- "The notebook ran out of room." At 1100 by 690 it was cut off under the colour being learnt. It now writes the colour in front of the player first, whole, and the others after it.
+
+  ![The notebook on the third night, taller than the window: the violet pair's lines, the ones that matter, are cut off at the bottom](media/rounds/glimmer-r6-notebook-full.jpg)
+
+- Level flight did not follow the ground: the critic sailed out over a hollow and over the firefly that waited in it, and lost forty seconds finding it again. Low flight now follows the ground down as well as up.
+- Losing a star seventeen seconds in "feels flat": nothing could win it back. A tongue worked out unseen, the game's boldest move, now makes one wrong answer good.
+- The end screen said the violet ones answered "in a way of their own, which you found", and not what the way was. It names it now, and the old one's own tongue too.
+- The keys never left the screen and lay over the fireflies that followed. After the first one joins, three keys are left, and `H` brings the rest back.
+- What it liked best was new in this round: asking a pair a call of one's own. "The best idea in the game."
+
+A Gemini 4 Neon played the same preview and ran out of quota in the third night. That makes two Gemini critics of Glimmer that never reported.
+
+GLIMMER_R7_TEXT
+
+**Code review**, by GPT-6.3 Astra (Codex), three times. First 14 findings in Glimmer, among them a question that could cost a star and a notebook that hid the last clue; then what the mending had left. One was old and shared: a browser that refuses to store anything stopped the meadow's sound from starting, and the page with it. The game now starts silent there. The third review read what came after the critics, and caught the builder announcing "a star is lit again" when none was.
+
+### Meadow Lens, round two
+
+Builder: the same Claude Fable 5.2. The game was built by Gemini 4 Neon in the night, and its last review, by Claude Opus, had been written at six in the morning with the builder already stopped: a long list that nobody had answered.
+
+**The camera.** The owner's remark was about another game's dive, but this is the game where the player looks through a 180 mm lens, and there the camera did shake. The hand-held sway was two sine waves added to the aim itself, every frame, whatever the focal length. `check.py` now measures it on the picture:
+
+| Standing still at 180 mm | Before | After |
+|---|---|---|
+| The frame swings sideways by | about 300 pixels | 2.5 pixels |
+| The eye bobs up and down by | 5.5 cm | 0.14 cm |
+| Holding breath | no difference | 0.01 pixels |
+
+The sway is now sized in pixels of the picture, laid over the aim and taken off again before the next step, so it never adds up. Crouching keeps the lens on what it was aimed at. Walking brakes softly, and a boulder or the oak's trunk puts the player outside it without throwing them: coming down into the trunk from above used to leave a speed of 96 metres a second.
+
+**The lock.** Most of the old review was about the camera choosing another subject than the one the player meant: a flower beside the butterfly, a kite that crossed the frame, a subject that was already on the roll. The lock now belongs to what is aimed at and is kept until another subject has sat in the middle for a third of a second; an animal takes it from a bloom; `T` steps through what is near. A picture whose subject left the frame between the press and the exposure is not used, and the game says so: no more portraits of empty sky with a name under them.
+
+One fault showed only on a slow machine. The rule "in the middle for a third of a second" measured the time between two looks, and at four frames a second every look came too late: the lock never moved, and the test runner's shutter never fired. It counts looks now, not seconds.
+
+**The sound.** Every sound the camera makes is in one file, `foley.js`, from oscillators and one second of noise. The same listener as for Glimmer (the table is above) heard the first version and was unkind in a useful way:
+
+- The shutter was "thin, dry, and plastic/cap-gun snappy". It got a body: a short low knock under the two dry bursts.
+- The zoom motor was noise: "radio static, a tiny fan, or hair clippers". The builder made it two soft oscillators a fifth apart, and the listener heard "a ghostly trembling flute chord, blowing across a bottle, or a spooky UFO hover hum"; the film running back, built the same way, was "a loud retro sci-fi UFO beam", and "no listener would guess it is 35mm film rewinding". The worst sound of the round was a mending. No sound of a motor has a note in it now: the zoom is 45 small teeth a second over the rub of the barrel, the rewind teeth that speed up over the rub of the film until its end snaps free.
+- A step at a run was "an 8-bit snare tap". Steps are a few small rustles, never twice alike, over a swish, and then the sole on the earth.
+- Letting the breath out was "an ocean wave / aerosol blast into a mic". It has the mouth's two formants now: "remarkable realism for pure filtered noise".
+- Of the third version the listener still wanted the wind-on after each shot a little louder, and found the first second of the rewind "a fishing-reel drag or clockwork wind-up toy". Both were adjusted; nobody has listened since.
+
+**The blind critics.**
+
+| | Round 10 (the night) | [Round 11](critique/meadow-lens-r11.md) | LENS_R12_HEAD |
+|---|---|---|---|
+| Would play again | 7 | 7 | LENS_R12_AGAIN |
+| Fun | 7 | 7 | LENS_R12_FUN |
+| Controls | 7 | **5** | LENS_R12_CONTROLS |
+| Clarity | 7 | 6 | LENS_R12_CLARITY |
+| Use of the meadow | 9 | 9 | LENS_R12_MEADOW |
+
+Round 11 played three rolls to an A, an S and an S+, and marked the controls down two steps for something this round had added:
+
+- "C throws the view up or down." Crouching with a subject locked kept the lens on it, which is right for a butterfly five metres off and wrong for the flower at one's feet: the view went into the sky, or straight into the grass, "at the moment that matters most". The critic found the cause by trying it with nothing locked. Now the lens is held only on an animal a few metres away and in the middle of the frame, and by no more than 17 degrees.
+- "EDGE CLIPPED: CENTER TO AVOID CLIP" on a flower in the middle of the frame, and points taken for it. The flower was too big for the frame; the readout now says that, and what to do.
+- "Wings in Motion" refused a Swallowtail photographed on the wing because the same butterfly was on the roll already, sitting. An assignment now looks at what the photograph shows, not at what it paid.
+- `T` stepped through eight flowers and never the Monarch among them. It offers the eight that rank highest now, and an animal ranks above the flowers around it.
+- The best second of its three rolls: the last frame of the third, a Monarch at 0.3 metres, one frame left, and the S+ depending on it.
+
+  ![The last frame of a roll: a Monarch fills the frame under the UV lens at night, the card says S+ and 1620 points, and all six assignments are done](media/rounds/meadow-lens-r11-last-frame.jpg)
+
+LENS_R12_TEXT
+
+**Code review**, by GPT-6.3 Astra (Codex), three times. It first went through what the night's review had asked for, point by point: mended, partly mended, not mended. 4 things that had to be done and 11 that should, then 5 and 11 in the mending. The third review found the new lock rule counting the same picture from the lens twice, so that one glimpse of a kite crossing could take the lock on a slow machine: a look is now a new picture. Left undone, and said so: an S+ grade for very small subjects, and a clock that still caps a frame at 50 ms.
+
+**The check.** Meadow Lens had no test of its own when the night ended. It has `check.py` now: the sway and the bob in pixels and centimetres, the lock on kites, a photograph taken through the real shutter, species, a browser that keeps nothing, and every sound. Two of its tests were flaky for honest reasons and were rewritten to say what they see: the kites wheel 120 to 280 metres out and are specks half the time ("6 of 16 locked as itself, 2 other, 8 specks"), and a butterfly sometimes takes off while the test crouches beside it.
 
 ## Bloopers
 

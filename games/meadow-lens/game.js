@@ -783,8 +783,11 @@ export async function createMeadowLensGame(ctx) {
       // flower I had locked).  One that is on the roll never takes the lock from a fresh one.
       const flora = c => c.kind === 'flower' || c.kind === 'moonbell';
       const plainly = (flora(mine) && !flora(primary) && primary.kind !== 'landmark') || primary.heroRank > 3 * mine.heroRank;
-      let aimedAway = !(bestById.has(primary.id) && !bestById.has(mine.id))
-        && ((primary.dc < 0.07 && mine.dc > 0.14) || (primary.dc < 0.12 && primary.dc <= mine.dc + 0.02 && plainly));
+      // An animal in the middle part of the frame takes the lock from a bloom, also one that is on the roll (it can be
+      // bettered, and it is what I am looking at), unless the bloom is plainly nearer the middle: I aim at the bloom.
+      const creature = flora(mine) && !flora(primary) && primary.kind !== 'landmark' && primary.dc < 0.3 && primary.dc <= mine.dc + 0.12;
+      let aimedAway = creature || (!(bestById.has(primary.id) && !bestById.has(mine.id))
+        && ((primary.dc < 0.07 && mine.dc > 0.14) || (primary.dc < 0.12 && primary.dc <= mine.dc + 0.02 && plainly)));
       if (liveMode && !fresh) aimedAway = false;
       else if (liveMode) {      // (it has to stay so for a third of a second, look after look without a break: one that flies across does not take the lock)
         if (aimedAway) { if (awayId !== primary.id || awaySeen !== looks - 1) { awayId = primary.id; awayT = nowS; } awaySeen = looks; aimedAway = nowS - awayT > 0.3; } else awayId = null;
@@ -1663,9 +1666,11 @@ export async function createMeadowLensGame(ctx) {
           if (Math.abs(trim) < 1.5) trim = 0;              // (a small trim belongs to the stance I leave; high in the air it stays)
           foley.rustle(crouch);
           // keep the lens on what it is aimed at: the point at the subject's distance, straight ahead
-          const p = lastHudEval && lastHudEval.primary;
-          // (an animal I am stalking, a few metres off and in the middle: a flower at my feet threw the view into the sky)
-          if (p && p.kind !== 'flower' && p.kind !== 'moonbell' && p.kind !== 'landmark' && p.dist < 14 && p.dist >= 2 && p.dc <= 0.25 && moveSpeed < 2.5) {
+          // (an animal I am stalking, a few metres off and in the middle, whether the lock is on it or on the bloom
+          // beside it: every time, so that C does the same thing every time.  A flower at my feet threw the view into the sky.)
+          const stalked = c => c && c.kind !== 'flower' && c.kind !== 'moonbell' && c.kind !== 'landmark' && c.dist < 14 && c.dist >= 2 && c.dc <= 0.3;
+          const p = lastHudEval && (stalked(lastHudEval.primary) ? lastHudEval.primary : lastHudEval.candidates.filter(stalked).sort((a, b) => a.dc - b.dc)[0]);
+          if (p && moveSpeed < 2.5) {
             const f = ctx.camFwd;
             aimPt[0] = ctx.cam[0] + f[0] * p.dist; aimPt[1] = ctx.cam[1] + f[1] * p.dist; aimPt[2] = ctx.cam[2] + f[2] * p.dist;
             aimHold = 1.2; aimPitch0 = ctx.cam[4]; aimId = p.id; aimGrace = 0.4;
