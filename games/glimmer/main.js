@@ -93,7 +93,8 @@ const NP = PLACES.length, TOTAL = PLACES.filter(p => p[1] === LONELY).length, DE
 // the game: 0 started, 1 followers, 2 wrong answers, 3 the one that listens (-1 none), 4 the old one's stage, 5 over (1 dawn comes, 2 the result
 // is shown), 6 the answer's length, 7 the answer's bits, 8 texts to redraw (bits), 9 live, 10 the nearest that waits, 11 the second on the
 // clock, 12 flown off, 13 the old one answered, 14 tongues I have watched (bits), 15 hints given (bits), 16 nights played,
-// 17 the one my answer is for (the one that listened at its first flash; -3 nobody did; -1 no answer begun)
+// 17 the one my answer is for: the one that listened at its first flash (-4 to be found this frame, -3 nobody listened, -2 I left its
+// sight before the answer was done, -1 no answer begun)
 const GS = new Int32Array(20);
 // 0 when the night began, 1 the last flash of my answer, 2 when it was over, 3 my own flash began, 4 its length, 5 the last hint,
 // 6 how far the nearest that waits is, 7 now
@@ -292,7 +293,7 @@ const game = {
       if (!GS[0]) { if (a === 9 || a === 1) { GS[0] = 1; GT[0] = t; show('menu', false); hint('Two green lights blink at each other inside a ring of light, straight ahead. Fly close and watch them talk.'); break; } continue; }
       if (GS[5]) { if ((a === 8 || a === 9) && GS[5] === 2) { again(cam, ctx); break; } continue; }
       if ((a === 1 || a === 2) && GS[6] < MAXA) {             // a flash of my own: short, long
-        if (GS[6] === 0) GS[17] = GS[3] >= 0 ? GS[3] : -3;
+        if (GS[6] === 0) GS[17] = -4;
         GS[7] |= (a - 1) << GS[6]; GS[6]++; GT[1] = t; GT[3] = t; GT[4] = a === 2 ? LONG : SHORT; GS[8] |= 1;
         tone(a === 2 ? 440 : 660, a === 2 ? LONG : SHORT, 0.16, 'triangle', 0, 0);
       } else if (a === 4) toggleBook();
@@ -308,16 +309,17 @@ const game = {
     }
     GT[6] = Math.sqrt(best); GS[10] = tg;
     if (best > 100) tg = -1;
-    if (GS[6] > 0 && GS[17] >= 0) {                 // while I answer, the one I began to answer listens, as long as it can see me (14 m)
+    if (GS[17] === -4) GS[17] = tg >= 0 ? tg : -3;     // an answer begun in this frame is for the one that listens now
+    if (GS[17] >= 0) {                                // while I answer it listens, as long as it can see me (14 m): once out of its sight, the answer is lost
       const i = GS[17], dx = POS[i * 3] - cam[0], dy = POS[i * 3 + 1] - cam[1], dz = POS[i * 3 + 2] - cam[2];
-      tg = dx * dx + dz * dz + 0.25 * dy * dy < 196 && (ROLE[i] === LONELY || ROLE[i] === ELDER) ? i : -2;
+      if (dx * dx + dz * dz + 0.25 * dy * dy < 196 && (ROLE[i] === LONELY || (ROLE[i] === ELDER && left === 0 && GS[1] > 0 && !GS[5]))) tg = i; else GS[17] = -2;
     }
-    if (tg !== -2 && tg !== GS[3]) { GS[3] = tg; GS[8] |= 1; if (tg >= 0 && NEXT[tg] > t + 1 && NEXT[tg] < 1e8) NEXT[tg] = Math.max(t + 0.6, UE[tg] + 0.5); }
+    if (tg !== GS[3]) { GS[3] = tg; GS[8] |= 1; if (tg >= 0 && NEXT[tg] > t + 1 && NEXT[tg] < 1e8) NEXT[tg] = Math.max(t + 0.6, UE[tg] + 0.5); }
     // ---- my answer is given when I have been dark for a second ----
     if (GS[6] > 0 && t - GT[1] > 1.0) {
-      if (tg === -2) { tg = -1; hint('You flew off before your answer was done: it did not see the end of it.'); }
-      else if (GS[17] === -3 && tg >= 0) hint('It did not see the beginning of that. Flash your answer again, from the start.');
-      else if (tg >= 0) {
+      if (GS[17] === -2) hint('You flew off before your answer was done: it did not see the end of it.');
+      else if (GS[17] === -3) hint(tg >= 0 ? 'It did not see the beginning of that. Flash your answer again, from the start.' : GS[10] >= 0 ? `No one that waits is near enough to see that. The nearest is ${GT[6] | 0} m away.` : 'No one is left to see that.');
+      else {
         const sp = SPC[tg]; rule(RULE[sp], CB[tg], CL[tg]);
         const right = R2[0] === GS[7] && R2[1] === GS[6];
         note(sp, CB[tg], CL[tg], GS[7], GS[6], right ? 1 : 2);
@@ -346,7 +348,7 @@ const game = {
             else hint('Three wrong answers: it has flown off into the night.');
           }
         }
-      } else hint(GS[10] >= 0 ? `No one that waits is near enough to see that. The nearest is ${GT[6] | 0} m away.` : 'No one is left to see that.');
+      }
       GS[6] = 0; GS[7] = 0; GS[17] = -1; GS[8] |= 3;
     }
     // ---- the fireflies ----
