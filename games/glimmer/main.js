@@ -164,8 +164,9 @@ function reset(ctx) {
   // the first night the fireflies live where they were laid out; later nights the whole layout is turned about the oak
   // (and mirrored), wherever no boulder is in the way
   TURN[0] = 1; TURN[1] = 0; TURN[2] = 1;
-  if (NIGHT[0] > 0) for (let n = 0; n < 40; n++) {
-    const a = ((1 + ((rand() * 11) | 0)) * Math.PI) / 6, ca = Math.cos(a), sa = Math.sin(a), mir = rand() < 0.5 ? -1 : 1;
+  const first = (rand() * 22) | 0;
+  if (NIGHT[0] > 0) for (let n = 0; n < 22; n++) {      // (eleven turns of 30 degrees, plain or mirrored: each one is tried, from a random one on)
+    const q = (first + n) % 22, a = ((1 + (q >> 1)) * Math.PI) / 6, ca = Math.cos(a), sa = Math.sin(a), mir = q & 1 ? -1 : 1;
     let free = true;
     for (const p of PLACES) for (const r of ROCKS) { const dx = (p[2] * ca - p[4] * sa) * mir - r[0], dz = p[2] * sa + p[4] * ca - r[1]; if (dx * dx + dz * dz < (r[2] + 1.2) * (r[2] + 1.2)) free = false; }
     if (free) { TURN[0] = ca; TURN[1] = sa; TURN[2] = mir; break; }
@@ -210,7 +211,7 @@ function voice(i, ctx, from) {               // the tones of what firefly i is f
   if (d > 45) return;
   const pan = Math.max(-1, Math.min(1, (dx * ctx.camRight[0] + dz * ctx.camRight[2]) / (d + 2))), g = 0.2 / (1 + d * d / 60), hz = SPECIES[ROLE[i] === ELDER ? OLD : SPC[i]].hz;
   let s = 0;
-  for (let k = 0; k < len; k++) { const L = (bits >> k) & 1; if (s >= from) tone(L ? hz : hz * 1.5, L ? LONG : SHORT, g, 'sine', s - from, pan); s += (L ? LONG : SHORT) + GAP; }
+  for (let k = 0; k < len; k++) { const L = (bits >> k) & 1; const d = L ? LONG : SHORT; if (s >= from) tone(L ? hz : hz * 1.5, d, g, 'sine', s - from, pan); else if (s + d > from + 0.03) tone(L ? hz : hz * 1.5, s + d - from, g, 'sine', 0, pan); s += d + GAP; }
 }
 function note(sp, cb, cl, ab, al, kind) {
   for (let n = 0; n < LOG.length; n++) {
@@ -278,7 +279,7 @@ function title() {
 function endScreen() {
   if (!GS[9]) return;
   const secs = (GT[2] - GT[0]) | 0, won = GS[13], n = GS[1], m = GS[2], swift = won ? Math.max(0, 240 - (secs >> 1)) : 0;
-  const bold = GS[22] * 60, eye = GS[25] * 20, old = won ? (NIGHT[0] >= 1 ? 400 : 300) : 0, score = Math.max(0, n * 100 + old - m * 40 + swift + bold + eye), st = starsNow();
+  const bold = GS[22] * 60, eye = GS[25] * 40, old = won ? (NIGHT[0] >= 1 ? 400 : 300) : 0, score = Math.max(0, n * 100 + old - m * 40 + swift + bold + eye), st = starsNow();
   const better = score > BEST.score;
   if (better) { BEST.score = score; BEST.stars = st; BEST.time = secs; try { localStorage.setItem('glimmer.best', JSON.stringify(BEST)); } catch (e) { /* kept for this visit */ } }
   const a = RULE[1], b = RULE[2];
@@ -287,7 +288,7 @@ function endScreen() {
   menu(`<h1>${won ? 'Dawn' : 'A grey dawn'}</h1><p>${won ? 'The old one answered you, and the night is over.' : n ? 'The old one fell silent. Its last word is for another night.' : 'The meadow went quiet: no one was left to speak to.'}</p>
 <p class="stars">${stars(st)}</p><p><b>${score} points</b>${better ? ' &nbsp;·&nbsp; <span class="new">your best night</span>' : ''}</p>
 <table><tr><td>${n} of ${TOTAL} fireflies</td><td>+${n * 100}</td></tr><tr><td>the old one's answer</td><td>${won ? '+' + old : '0'}</td></tr><tr><td>${m} wrong answer${m === 1 ? '' : 's'}</td><td>${m ? '&minus;' + m * 40 : '0'}</td></tr><tr><td>a swift night (${clock(secs)})</td><td>+${swift}</td></tr>${bold ? `<tr><td>${GS[22]} tongue${GS[22] === 1 ? '' : 's'} worked out unseen</td><td>+${bold}</td></tr>` : ''}${eye ? `<tr><td>${GS[25]} call${GS[25] === 1 ? '' : 's'} read off the light</td><td>+${eye}</td></tr>` : ''}</table>
-<p class="sm">${RULE[0] ? `Tonight the green ones answered with <i>${RULE_TEXT[RULE[0]]}</i>, the` : 'Tonight the'} ${SPECIES[1].name} ones answered with <i>${RULE_TEXT[a]}</i>, the ${SPECIES[2].name} ones with <i>${RULE_TEXT[b]}</i>,<br>${vio ? `and the ${SPECIES[3].name} ones did both: first the ${SPECIES[(RULE[3] - 10) >> 3 === a ? 1 : 2].name} way, then the ${SPECIES[(RULE[3] - 10) >> 3 === a ? 2 : 1].name}.` : `The ${SPECIES[3].name} ones kept their secret.`} ${NIGHT[0] === 0 ? 'Tomorrow they speak differently, and the old one asks one thing more.' : NIGHT[0] === 1 ? 'Tomorrow not even the green ones will be the same.' : 'Every night from here on is like this one: all tongues new, and your best night to beat.'}</p>${better ? '' : bestLine()}
+<p class="sm">${RULE[0] ? `Tonight the green ones answered with <i>${RULE_TEXT[RULE[0]]}</i>, the` : 'Tonight the'} ${SPECIES[1].name} ones answered with <i>${RULE_TEXT[a]}</i>, the ${SPECIES[2].name} ones with <i>${RULE_TEXT[b]}</i>,<br>${vio ? `and the ${SPECIES[3].name} ones in a way of their own, which you found.` : `The ${SPECIES[3].name} ones kept their secret.`} ${NIGHT[0] === 0 ? 'Tomorrow they speak differently, and the old one asks one thing more.' : NIGHT[0] === 1 ? 'Tomorrow not even the green ones will be the same.' : 'Every night from here on is like this one: all tongues new, and your best night to beat.'}</p>${better ? '' : bestLine()}
 <p class="go">Press <kbd>Enter</kbd> or <kbd>R</kbd> for another night</p>`);
 }
 // Another night, without loading the page again.
@@ -404,7 +405,7 @@ const game = {
       const zc = dx * fx + dy * fy + dz * fz;
       const xc = dx * rx + dz * rz, yc = dx * ux + dy * uy + dz * uz;
       if (!(zc > 0.1 && Math.abs(xc) < zc * ta && Math.abs(yc) < zc * th)) {       // out of the picture: above (3), below, behind, right, left (7)
-        tg = -1; behind = Math.abs(yc) > Math.abs(xc) && Math.abs(yc) > 0.8 * Math.abs(zc) ? (yc > 0 ? 3 : 4) : zc < 0 && Math.abs(xc) < -zc ? 5 : xc > 0 ? 6 : 7;
+        tg = -1; behind = zc < 0 && Math.abs(xc) < -zc && Math.abs(yc) < -zc ? 5 : Math.abs(yc) * ta > Math.abs(xc) * th ? (yc > 0 ? 3 : 4) : xc > 0 ? 6 : 7;      // (by the edge of the picture it is beyond)
       }
     }
     GS[20] = behind;
@@ -416,8 +417,13 @@ const game = {
     if (tg !== GS[3]) {
       GS[3] = tg; GT[8] = t; GT[9] = -9; GS[8] |= 1;
       if (tg >= 0) {
-        if (NEXT[tg] < 1e8) NEXT[tg] = Math.max(Math.max(t + 0.5, UE[tg] + 0.35), MT[tg] + 2.5);
+        if (NEXT[tg] < 1e8) NEXT[tg] = Math.max(Math.max(t + 0.9, UE[tg] + 1.2), MT[tg] + 2.5);      // (a dark beat after what it was flashing before I came)
       }
+    }
+    if (tg >= 0) {      // its first call for me waits until I have slowed down beside it (four seconds at most): the first flash is not gone before I look
+      const v2 = cam[5] * cam[5] + cam[6] * cam[6] + cam[7] * cam[7];
+      const wait = (v2 > 6 ? 0.5 : 0) * (t - GT[8] < 4 ? 1 : 0) * (UT[tg] < GT[8] ? 1 : 0);     // (no && here: the warm-up never flies, and what it has not computed throws the code away)
+      NEXT[tg] = Math.max(NEXT[tg], t + wait);
     }
     const st = tg >= 0 || GS[5] ? 0 : behind ? behind : GS[19] > 4 ? 15 + GS[19] : GS[19] > 0 ? 9 + GS[19] : GS[10] >= 0 && best < 256 ? 2 : 0;
     if (st !== GS[26]) { GS[26] = st; GS[8] |= 1; }
@@ -462,8 +468,8 @@ const game = {
             const unseen = !(GS[14] & (1 << sp)) && !(GS[27] & (1 << sp)) ? 1 : 0;
             if (unseen) { GS[21] |= 1 << sp; GS[22]++; }
             GS[14] |= 1 << sp;
-            if (left === 0) { hint('No one calls alone any more. Something bright has woken under the oak.'); for (let i = 0; i < NP; i++) if (ROLE[i] === ELDER) { elderCall(i); NEXT[i] = t + 3; } }
-            else if (GS[1] === 1 && NIGHT[0] === 0) hint('It flies with you now. The other colours answer in other ways: watch a pair of that colour first. And from here on a call is in the light alone: only the second time is it written down for you.');
+            if (left === 0) { hint(eye + 'No one calls alone any more. Something bright has woken under the oak.'); for (let i = 0; i < NP; i++) if (ROLE[i] === ELDER) { elderCall(i); NEXT[i] = t + 3; } }
+            else if (GS[1] === 1 && NIGHT[0] === 0) hint(eye + 'It flies with you now. The other colours answer in other ways: watch a pair of that colour first. And from here on a call is in the light alone: only the second time is it written down for you.');
             else if (unseen) hint(`${eye}It flies with you, and you never watched the ${SPECIES[sp].name} ones talk: worked out unseen. ${left} still call${left === 1 ? 's' : ''} alone.`);
             else hint(`${eye}It flies with you. ${left} still call${left === 1 ? 's' : ''} alone in the dark.`);
           }
@@ -501,12 +507,12 @@ const game = {
       }
       const dx = POS[j] - cam[0], dz = POS[j + 2] - cam[2], dd = dx * dx + dz * dz;
       if (role === CALLER) {                         // a pair starts to talk when I arrive, and says so when I am too far to read it
-        const hx = HOME[j] - cam[0], hz = HOME[j + 2] - cam[2], near = hx * hx + hz * hz < 196 ? 1 : 0;
+        const hx = HOME[j] - cam[0], hy = HOME[j + 1] - cam[1], hz = HOME[j + 2] - cam[2], near = hx * hx + hy * hy + hz * hz < 196 ? 1 : 0;
         if (near && !NEAR[i]) { if (NEXT[i] < 1e8 && NEXT[i] > t + 0.7 && NEXT[MATE[i]] > 1e8) NEXT[i] = Math.max(t + 0.7, Math.max(UE[i], UE[MATE[i]]) + 0.5); if (GS[0] && !(GS[14] & (1 << sp))) once(8 + sp, `Two ${SPECIES[sp].name} ones talk here. Fly close and look at them, and your notebook reads what they say.`); }
         NEAR[i] = near;
-        const m = MATE[i] * 3, mx = (HOME[j] + HOME[m]) * 0.5 - cam[0], my = (HOME[j + 1] + HOME[m + 1]) * 0.5 - cam[1], mz = (HOME[j + 2] + HOME[m + 2]) * 0.5 - cam[2], d3 = mx * mx + my * my + mz * mz;
+        const m = MATE[i] * 3, mx = (HOME[j] + HOME[m]) * 0.5 - cam[0], my = (HOME[j + 1] + HOME[m + 1]) * 0.5 - cam[1], mz = (HOME[j + 2] + HOME[m + 2]) * 0.5 - cam[2];
         const zc = mx * fx + my * fy + mz * fz;
-        READ[i] = near && d3 < 256 && zc > 0.1 && Math.abs(mx * rx + mz * rz) < zc * ta && Math.abs(mx * ux + my * uy + mz * uz) < zc * th ? 1 : 0;
+        READ[i] = near && zc > 0.1 && Math.abs(mx * rx + mz * rz) < zc * ta && Math.abs(mx * ux + my * uy + mz * uz) < zc * th ? 1 : 0;
         const ov = (t < XE[i] ? t : XE[i]) - (t - dt > XS[i] ? t - dt : XS[i]);
         if (ov > 0) WT[i] += READ[i] * ov;            // how long of this exchange I have watched
         if (near && (READ[i] || (ws === 0 && NW[sp] < 3))) ws = 5 + sp - 4 * READ[i];      // (a pair I have all of does not ask to be looked at)
@@ -558,7 +564,7 @@ const game = {
       if (role === FOLLOWER) base = 0.22 + 0.1 * Math.sin(t * 3 + PH[i]);
       if (role === GONE) base = 0.3 * Math.max(0, 1 - mt / 6);
       const awake = role === ELDER && GS[10] === i ? 1 : 0;
-      if (role === ELDER) base = awake || GS[5] ? 0.3 : 0.03;
+      if (role === ELDER) base = GS[5] ? 0.3 : awake ? 0.1 : 0.03;       // (awake it glows low between its flashes, so that they stand out against the sky)
       const c = SPECIES[role === ELDER && !awake ? OLD : sp].col, b = base + f, big = role === ELDER ? 2.2 : 1, o = ns * 8;
       if (role === FOLLOWER) {
         SP[o] = POS[j]; SP[o + 1] = POS[j + 1]; SP[o + 2] = POS[j + 2]; SP[o + 3] = 0.09; SP[o + 4] = c[0] * b * 5; SP[o + 5] = c[1] * b * 5; SP[o + 6] = c[2] * b * 5; SP[o + 7] = 0; ns++;
@@ -579,7 +585,7 @@ const game = {
         SP[o3] = LT[q]; SP[o3 + 1] = LT[q + 1] + 1.6; SP[o3 + 2] = LT[q + 2]; SP[o3 + 3] = 3.4; SP[o3 + 4] = c[0] * e; SP[o3 + 5] = c[1] * e; SP[o3 + 6] = c[2] * e; SP[o3 + 7] = 0; ns++;
       }
       if (awake && nl < 21) {                        // the old one, awake, stands in a wide ring of its own under the oak (a thread would be cut by the leaves)
-        const q = nl * 8, w = 0.7 + 0.2 * Math.sin(t * 1.1) + 0.8 * f;
+        const q = nl * 8, w = 0.4 + 0.1 * Math.sin(t * 1.1) + 1.4 * f;      // (the ring flares with every flash)
         LT[q] = POS[j]; LT[q + 1] = HOME[j + 1] - 3.3; LT[q + 2] = POS[j + 2]; LT[q + 3] = 4.2;
         LT[q + 4] = c[0] * w * 4.5; LT[q + 5] = c[1] * w * 4.5; LT[q + 6] = c[2] * w * 4.5; LT[q + 7] = 0.5; nl++;
       }
