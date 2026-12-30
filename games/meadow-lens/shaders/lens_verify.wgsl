@@ -1,15 +1,20 @@
-// Pixel-honest GPU subject verifier for Meadow Lens v2.0:
-// Runs right after the main render pass using the EXACT rendered 4x MSAA hardware depth buffer (depthMS)
-// and exact spooked creature positions at G.camPos.w!
+// Pixel-honest GPU subject verifier for Meadow Lens v3.0:
+// Runs right after the main render pass against the live 4x MSAA hardware depth buffer (depthMS).
 // Outputs 128 subjects x 2 vec4f:
-//   [i*2+0]: worldPos.xyz, state (butterflies: startled -1, flying 0..0.68, perched 1.0 + sitRemSec; birds: 0 kite / 1 swallow; flora: 1)
-//   [i*2+1]: screenX (0..1), screenY (0..1), apparentPxDiam (at 900p equiv), unoccludedVisFrac (0..1, 4x MSAA averaged)
+//   0..39:   40 butterflies (state: startled <0, flying 0..0.68, perched 1.0 + sitRemSec)
+//   40..47:  8 dragonflies
+//   48..69:  22 birds (16 Fork-tailed Kites, 6 Barn Swallows)
+//   70..93:  24 bees / hoverflies
+//   94:      Ancient Meadow Oak
+//   95..102: 8 Moon-Bell grove beacons across the meadow (for night/ping compass & close inspection)
+//   103..127: 25 DYNAMIC REAL-FLOWER PROBES covering a 5x5 cell grid (10m x 10m) right around & ahead of the camera!
+//             Every probe finds the ACTUAL visible blossom head (exact headAt/stemArc position + real diameter + bit-exact species & plant ID)!
 #include "common.inc.wgsl"
 #include "fauna.inc.wgsl"
 
 @group(1) @binding(0) var<uniform> SPOOK: array<vec4f, 40>;
 @group(1) @binding(1) var depthMS: texture_depth_multisampled_2d;
-@group(1) @binding(2) var<storage, read> STATIC_PTS: array<vec4f>;     // 26 static items: [x, y, z, diam]
+@group(1) @binding(2) var<storage, read> STATIC_PTS: array<vec4f>;     // 9 static items: Oak + 8 Moon-Bell compass beacons
 @group(1) @binding(3) var<storage, read_write> OUT: array<vec4f>;      // 256 vec4f (128 subjects x 2)
 
 fn vSpook(i: u32, t: f32) -> vec4f {
@@ -25,7 +30,6 @@ fn vSpook(i: u32, t: f32) -> vec4f {
   return vec4f(sp.y * dist, lift, sp.z * dist, k);
 }
 
-// Exact seconds remaining before a perched butterfly takes off (matches fauna.inc.wgsl butterflyPath schedule!)
 fn bflySitRem(i: u32, t: f32) -> f32 {
   if (i < 5u) { return 0.0; }
   let c = rnd3(i * 6007u + 101u);
@@ -75,24 +79,31 @@ fn vBirdP(i: u32, t: f32) -> vec3f {
   return vec3f(p.x, d.r + meadowHeight(d) + 0.5 + 0.7 * (1.0 + sin(a * 9.0 + h.z * 9.0)), p.y);
 }
 
-// Honest physical silhouette spans matching WSIZE in lens_fauna.wgsl:
-// Open-wing flying span (~1.65 * WSIZE) vs folded perched silhouette (~1.15 * WSIZE).
+// Honest physical silhouette spans matching lens_fauna.wgsl:
 const BFLY_FLY_DIAM = array<f32, 5>(0.102, 0.140, 0.109, 0.069, 0.076);
 const BFLY_SIT_DIAM = array<f32, 5>(0.072, 0.098, 0.076, 0.050, 0.055);
+// Honest real blossom head diameters matching SP_R in flora.inc.wgsl (Poppy, Cornflower, Daisy, Buttercup, Foxglove, Moon-Bell):
+const FL_DIAM = array<f32, 6>(0.135, 0.092, 0.100, 0.078, 0.175, 0.145);
 
-// Dynamic Moon-Bell lookup in nearby cells right in front of the camera (threads 120..127 -> 8 nearby cells!)
-fn findLocalMoonBell(slotIdx: u32) -> vec4f {
-  let fwd = normalize(vec2f(G.camFwd.x, G.camFwd.z) + vec2f(1e-4, 0.0));
-  let rt = vec2f(-fwd.y, fwd.x);
-  let row = f32(slotIdx / 2u);
-  let col = select(-1.0, 1.0, (slotIdx & 1u) == 1u);
-  let probe = G.camPos.xz + fwd * (1.8 + row * 1.8) + rt * (col * (0.75 + row * 0.55));
-  let tc = vec2i(floor((probe + HALFW) / CELL));
-  if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return vec4f(0.0, 0.0, 0.0, -1.0); }
+struct LocalFlower { p: vec3f, diam: f32, state: f32, valid: bool };
+
+// 5x5 cell grid (25 threads, slots 103..127) centered 2.8m ahead of the camera:
+// Finds the single best ACTUAL visible flower blossom inside each 2m cell (nearest to the center aim ray & foreground!).
+fn findLocalRealFlower(k: u32) -> LocalFlower {
+  var res = LocalFlower(vec3f(0.0), 0.1, 0.0, false);
+  let fwd2 = normalize(vec2f(G.camFwd.x, G.camFwd.z) + vec2f(1e-4, 0.0));
+  let centerXZ = G.camPos.xz + fwd2 * 2.8;
+  let baseC = vec2i(floor((centerXZ + HALFW) / CELL));
+  let gx = i32(k % 5u) - 2;
+  let gz = i32(k / 5u) - 2;
+  let tc = baseC + vec2i(gx, gz);
+  if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return res; }
   let u = vec2u(tc);
   let nFull = cellSlots(cellPeak(u));
-  if (nFull < 1.0) { return vec4f(0.0, 0.0, 0.0, -1.0); }
+  if (nFull < 1.0) { return res; }
   let hc = cellRnd(u);
+
+  var bestScore = -1.0;
   for (var sl = 0u; sl < 64u; sl++) {
     if (f32(sl) >= nFull) { break; }
     let xz = slotXZ(u, sl, hc);
@@ -101,15 +112,45 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
     if (!plantGrows(seed, nFull, xz, td)) { continue; }
     let sp = plantSpecies(seed, xz);
     let s = plantS(seed);
-    if (sp == 5u && !plantRare(sp, s)) {
-      let r = plantR(seed);
-      let h = stemLength(canopyOf(td), sp, r);
-      let b = stemBend(vec3f(xz.x, td.r, xz.y), sp, r);
-      let st = stemArc(vec3f(xz.x, td.r, xz.y), normalize(b.xy), bendAngle(b), h, 0.90);
-      return vec4f(st.p.x, st.p.y - 0.04, st.p.z, 1.0);
+    if (plantRare(sp, s)) { continue; }
+    let r = plantR(seed);
+    let base = vec3f(xz.x, td.r, xz.y);
+    let h = stemLength(canopyOf(td), sp, r);
+    let b = stemBend(base, sp, r);
+    let bd = normalize(b.xy);
+    let bend = bendAngle(b);
+
+    var p = vec3f(0.0);
+    if (sp < 4u) {
+      let H = headAt(stemArc(base, bd, bend, h, NECK), sp, h, s.z);
+      p = H.o;
+    } else if (sp == 4u) {
+      p = stemArc(base, bd, bend, h, 0.78).p;
+    } else {
+      p = stemArc(base, bd, bend, h, 0.90).p - vec3f(0.0, 0.05, 0.0);
+    }
+
+    let clip = G.viewProj * vec4f(p, 1.0);
+    let dist = clip.w;
+    if (dist < 0.35 || dist > 6.5) { continue; }
+    let ndc = clip.xy / dist;
+    let sx = ndc.x * 0.5 + 0.5;
+    let sy = 0.5 - ndc.y * 0.5;
+    if (sx < 0.07 || sx > 0.93 || sy < 0.07 || sy > 0.93) { continue; }
+
+    let dc = length(vec2f(sx - 0.5, sy - 0.5));
+    let diam = FL_DIAM[sp] * (0.82 + 0.36 * r.y);
+    // Favor foreground flowers closest to the center aim reticle (with slight boost for glowing Moon-Bells at night)
+    let nightBoost = select(1.0, 1.45, sp == 5u && G.night.w > 0.45);
+    let sc = exp(-(dc * dc) / 0.025) * (diam / (dist + 0.30)) * nightBoost;
+    if (sc > bestScore) {
+      bestScore = sc;
+      // Bit-exact encoding in f32: 1.0 + sp * 16384 + (seed & 16383) (max 98,304 << 2^24!)
+      let enc = f32(sp * 16384u + (seed & 16383u)) + 1.0;
+      res = LocalFlower(p, diam, enc, true);
     }
   }
-  return vec4f(0.0, 0.0, 0.0, -1.0);
+  return res;
 }
 
 @compute @workgroup_size(64) fn csVerify(@builtin(global_invocation_id) gid: vec3u) {
@@ -146,20 +187,20 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
     let i = idx - 48u;
     p = vBirdP(i, t);
     state = f32(i >= 16u);
-    diam = select(2.2, 0.30, i >= 16u);
+    diam = select(1.65, 0.30, i >= 16u);
   } else if (idx < 94u) {
     let i = (idx - 70u) * 5u;
     let h = rnd3(i * 389u + 5u);
     let hv = vHover(i * 31u + 7u, vBeeHome(i / 5u) + (h.xy - 0.5) * 1.5, 2.6, 1.6 + 1.6 * h.z, 0.3, vec2f(0.03, 0.2), t);
     p = hv.xyz; state = f32(i % 3u == 2u); diam = 0.046;
-  } else if (idx < 120u) {
+  } else if (idx < 103u) {
     let st = STATIC_PTS[idx - 94u];
     p = st.xyz; diam = st.w; state = 1.0;
     valid = diam > 0.01;
   } else {
-    let mb = findLocalMoonBell(idx - 120u);
-    p = mb.xyz; diam = 0.22; state = 1.0;
-    valid = mb.w > 0.5;
+    let fl = findLocalRealFlower(idx - 103u);
+    p = fl.p; diam = fl.diam; state = fl.state;
+    valid = fl.valid;
   }
 
   OUT[idx * 2u] = vec4f(p, state);
@@ -188,13 +229,14 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
   }
 
   // Exact 4x MSAA averaged reversed-Z occlusion test against depthMS (9 taps x 4 samples = 36 reads)!
-  // Averaging all 4 MSAA samples eliminates grass-blade / flower-stem single-sample flicker between HUD and shutter!
+  // Tighter front bias for flowers/Moon-Bells (0.45*diam) so a flower hidden behind foxglove stems is strictly rejected!
   let near = 0.04;
-  let frontDist = max(dist - diam * 0.95, 0.06);
+  let frontBias = select(0.85, 0.55, idx >= 95u);
+  let frontDist = max(dist - diam * frontBias, 0.05);
   let subjZ = near / frontDist;
-  let tol = select(1.08, 1.25, idx == 94u);
+  let tol = select(select(1.06, 1.02, idx >= 95u), 1.25, idx == 94u);
   let cx = sx * W; let cy = sy * H;
-  let sr = clamp(actualPxR * 0.45, 2.0, min(W, H) * 0.14);
+  let sr = clamp(actualPxR * 0.42, 2.0, min(W, H) * 0.14);
 
   let offs = array<vec2f, 9>(
     vec2f(0.0, 0.0),
@@ -215,7 +257,7 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
   OUT[idx * 2u + 1u] = vec4f(sx, sy, pxDiam, visFrac);
 }
 
-// Startup one-shot flora scan (64 x 64) over [-85, 85]^2 using exact cellPeak(tc)
+// Startup one-shot Moon-Bell grove scan (64 x 64) over [-85, 85]^2 for night/ping compass beacons
 @vertex fn vsFlora(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
   return vec4f(f32(i & 1u) * 4.0 - 1.0, f32(i >> 1u) * 4.0 - 1.0, 0.0, 1.0);
 }
@@ -239,16 +281,7 @@ fn findLocalMoonBell(slotIdx: u32) -> vec4f {
       let h = stemLength(canopyOf(td), sp, r);
       let b = stemBend(vec3f(xz.x, td.r, xz.y), sp, r);
       let st = stemArc(vec3f(xz.x, td.r, xz.y), normalize(b.xy), bendAngle(b), h, 0.90);
-      return vec4f(st.p.x, st.p.y - 0.04, st.p.z, 15.0);
-    }
-  }
-  let center = (vec2f(tc) + 0.5) * CELL - HALFW;
-  let ctd = terrainData(center);
-  let dens = density(center, ctd);
-  if (dens > 7.5) {
-    let sp = speciesAt(center, 0.15);
-    if (sp < 5u) {
-      return vec4f(center.x, ctd.r + canopyOf(ctd) * 1.02, center.y, f32(sp) + min(dens / 16.0, 0.99));
+      return vec4f(st.p.x, st.p.y - 0.05, st.p.z, 15.0);
     }
   }
   return vec4f(0.0, 0.0, 0.0, -1.0);

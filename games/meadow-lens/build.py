@@ -143,8 +143,9 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .zfill{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#e7be62,#fff0c0)}
 .breath{width:52px;height:4px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
 .bfill{height:100%;background:#79e0c3}
-#lockState{color:#c9c0ac;max-width:310px;overflow:hidden;text-overflow:ellipsis}
+#lockState{color:#c9c0ac;max-width:340px;overflow:hidden;text-overflow:ellipsis}
 #lockState.ok{color:#9ff2b2}
+#lockState.warn{color:#ff9b8c}
 #helpPop{position:fixed;right:14px;top:88px;width:296px;background:rgba(12,16,13,.92);backdrop-filter:blur(12px);border:1px solid rgba(243,207,122,.26);border-radius:10px;padding:12px 14px;font-size:11.5px;line-height:1.55;color:#dfd7c5;display:none;pointer-events:auto;z-index:7}
 #helpPop.open{display:block}
 #polaroid{position:fixed;right:16px;bottom:52px;width:262px;background:#faf5e8;color:#1b1a16;border-radius:7px;padding:8px 8px 11px;box-shadow:0 18px 46px rgba(0,0,0,.62);transform:translateY(24px) rotate(1.2deg);opacity:0;pointer-events:none;transition:transform .26s cubic-bezier(.2,.9,.2,1),opacity .26s;z-index:6}
@@ -250,8 +251,8 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     <b>Click / Space</b> Shoot · <b>F</b> UV · <b>N</b> Night · <b>R</b> Ping · <b>G</b> Journal · <b>M</b> Mute<br>
     <hr style="border:0;border-top:1px solid rgba(255,255,255,.12);margin:7px 0">
     <b style="color:#f5d380">Compass &amp; Scoring</b><br>
-    <span style="color:#ffd866">● Gold</span> Perched · <span style="color:#58a6ff">● Blue</span> Morpho · <span style="color:#e6dcc2">● Pale</span> Flying · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell (larger = closer)<br>
-    <b>S / S+</b> needs Portrait or Macro fill (crouch close + hold breath). Retakes score the <b>Upgrade</b>; a 2nd clear creature adds <b>Co-Subject</b>.
+    <span style="color:#ffd866">● Gold</span> Perched · <span style="color:#58a6ff">● Blue</span> Morpho · <span style="color:#e6dcc2">● Pale</span> Flying · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell · <span style="color:#ff9b42">☀</span> Sun<br>
+    <b>S / S+</b> is earned on living wildlife (stalk close + crouch + hold breath). Flowers &amp; the Oak earn up to <b>A</b>. Retakes score the <b>Upgrade</b>.
   </div>
 
   <div class="bot-bar">
@@ -277,7 +278,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 <div id="journal">
   <div class="jtop">
     <div>
-      <div class="eyebrow" id="jGuide">Field Guide: 0 / 12 Species</div>
+      <div class="eyebrow" id="jGuide">Field Guide: 0 / 20 Species</div>
       <h2 id="jTitle">Field Journal</h2>
       <div class="jranksub" id="jRankSub"></div>
     </div>
