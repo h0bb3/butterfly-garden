@@ -81,6 +81,8 @@ Times are Swedish time (CET).
 | 03:55 | Glimmer, second version live: the call is read off the firefly's light, and the box writes it only the second time. |
 | 03:57 | Kaleidoscope, round 4: would play again 6, fun 7. 47 butterflies home in one round. "The best moment of the game ends behind my back." |
 | 04:09 | Glimmer, round 3: **would play again 7**, fun 8, the first 7 of the night. "After the first green I nearly always tried the light first." |
+| 04:21 | Kaleidoscope, fourth version live: a homecoming to see, and 45 is told when it happens. |
+| 04:22 | Meadow Lens, round 7: 6 of 10 for the fifth time running. "My last two frames were of a bumblebee; both were scored as a cornflower." |
 
 ## The pitches
 
@@ -461,12 +463,12 @@ No critical fault for the first time: the camera and the card now agree. The cri
 
 Fun is up to 7 and the faults are down to two major ones, and the fifth critic's sentence to a friend is still the first critic's.
 
-| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 |
-|---|---|---|---|---|---|---|---|
-| Would play again | – | 5 | 5 | 6 | 6 | 6 | 6 |
-| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 | 7 |
-| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 | 9 |
-| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 | 1 + 4 |
+| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 | Round 7 |
+|---|---|---|---|---|---|---|---|---|
+| Would play again | – | 5 | 5 | 6 | 6 | 6 | 6 | 6 |
+| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 | 7 | 7 |
+| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 | 9 | 9 |
+| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 | 1 + 4 | 0 + 4 |
 
 The jury gave more for fun than any critic has. The jury played each game for a few minutes; a critic plays three whole rolls and is asked whether it would play a fourth.
 
@@ -492,7 +494,22 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 
 *The sixth critic's best second.*
 
-Six critics, six versions, and the sentence to a friend has not changed since the jury: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer, and "would play again" went from 5 to 6 and stayed.
+**Version 7 and round 7.** The builder answered round 6 with the largest change yet: the check of what is in the picture now runs inside the very frame that is photographed, for every living thing. A seventh critic played three rolls on it. [The whole report](critique/meadow-lens-r7.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **6** | 7 | 6 | 6 | 9 | none critical, 4 major |
+
+- To a friend: "It's a gorgeous little photo safari where sneaking up on a butterfly makes you hold your own breath, but check what the camera thinks you're shooting before you click."
+- "My last two frames were of a bumblebee; both were scored as a cornflower."
+- The best second: "the click on the Brimstone at 0.8 m, alert ring up."
+- Change first: "make the pin choose what the player sees."
+
+![A bumblebee beside the reticle, large and sharp; the label and the Polaroid say "Cornflower"](media/rounds/meadow-lens-r7-bumblebee-scored-as-cornflower.jpg)
+
+*The seventh critic's last frame: a bumblebee, scored as a cornflower, 140 points.*
+
+Seven critics, seven versions, and the sentence to a friend has not changed since the jury: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer, and "would play again" went from 5 to 6 and stayed.
 
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
 
