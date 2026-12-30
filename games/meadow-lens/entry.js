@@ -16,7 +16,17 @@ import { createMeadowLensGame } from './game.js';
 
 // The meadow's sound is the one module the game can do without: where it cannot start (a browser set to keep nothing
 // refuses localStorage, which it reads), the game runs silent instead of not at all.
-const quietAudio = async ctx => { try { return await createAudio(ctx); } catch (e) { console.warn(e); return null; } };
+// And it keeps the clock of the room, not of the meadow: holding my breath and the journal slow the meadow down, and
+// the crickets (which are mixed by ctx.dt) would thin out with it.
+const quietAudio = async ctx => {
+  let a;
+  try { a = await createAudio(ctx); } catch (e) { console.warn(e); return null; }
+  if (a && a.update) {
+    const update = a.update;
+    a.update = c => { const d = c.dt; c.dt = c.realDt > 0 ? c.realDt : d; try { update(c); } finally { c.dt = d; } };
+  }
+  return a;
+};
 
 startLensHost(
   [

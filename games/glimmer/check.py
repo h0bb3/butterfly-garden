@@ -81,6 +81,8 @@ def low_flight(page):
     tr = page.evaluate("(window.lowStop = 1, lowTrace)")
     pts = [(tr[i], tr[i + 1]) for i in range(0, len(tr), 2)]
     pts = [p for k, p in enumerate(pts) if k == 0 or p[0] > pts[k - 1][0] + 1e-4]
+    if len(pts) < 30:
+        return 999.0                                # (too few frames to say anything)
     worst = 0.0
     for a, b, c in zip(pts, pts[1:], pts[2:]):
         v1, v2 = (b[1] - a[1]) / (b[0] - a[0]), (c[1] - b[1]) / (c[0] - b[0])
@@ -135,9 +137,14 @@ def play(page, name):
     wait(page, 3.5)
     ok(g("BG.game.LOG.length") == one and "no call" in g("document.getElementById('top').textContent"), f"{name}: one flash is no call, and the game says so")
     # from 24 m, looking straight at a pair I have not read: the box says it is too far off
-    page.evaluate("i => { const g = BG.game; BG.cam[0] = g.POS[i * 3]; BG.cam[2] = g.POS[i * 3 + 2] + 24; BG.cam[1] = g.POS[i * 3 + 1] + 0.3; BG.cam[3] = 0; BG.cam[4] = 0; }", callers[1] + 1)
-    wait(page, 1.0)
-    ok(g("BG.game.GS[29]") == g(f"BG.game.SPC[{callers[1]}]") + 1 and "too far off" in g("document.getElementById('book').textContent + document.getElementById('lcall').textContent"), f"{name}: a pair looked at from 24 m is said to be too far off to read")
+    far = page.evaluate("""i => { const g = BG.game, x = g.HOME[i * 3], y = g.HOME[i * 3 + 1], z = g.HOME[i * 3 + 2];
+      for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, cx = x + 24 * Math.sin(a), cz = z + 24 * Math.cos(a); let free = true;
+        for (let o = 0; o < g.ROLE.length; o++) { const d = Math.hypot(g.HOME[o * 3] - cx, g.HOME[o * 3 + 2] - cz); if ((g.ROLE[o] === 0 && d < 17) || (g.ROLE[o] === 2 && d < 13) || (g.ROLE[o] === 4 && d < 20)) free = false; }
+        if (free) { BG.cam[0] = cx; BG.cam[2] = cz; BG.cam[1] = y + 0.3; BG.cam[3] = Math.atan2(x - cx, cz - z); BG.cam[4] = 0; BG.cam[5] = BG.cam[6] = BG.cam[7] = 0; return k; } }
+      return -1; }""", callers[1])
+    wait(page, 1.2)
+    seen = g("[BG.game.GS[29], BG.game.GS[19], BG.game.GS[26], [...BG.game.NW]]")
+    ok(far >= 0 and seen[0] == g(f"BG.game.SPC[{callers[1]}]") + 1 and "too far off" in g("document.getElementById('book').textContent") and "too far off" in g("document.getElementById('lcall').textContent"), f"{name}: a pair looked at from 24 m is said to be too far off to read, in the box and in the notebook" + ("" if far >= 0 and seen[0] else f" (place {far}, state {seen})"))
     # the volume keys
     page.keyboard.press("Minus")
     wait(page, 0.3)

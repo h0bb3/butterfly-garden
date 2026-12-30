@@ -60,6 +60,7 @@ export function hold(cam) { MOUSE[0] = 0; MOUSE[1] = 0; cam[5] = 0; cam[6] = 0; 
 // ground.  So the floor is the ground passed through two soft steps (FLR[0], FLR[1]: it bends where the ground has an
 // edge), taken a little ahead of me so that I rise before the slope does, and sinking I slow down as it comes near.
 const CLEAR = 1.05, FLR = new Float64Array(2);
+export function land(cam) { HQ[0] = cam[0]; HQ[1] = cam[2]; ground(); FLR[0] = HQ[2] + CLEAR; FLR[1] = FLR[0]; }      // set down somewhere: the floor is the ground there
 export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number handed to a call is boxed, one object a frame)
   const dt = ctx.dt;
   let yaw = cam[3] + MOUSE[0] * 0.0021 + (HELD[8] - HELD[7]) * 1.7 * dt, pitch = cam[4] - MOUSE[1] * 0.0021 + (HELD[9] - HELD[10]) * 1.3 * dt;
@@ -74,7 +75,8 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
   cam[5] += (dx * v - cam[5]) * k; cam[6] += (dy * v - cam[6]) * k; cam[7] += (dz * v - cam[7]) * k;
   const over = cam[1] - FLR[1], sink = -(over > 0 ? over : 0) * 5 - 0.02;      // the fastest I may sink, so near the floor
   const lift = over > 0.7 ? 0 : over < 0 ? 1 : (1 - over / 0.7) * (1 - over / 0.7), f0 = FLR[1];     // and how much of the floor's rise I take with me, so near it
-  let x = cam[0] + cam[5] * dt, y = cam[1] + (cam[6] > sink ? cam[6] : sink) * dt, z = cam[2] + cam[7] * dt;
+  cam[6] = cam[6] > sink ? cam[6] : sink;       // (the speed I am not allowed is not kept either: Q lifts me at once, and one that waits does not take me for flying)
+  let x = cam[0] + cam[5] * dt, y = cam[1] + cam[6] * dt, z = cam[2] + cam[7] * dt;
   let r = Math.sqrt(x * x + z * z);
   if (r > WORLD.R) { x *= WORLD.R / r; z *= WORLD.R / r; r = WORLD.R; }
   // out of the oak's wood: wider than the meadow's own cylinder at the roots (where the trunk flares) and all the way up to the limbs
@@ -94,7 +96,9 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
   FLR[0] += (raw - FLR[0]) * (jump ? 1 : kf); FLR[1] += (FLR[0] - FLR[1]) * (jump ? 1 : kf);
   const floor = FLR[1], rise = jump || floor < f0 ? 0 : (floor - f0) * lift;       // over the grass: level flight follows the ground
   y += rise;
-  cam[0] = x; cam[2] = z; cam[1] = y < floor ? floor : y > WORLD.MAX_ALT ? WORLD.MAX_ALT : y;
+  const hard = HQ[2] + 0.45;                      // (the soft floor lags the ground a little: never into it)
+  y = y < floor ? floor : y;
+  cam[0] = x; cam[2] = z; cam[1] = y < hard ? hard : y > WORLD.MAX_ALT ? WORLD.MAX_ALT : y;
 }
 
 // ---------------- sound ----------------
@@ -107,8 +111,8 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
 //   hum()     those that fly with me hum their notes, softly: the more of them, the fuller the chord
 // A pause cuts the two ways into the echo (bus, send) off for good, with the tones that were already on their way,
 // and what sounds after it goes two new ways: nothing is heard that the frozen night has not shown yet.
-let AC = null, MASTER = null, OFFLINE = 0, rev = null, bus = null, send = null, wet = null, humG = null, noise = null, muted = 0;
-const WAVE = [], HUMS = [];
+let AC = null, MASTER = null, OFFLINE = 0, rev = null, bus = null, send = null, wet = null, humG = null, noise = null, muted = 0, lastG = null;
+const WAVE = [], HUMS = [], SAID = [];           // SAID[who]: the way out of what firefly who is flashing now (still() closes it)
 export const QUIET = new Uint8Array(1);            // 1: nothing sounds (while the warm-up rehearses the game)
 export const FL = new Float64Array([0.15, 0.52, 0.21]);     // a short flash, a long one, the dark between two (s): the game's own
 export const HZ = new Float64Array([660, 495, 784, 587, 330]);   // the note of each colour, and of the old one
@@ -128,7 +132,7 @@ function lanes() {
 }
 // the context to sound in (a test hands over an OfflineAudioContext and listens to what comes out)
 export function into(ac, master, offline) {
-  AC = ac; MASTER = master; OFFLINE = offline ? 1 : 0; HUMS.length = 0; WAVE.length = 0;
+  AC = ac; MASTER = master; OFFLINE = offline ? 1 : 0; HUMS.length = 0; WAVE.length = 0; SAID.length = 0;
   for (const h of TIMBRE) WAVE.push(ac.createPeriodicWave(new Float32Array(h.length + 1), new Float32Array([0, ...h])));
   // a little air around them: two echoes, left and right, that feed each other and darken
   rev = ac.createGain();
@@ -156,9 +160,19 @@ function ready() {
 export function hush(on) {
   muted = on ? 1 : 0;
   if (!bus) return;
-  wet.gain.value = on ? 0 : 0.6;        // (the echo that is still ringing is not heard either)
-  humG.gain.setTargetAtTime(on ? 0 : 1, AC.currentTime, 0.05);
-  if (on) { bus.gain.value = 0; send.gain.value = 0; } else lanes();
+  const now = AC.currentTime, b = bus, s = send;
+  wet.gain.setTargetAtTime(on ? 0 : 0.6, now, 0.012);        // (the echo that is still ringing is not heard either)
+  humG.gain.setTargetAtTime(on ? 0 : 1, now, 0.05);
+  // the two ways in are closed over a few milliseconds (at once would be a click), with what was on its way; what sounds after goes two new ways
+  b.gain.setTargetAtTime(0, now, 0.008); s.gain.setTargetAtTime(0, now, 0.008);
+  if (!OFFLINE) setTimeout(() => { b.disconnect(); s.disconnect(); }, 400);
+  lanes();
+  SAID.length = 0;
+}
+export function still(who) {                      // firefly who goes dark in the middle of its call: what is left of it is not heard
+  const g = SAID[who];
+  if (!g) return;
+  g.gain.setTargetAtTime(0, AC.currentTime, 0.015); SAID[who] = null;
 }
 // louder, softer (step +1, -1), or as it is (0): the whole page's sound, the meadow's too
 export function setVolume(step) {
@@ -172,7 +186,7 @@ function bell(dest, t, f, d, gain, timbre, long) {
   const o = AC.createOscillator(), g = AC.createGain(), G = g.gain;
   o.setPeriodicWave(WAVE[timbre]); o.frequency.setValueAtTime(f, t);
   G.setValueAtTime(0, t); G.linearRampToValueAtTime(gain, t + 0.012);
-  if (long) { G.setTargetAtTime(gain * 0.7, t + 0.012, 0.12); G.setTargetAtTime(0, t + d - 0.05, 0.045); }       // a long one holds, and ends with the light
+  if (long) { G.setTargetAtTime(gain * 0.7, t + 0.012, 0.12); G.setTargetAtTime(0, t + (d > 0.064 ? d - 0.05 : 0.014), 0.045); }       // a long one holds, and ends with the light (the rest of one, after a pause: never before it has begun)
   else G.setTargetAtTime(0, t + 0.035, 0.055 + d * 0.1);                                                          // a short one is plucked
   o.connect(g).connect(dest); o.start(t); o.stop(t + d + 0.6);
   if (f * 4 < 7000) {
@@ -194,14 +208,16 @@ function place(pan, dist) {
   const lp = AC.createBiquadFilter(), p = new StereoPannerNode(AC, { pan }), w = AC.createGain();
   lp.frequency.value = Math.max(800, 7500 / (1 + dist / 9)); lp.Q.value = 0.4;
   w.gain.value = 0.3 + 0.7 * Math.min(1, dist / 25);
-  lp.connect(p); p.connect(bus); p.connect(w); w.connect(send);
+  const out = AC.createGain();
+  lp.connect(p); p.connect(out); out.connect(bus); out.connect(w); w.connect(send); lastG = out;
   return lp;
 }
 // The flashes of a pattern (first flash in bit 0, 1 = long) in the voice of colour sp, from so many seconds into it
 // (after a pause: the rest).  sp 5 is my own light.
-export function phrase(sp, bits, len, from, gain, pan, dist) {
+export function phrase(sp, bits, len, from, gain, pan, dist, who) {
   if (QUIET[0] || !ready()) return;
   const dest = place(pan, dist), t0 = AC.currentTime + 0.005, hz = sp === 5 ? 440 : HZ[sp];
+  if (who >= 0) SAID[who] = lastG;
   let s = 0;
   for (let k = 0; k < len; k++) {
     const L = (bits >> k) & 1, d = FL[L], f = L ? hz : hz * 1.5;
@@ -258,6 +274,7 @@ export function sting(kind, sp, pan) {
 // Those that fly with me hum: n0..n3 of green, amber, blue and violet (0: silent), an octave under their notes.
 export function hum(n0, n1, n2, n3) {
   if (QUIET[0] || !ready()) return;
+  if (!HUMS.length && n0 + n1 + n2 + n3 === 0) return;      // (no one to hum yet: nothing is started)
   if (!HUMS.length) {
     const lp = AC.createBiquadFilter(), tr = AC.createGain(), lfo = AC.createOscillator(), ld = AC.createGain();
     lp.frequency.value = 1100; tr.gain.value = 0.8; lfo.frequency.value = 0.13; ld.gain.value = 0.2;       // it breathes

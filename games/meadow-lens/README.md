@@ -47,24 +47,30 @@ lightbox and photo export, and Field Guide persistence.
 - Crouching or standing with a subject locked keeps the lens on the point it was aimed at (`aimPt`, the point at the
   subject's distance straight ahead), by the exact angle, until the eye has settled or the mouse moves.
 - The lock is taken by what is aimed at (within 0.42 of the frame from the middle) and kept (`liveStickyId`) until
-  another subject sits in the very middle while the locked one has drifted off, or the locked one is on the roll and
-  a fresh one is as near. T steps through what is near the reticle from left to right, and the choice stands while it
+  another subject has sat in the very middle for a third of a second while the locked one has drifted off (one that
+  flies across does not take the lock, and one on the roll never takes it from a fresh one), or the locked one is on
+  the roll and a fresh one is as near. T steps through what is near the reticle from left to right, and the choice stands while it
   stays there. What is on the roll already ranks at 0.3, animals as well as flowers.
-- A tier holds for a third of a second (`held`: the largest size and visible share lately), so a grade does not
-  flicker with the wingbeat; the shutter scores what the readout showed.
+- A tier holds for a third of a second (`held`: the largest size lately; what is hidden is judged as it is now), so
+  a grade does not flicker with the wingbeat; the shutter scores what the readout showed.
 - A species counts (the counter, the Field Guide) as soon as the lens can name it, at any tier; the New Species bonus
   waits for a shot closer than Distant (`paidSpecies`). Further individuals of a species pay ×0.7, ×0.5, ×0.35
-  (`repeatMult`, fixed per individual when it is first photographed).
+  (`repeatMult`, fixed per individual when it is first photographed, at any distance: that photograph also counts
+  it for the next one's share).
 - `perched` is `state >= 1` everywhere: compass, star, assignments and pay. (The pay used to ask for 1.25, so the last
   quarter second on the flower showed a star and paid nothing.)
-- If the locked subject is not in the exposed frame (a fast pan between the press and the exposure), the photograph
-  is graded as what it shows (`evaluateSubjects` on the capture's own readback), never with a pin over empty sky.
+- If the locked subject is not in the exposed frame (a fast pan between the press and the exposure), the frame is
+  not used and the game says so: no pin over empty sky, and no other subject scored in its place.
 - The verifier keeps one clock for the metadata (`sampleTime`) and one for the pixels (`idTime`); the game reads no
   pixels older than a new roll or a new place (`armTime`).
 - `foley.js` is every sound the camera makes (shutter and film advance, the film running back after the last frame,
   focus, wings, rewards, ping, the zoom motor while the lens turns, cloth, breath, the UV filter, dusk, steps by the
   ground covered). They go through the meadow's master gain, so `M` silences all of it and `,` `.` set one level for
   the page (`meadow-lens-vol`). `soundcheck.py` measures each; `check.py` runs it.
+- Against the trunk, a boulder or the edge I am put outside it and only the speed into it is taken away (being put
+  outside is not a speed: coming down into the trunk from above used to leave me with 96 m/s).
+- The meadow's sound is mixed on the room's clock (`ctx.realDt`, in `entry.js`): holding my breath and the journal
+  slow the meadow (`ctx.timeScale`), not the crickets.
 - `entry.js` lets the game start without the meadow's sound (a browser that refuses `localStorage` threw there, and
   the page stood at "waking the meadow"), and any other failure of the start shows the fallback (`BG.fail`).
 - Photographs are kept at 1280 × 800 (pin and label drawn at that size).

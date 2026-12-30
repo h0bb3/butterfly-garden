@@ -24,7 +24,7 @@ export function createCameraFoley() {
   }
   function applyVolume() {
     const a = window.BG && window.BG.audio && window.BG.audio();
-    if (shared && a && a.ac && a.on) a.master.gain.setTargetAtTime(1.5 * vol, a.ac.currentTime, 0.15);
+    if (a && a.ac && (shared || !ac)) { if (a.on) a.master.gain.setTargetAtTime(1.5 * vol, a.ac.currentTime, 0.15); }     // (the meadow's master, also before my first sound)
     else if (!shared && ac && !offline) out.gain.setTargetAtTime(muted ? 0 : 1.5 * vol, ac.currentTime, 0.05);
   }
   function ensure() {
@@ -69,7 +69,7 @@ export function createCameraFoley() {
     return g;
   }
 
-  return {
+  const api = {
     isMuted: () => muted,
     setMuted(v) { muted = !!v; applyVolume(); },
     volume: () => vol,
@@ -198,4 +198,10 @@ export function createCameraFoley() {
       if (!crouched) tone(t, 82 + Math.random() * 14, 'sine', 0.006, lvl * 0.9, 0.01, 0.025, dest);       // the foot itself
     },
   };
+  // No sound is worth a photograph: whatever goes wrong in one of these is swallowed here.
+  for (const k of Object.keys(api)) {
+    const f = api[k];
+    if (typeof f === 'function') api[k] = (...a) => { try { return f(...a); } catch (e) { return undefined; } };
+  }
+  return api;
 }

@@ -42,6 +42,13 @@ SOUNDS = [
     ("that counted extra", 2.0, "KIT.sting(8, 2, 0)"),
     ("seven fly with me: their hum", 8.0, "KIT.hum(1, 2, 2, 2)"),
 ]
+# what a pause and a firefly that goes dark do to a call that is sounding (measured, not on the page of buttons); ac is the context
+CUTS = [
+    ("a call cut by a pause, its rest after", 4.0, "KIT.phrase(1, 0b0110, 4, 0, 0.17, 0, 3, 7); ac.suspend(0.42).then(() => { KIT.hush(1); ac.resume(); }); ac.suspend(1.0).then(() => { KIT.hush(0); KIT.phrase(1, 0b0110, 4, 0.42, 0.17, 0, 3, 7); ac.resume(); });"),
+    ("the last 50 ms of a long flash", 3.0, "KIT.phrase(1, 0b0110, 4, 0.83, 0.17, 0, 3, 7)"),
+    ("a call stilled in the middle", 3.0, "KIT.phrase(2, 0b0110, 4, 0, 0.17, 0, 3, 7); ac.suspend(0.5).then(() => { KIT.still(7); ac.resume(); });"),
+    ("a new night in the middle of a call", 3.0, "KIT.phrase(0, 0b0110, 4, 0, 0.17, 0, 3, 7); ac.suspend(0.5).then(() => { KIT.hush(0); ac.resume(); });"),
+]
 PAGE = """<!doctype html><meta charset=utf-8><title>Glimmer: its sounds</title>
 <style>body{margin:0;background:#070a14;color:#f1ecdc;font:15px/1.5 Georgia,serif}main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
 h1{font:italic 400 38px/1.1 Georgia,serif;margin:0 0 6px}p{color:#cfd6e6}button{display:block;width:100%;margin:8px 0;padding:12px 16px;text-align:left;
@@ -74,7 +81,7 @@ def render(page, secs, code):
     b64 = page.evaluate("""async ([secs, code, rate]) => {
         const ac = new OfflineAudioContext(2, Math.ceil(secs * rate), rate), m = ac.createGain();
         m.connect(ac.destination); KIT.into(ac, m, 1);
-        new Function(code)();
+        new Function('ac', code)(ac);
         const buf = await ac.startRendering(), n = buf.length, out = new Float32Array(n * 2);
         out.set(buf.getChannelData(0)); out.set(buf.getChannelData(1), n);
         const u8 = new Uint8Array(out.buffer); let s = '';
@@ -144,6 +151,18 @@ def main():
             if m["step"] > 0.02 * m["peak"]:
                 fails.append(f"{name}: a click (above 10 kHz, where no note is, there is {m['step'] / m['peak']:.3f} of the peak)")
             if m["tail"] > 0.003 and "hum" not in name:
+                fails.append(f"{name}: still sounding at the end ({m['tail']:.4f})")
+        for name, secs, code in CUTS:
+            L, R = render(page, secs, code)
+            m, mono = measure(L, R), (L + R) * 0.5
+            quiet = float(np.abs(mono[int(0.62 * RATE):int(0.98 * RATE)]).max())          # (0.1 s after the cut, and its echo with it)
+            print(f"{name:36}{m['peak']:7.3f}{m['rms']:7.3f}{m['centroid']:9.0f} Hz{m['bright']:8.3f}{m['step'] / max(m['peak'], 1e-9):8.3f}{m['tail']:8.4f}{quiet:7.4f} after the cut" if "last" not in name else f"{name:36}{m['peak']:7.3f}{m['rms']:7.3f}{m['centroid']:9.0f} Hz{m['bright']:8.3f}{m['step'] / max(m['peak'], 1e-9):8.3f}{m['tail']:8.4f}")
+            if m["step"] > 0.02 * m["peak"]:
+                fails.append(f"{name}: a click (above 10 kHz there is {m['step'] / m['peak']:.3f} of the peak)")
+            # (a pause silences the echo too; a firefly gone dark and a new night leave the echo of what was heard to ring out)
+            if "last" not in name and quiet > (0.004 if "pause" in name else 0.3 * m["peak"]):
+                fails.append(f"{name}: still heard after it was cut ({quiet:.4f})")
+            if m["tail"] > 0.003:
                 fails.append(f"{name}: still sounding at the end ({m['tail']:.4f})")
     near, far = got["green call, beside you"], got["green call, 25 m off to the left"]
     if not (far["rms"] < near["rms"] * 0.35 and far["bright"] < near["bright"] * 0.7):

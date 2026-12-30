@@ -86,6 +86,6 @@ for (let seed = 1; seed <= 601; seed++) {
 }
 console.log('violet pairs whose examples fit another two tongues:', open, ' examples that are sorted calls:', sorted);
 console.log('the old one\'s own tongue on third nights, by which two in a row:', own5.join(' '), ' it mutters two calls:', two, ' what it mutters fits another tongue:', ownOpen, ' its last call does not tell them apart:', askOpen);
-if (open > 60 || sorted > 60 || ownOpen > 0 || askOpen > 60) bad++;       // (allowed for one night in a hundred: the choice gives way after 200 and 400 tries)
+if (open > 60 || sorted > 60 || ownOpen > 0 || askOpen > 0) bad++;       // (allowed for one night in a hundred: the choice gives way after 200 and 400 tries)
 console.log('nights 6000, problems', bad,  'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
 if (bad) process.exitCode = 1;

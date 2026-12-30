@@ -522,12 +522,12 @@ export async function createVerifier(ctx) {
         const metaArr = new Float32Array(slot.metaBuf.getMappedRange());
         // The metadata and the pixels each keep a clock of their own: a newer reply with metadata only used to make
         // an older reply's pixels count as stale, and they were thrown away.
-        if (slot.ts >= sampleTime - 0.001) {
+        if (slot.ts >= sampleTime) {
           applyMeta(metaArr, true);
           sampleTime = slot.ts;
           api.sampleTime = slot.ts;
         }
-        if (slot.hasId && slot.ts >= idTime - 0.001) {
+        if (slot.hasId && slot.ts >= idTime) {
           const idVis = new Uint32Array(slot.visBuf.getMappedRange());
           const idDist = new Uint16Array(slot.distBuf.getMappedRange());
           const idRaw = new Uint32Array(slot.rawBuf.getMappedRange());

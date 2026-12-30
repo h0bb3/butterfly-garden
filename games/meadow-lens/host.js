@@ -344,7 +344,7 @@ export async function startLensHost(factories, createGame) {
     NS[0] += nd > nm ? nm : nd < -nm ? -nm : nd;
     const sd = SSF[1] - SSF[0], sm = rdt / 0.4;
     SSF[0] += sd > sm ? sm : sd < -sm ? -sm : sd;
-    ctx.dt = rdt * ctx.timeScale;
+    ctx.dt = rdt * ctx.timeScale; ctx.realDt = rdt;
     ctx.time += ctx.dt;
     game.tick(rdt);
     prepare();

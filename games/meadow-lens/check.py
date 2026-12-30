@@ -123,18 +123,19 @@ def play(page):
         page.keyboard.press("KeyC")
         page.wait_for_timeout(900)
 
-    # kites: most of the sixteen can be locked from the ground at 180 mm
+    # the birds overhead (kites and swallows, sixteen): each one I aim at with the long lens is the one that is locked
     g("BG.game._debug.aimAt(b => b.slot === 5, 30)")
     page.wait_for_timeout(500)
+    kites = g("BG.game._debug.verifier.subjects.slice(48, 64).filter(b => b.kind === 'kite').map(b => b.slot)")
     locked, far, kite = 0, 0, None
-    for i in range(48, 64):
+    for i in kites:
         r = g(FOLLOW, [i, 14, 180])
-        if r["lock"] and r["lock"]["kind"] == "kite":
+        if r["lock"] and r["lock"]["id"] == f"bd_{i - 48}":
             locked += 1
             far += r["dist"] > 220
             if kite is None or r["lock"]["distant"]:
                 kite = i
-    ok(locked >= 8, f"{locked} of the 16 kites can be locked from where I stand ({far} of them beyond 220 m, where none could be)")
+    ok(locked >= len(kites) * 0.6, f"{locked} of the {len(kites)} kites can be locked from where I stand, each as itself" + (f" ({far} of them beyond 220 m, where none could be)" if far else ""))
     if kite is not None:
         g(FOLLOW, [kite, 14, 180])
         seen0 = g("BG.game._debug.state().seen")
