@@ -105,8 +105,9 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
 // Everything the game sounds goes into the meadow's own AudioContext (src/audio.js builds it on the first key or
 // click), after its wind and crickets, so M mutes it too.  No sound files: every voice is a few oscillators.
 //   phrase()  what a firefly flashes, as small bells: a long flash is its note, a short one a fifth above, each
-//             colour with a timbre of its own (violet sounds as amber and blue together, which is what it says);
-//             far away it is duller and more of it is echo
+//             colour with a voice of its own (green a struck bar that soon softens, amber a reed that holds, blue a
+//             low bell with a partial that is no harmonic; violet sounds as amber and blue together, which is what
+//             it says); far away it is duller, nearer the middle, and more of it is the air around it
 //   sting()   what happens: a right answer, a wrong one, one that flies off, the old one waking, dawn
 //   hum()     those that fly with me hum their notes, softly: the more of them, the fuller the chord
 // A pause cuts the two ways into the echo (bus, send) off for good, with the tones that were already on their way,
@@ -115,16 +116,28 @@ let AC = null, MASTER = null, OFFLINE = 0, rev = null, bus = null, send = null, 
 const WAVE = [], HUMS = [], SAID = [];           // SAID[who]: the way out of what firefly who is flashing now (still() closes it)
 export const QUIET = new Uint8Array(1);            // 1: nothing sounds (while the warm-up rehearses the game)
 export const FL = new Float64Array([0.15, 0.52, 0.21]);     // a short flash, a long one, the dark between two (s): the game's own
-export const HZ = new Float64Array([660, 495, 784, 587, 330]);   // the note of each colour, and of the old one
+export const HZ = new Float64Array([660, 495, 392, 587, 330]);   // the note of each colour, and of the old one
 export const VOL = new Float64Array([1]);          // how loud the whole page is (0.25 to 1.5), kept for the next visit
 try { const v = +localStorage.getItem('glimmer.vol'); if (v >= 0.25 && v <= 1.5) VOL[0] = v; } catch (e) { /* no storage: as loud as it comes */ }
 const TIMBRE = [                                   // the harmonics of each voice
-  [1, 0.22, 0.1, 0.04],                            // 0 green: glass
-  [1, 0.45, 0.28, 0.14, 0.07],                     // 1 amber: warm, a reed
+  [1, 0.3, 0.06, 0.02],                            // 0 green: a bar of glass
+  [1, 0.4, 0.2, 0.08, 0.03],                       // 1 amber: warm, a reed
   [1, 0.06, 0.02],                                 // 2 blue: nearly pure
   [1, 0, 0.33, 0, 0.12],                           // 3 hollow (a wrong answer)
-  [1, 0.5, 0.2, 0.25, 0.1, 0.12],                  // 4 the old one: a deep bell
+  [1, 0.4, 0.15, 0.12, 0.04],                      // 4 the old one: a deep bell
   [1, 0.3, 0.12],                                  // 5 my own light
+  [1, 0.06, 0.02],                                 // 6 pure (sparks, the octave under the old one)
+];
+// How each voice is struck and held: its attack (s); the strike, a partial at so many times the note, its share and
+// how soon it is gone (s); what a long flash sinks to and how fast (s); how loud a short one is.
+const VOICE = [
+  [0.008, 3, 0.3, 0.02, 0.45, 0.09, 1],            // green: struck, and soon softer
+  [0.014, 4, 0.1, 0.02, 0.7, 0.12, 1],             // amber: it holds
+  [0.01, 2.76, 0.22, 0.2, 0.7, 0.12, 0.85],        // blue: a bell, its odd partial rings on
+  [0.016, 4, 0, 0.02, 0.7, 0.12, 1],
+  [0.02, 2.76, 0.1, 0.3, 0.7, 0.12, 1],            // the old one: a larger bell
+  [0.012, 4, 0.2, 0.022, 0.7, 0.12, 1],
+  [0.012, 4, 0.2, 0.022, 0.7, 0.12, 1],
 ];
 function lanes() {
   bus = AC.createGain(); bus.gain.value = muted ? 0 : 1; bus.connect(MASTER);
@@ -134,14 +147,18 @@ function lanes() {
 export function into(ac, master, offline) {
   AC = ac; MASTER = master; OFFLINE = offline ? 1 : 0; HUMS.length = 0; WAVE.length = 0; SAID.length = 0;
   for (const h of TIMBRE) WAVE.push(ac.createPeriodicWave(new Float32Array(h.length + 1), new Float32Array([0, ...h])));
-  // a little air around them: two echoes, left and right, that feed each other and darken
+  // the air around them: a second of diffuse night, darker than what goes into it (its own noise, the same every time)
   rev = ac.createGain();
-  const lp = ac.createBiquadFilter(); lp.frequency.value = 2200;
-  const dl = ac.createDelay(0.6), dr = ac.createDelay(0.6), fl = ac.createGain(), fr = ac.createGain();
-  dl.delayTime.value = 0.19; dr.delayTime.value = 0.29; fl.gain.value = 0.42; fr.gain.value = 0.42;
+  const lp = ac.createBiquadFilter(); lp.frequency.value = 2600;
+  const sr = ac.sampleRate, nr = Math.ceil(sr * 1.1), ir = ac.createBuffer(2, nr, sr), amp = 1 / Math.sqrt(0.08 * sr);
+  let z = 12345;
+  for (let c = 0; c < 2; c++) {
+    const h = ir.getChannelData(c);
+    for (let i = Math.ceil(sr * 0.012); i < nr; i++) { z = (Math.imul(z, 1664525) + 1013904223) >>> 0; h[i] = (z / 2147483648 - 1) * amp * Math.exp(-(i / sr - 0.012) / 0.16); }
+  }
+  const cv = ac.createConvolver(); cv.normalize = false; cv.buffer = ir;
   wet = ac.createGain(); wet.gain.value = muted ? 0 : 0.6;
-  rev.connect(lp).connect(dl); dl.connect(fl).connect(dr); dr.connect(fr).connect(dl);
-  dl.connect(new StereoPannerNode(ac, { pan: -0.6 })).connect(wet); dr.connect(new StereoPannerNode(ac, { pan: 0.6 })).connect(wet);
+  rev.connect(lp).connect(cv).connect(wet);
   wet.connect(master);
   humG = ac.createGain(); humG.gain.value = muted ? 0 : 1; humG.connect(master);
   const n = ac.sampleRate, nb = ac.createBuffer(1, n, n), d = nb.getChannelData(0);     // a second of noise, for the rush of one that joins
@@ -181,35 +198,39 @@ export function setVolume(step) {
   if (a && a.ac && a.on) a.master.gain.setTargetAtTime(1.5 * VOL[0], a.ac.currentTime, 0.15);
   return a && a.ac ? (a.on ? 1 : 0) : -1;
 }
-// one flash as a bell: struck (a ping two octaves up that is gone at once), then the note
-function bell(dest, t, f, d, gain, timbre, long) {
-  const o = AC.createOscillator(), g = AC.createGain(), G = g.gain;
+// one flash as a bell: struck (a high partial that is soon gone), then the note
+function bell(dest, t, f, d, gain, timbre, long, strike) {
+  const V = VOICE[timbre], a = V[0], o = AC.createOscillator(), g = AC.createGain(), G = g.gain;
+  if (!long) gain *= V[6];
   o.setPeriodicWave(WAVE[timbre]); o.frequency.setValueAtTime(f, t);
-  G.setValueAtTime(0, t); G.linearRampToValueAtTime(gain, t + 0.012);
-  if (long) { G.setTargetAtTime(gain * 0.7, t + 0.012, 0.12); G.setTargetAtTime(0, t + (d > 0.064 ? d - 0.05 : 0.014), 0.045); }       // a long one holds, and ends with the light (the rest of one, after a pause: never before it has begun)
-  else G.setTargetAtTime(0, t + 0.035, 0.055 + d * 0.1);                                                          // a short one is plucked
+  G.setValueAtTime(0, t); G.linearRampToValueAtTime(gain, t + a);
+  if (long) { G.setTargetAtTime(gain * V[4], t + a, V[5]); G.setTargetAtTime(0, t + (d > 0.064 ? d - 0.05 : a + 0.002), 0.045); }       // a long one holds, and ends with the light (the rest of one, after a pause: never before it has begun)
+  else G.setTargetAtTime(0, t + a + 0.023, 0.055 + d * 0.1);                                                      // a short one is plucked
   o.connect(g).connect(dest); o.start(t); o.stop(t + d + 0.6);
-  if (f * 4 < 7000) {
+  const pg = gain * V[2] * (strike === undefined ? 1 : strike);
+  if (pg > 0 && f * V[1] < 7000) {
     const p = AC.createOscillator(), q = AC.createGain();
-    p.frequency.setValueAtTime(f * 4, t); q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(gain * 0.2, t + 0.004); q.gain.setTargetAtTime(0, t + 0.006, 0.022);
-    p.connect(q).connect(dest); p.start(t); p.stop(t + 0.25);
+    p.frequency.setValueAtTime(f * V[1], t); q.gain.setValueAtTime(0, t); q.gain.linearRampToValueAtTime(pg, t + 0.004); q.gain.setTargetAtTime(0, t + 0.006, V[3]);
+    p.connect(q).connect(dest); p.start(t); p.stop(t + 0.1 + V[3] * 7);
   }
 }
 function voiceBell(dest, t, f, d, gain, sp, long) {
-  if (sp === 3) {                                  // violet: amber's voice and blue's at once
-    bell(dest, t, f * HZ[1] / HZ[3], d, gain * 0.67, 1, long); bell(dest, t, f * HZ[2] / HZ[3], d, gain * 0.55, 2, long);      // (as loud as each other: blue's voice carries more)
+  if (sp === 3) {                                  // violet: amber's voice and blue's, the second a breath after the first (two that speak as one)
+    bell(dest, t, f * HZ[1] / HZ[3], d, gain * 0.52, 1, long); bell(dest, t + 0.022, f * HZ[2] / HZ[3], d, gain * 0.5, 2, long);
   } else {
     bell(dest, t, f, d, gain, sp, long);
-    if (sp === 4) bell(dest, t, f * 0.5, d, gain * 0.55, 2, long);       // the old one: an octave below as well
+    if (sp === 4) bell(dest, t, f * 0.5, d, gain * 0.55, 6, long, 0);       // the old one: an octave below as well
   }
 }
-// where a sound comes from: duller and more in the echo the farther off it is (dist in metres, pan -1 to 1)
+// where a sound comes from: the farther off (dist in metres), the duller, the nearer the middle (pan -1 to 1), and the
+// more of it is the air around it and the less the thing itself
 function place(pan, dist) {
-  const lp = AC.createBiquadFilter(), p = new StereoPannerNode(AC, { pan }), w = AC.createGain();
+  const far = Math.min(1, dist / 25), k = pan * (1 - 0.4 * far);
+  const lp = AC.createBiquadFilter(), p = new StereoPannerNode(AC, { pan: k < -1 ? -1 : k > 1 ? 1 : k }), w = AC.createGain(), dry = AC.createGain();
   lp.frequency.value = Math.max(800, 7500 / (1 + dist / 9)); lp.Q.value = 0.4;
-  w.gain.value = 0.3 + 0.7 * Math.min(1, dist / 25);
+  w.gain.value = 0.4 + 0.6 * far; dry.gain.value = 1 - 0.4 * far;
   const out = AC.createGain();
-  lp.connect(p); p.connect(out); out.connect(bus); out.connect(w); w.connect(send); lastG = out;
+  lp.connect(p); p.connect(out); out.connect(dry).connect(bus); out.connect(w); w.connect(send); lastG = out;
   return lp;
 }
 // The flashes of a pattern (first flash in bit 0, 1 = long) in the voice of colour sp, from so many seconds into it
@@ -231,34 +252,42 @@ export function phrase(sp, bits, len, from, gain, pan, dist, who) {
 export function sting(kind, sp, pan) {
   if (QUIET[0] || !ready()) return;
   const t = AC.currentTime + 0.01, hz = HZ[sp];
-  if (kind === 0) {
+  if (kind === 0) {                                // its own note, the fifth, the sixth and the ninth above, and sparks
     const dest = place(pan, 2);
-    for (let k = 0; k < 4; k++) voiceBell(dest, t + 0.1 + k * 0.09, hz * [1, 1.25, 1.5, 2][k], 0.22, 0.1, sp, 0);
-    for (let k = 0; k < 3; k++) bell(place(k === 1 ? 0.7 : -0.7 + k * 0.5, 6), t + 0.5 + k * 0.08, hz * [3, 4, 5][k], 0.15, 0.03, 2, 0);     // sparks
+    for (let k = 0; k < 4; k++) voiceBell(dest, t + 0.1 + k * 0.09, hz * [1, 1.5, 1.6875, 2.25][k], 0.22, [0.1, 0.09, 0.08, 0.06][k], sp, 0);
+    for (let k = 0; k < 3; k++) bell(place(k === 1 ? 0.7 : -0.7 + k * 0.5, 6), t + 0.5 + k * 0.08, hz * [3, 4, 4.5][k], 0.15, 0.022, 6, 0, 0);     // sparks
     const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();      // and the rush of its flight to me
     n.buffer = noise; f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.55);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.045, t + 0.25); g.gain.linearRampToValueAtTime(0, t + 0.7);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.04, t + 0.25); g.gain.linearRampToValueAtTime(0, t + 0.7);
     n.connect(f).connect(g).connect(dest); n.start(t); n.stop(t + 0.8);
-  } else if (kind === 1) {                         // two low hollow notes, the second a little under the first: its light goes out
+  } else if (kind === 1) {                         // two hollow notes, the second a little under the first: its light goes out
     const dest = place(pan, 14);
-    bell(dest, t + 0.12, 233, 0.3, 0.13, 3, 1); bell(dest, t + 0.42, 220, 0.42, 0.13, 3, 1);
-  } else if (kind === 2) {                         // its note slides down and away
-    const o = AC.createOscillator(), g = AC.createGain();
-    o.setPeriodicWave(WAVE[sp === 3 ? 2 : sp]); o.frequency.setValueAtTime(hz, t + 0.5); o.frequency.exponentialRampToValueAtTime(hz * 0.45, t + 2.1);
-    g.gain.setValueAtTime(0, t + 0.5); g.gain.linearRampToValueAtTime(0.08, t + 0.6); g.gain.linearRampToValueAtTime(0, t + 2.1);
-    o.connect(g).connect(place(pan, 20)); o.start(t + 0.5); o.stop(t + 2.2);
+    bell(dest, t + 0.12, 311.1, 0.3, 0.12, 3, 1); bell(dest, t + 0.42, 293.7, 0.42, 0.12, 3, 1);
+  } else if (kind === 2) {                         // it blinks away into the night: its own short flashes, sooner and fainter each, farther and farther off
+    let at = t + 0.5;
+    for (let k = 0; k < 5; k++) {
+      voiceBell(place(pan + (pan < 0 ? -0.08 : 0.08) * k, 10 + k * 9), at, hz * (k & 1 ? 1 : 1.5), 0.15, 0.11 * Math.pow(0.62, k), sp, 0);
+      at += 0.28 - k * 0.04;
+    }
   } else if (kind === 3) {                         // a gong under the oak: partials that are not a chord, the high ones gone first
     const dest = place(pan, 22);
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 5; k++) {
       const o = AC.createOscillator(), g = AC.createGain();
-      o.frequency.setValueAtTime(165 * [1, 2, 2.76, 5.4][k], t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.11 * [1, 0.5, 0.35, 0.15][k], t + 0.02); g.gain.setTargetAtTime(0, t + 0.05, [1.5, 1.1, 0.7, 0.3][k]);
-      o.connect(g).connect(dest); o.start(t); o.stop(t + 7);
+      o.frequency.setValueAtTime(165 * [1, 1.47, 2.11, 2.89, 4.3][k], t); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.14 * [1, 0.45, 0.4, 0.28, 0.12][k], t + 0.04); g.gain.setTargetAtTime(0, t + 0.07, [1.6, 1.2, 0.9, 0.6, 0.3][k]);
+      o.connect(g).connect(dest); o.start(t); o.stop(t + 7.5);
     }
-  } else if (kind === 4 || kind === 5) {           // dawn: a chord that rises slowly out of nothing (E G B E D); a grey one: two notes that sink
-    const dest = place(0, 12), notes = kind === 4 ? [164.8, 196, 246.9, 329.6, 587.3] : [196, 174.6];
+  } else if (kind === 4) {                         // dawn: a chord that rises slowly out of nothing (E G B E D)
+    const dest = place(0, 12), notes = [164.8, 196, 246.9, 329.6, 587.3];
     for (let k = 0; k < notes.length; k++) {
-      const o = AC.createOscillator(), g = AC.createGain(), a = t + 0.3 + k * (kind === 4 ? 0.5 : 0.9);
-      o.setPeriodicWave(WAVE[2]); o.frequency.setValueAtTime(notes[k], a); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(kind === 4 ? 0.05 : 0.07, a + 1.4); g.gain.setTargetAtTime(0, a + 3.2, 1.3);
+      const o = AC.createOscillator(), g = AC.createGain(), a = t + 0.3 + k * 0.5;
+      o.setPeriodicWave(WAVE[2]); o.frequency.setValueAtTime(notes[k], a); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(0.05, a + 1.4); g.gain.setTargetAtTime(0, a + 3.2, 1.3);
+      o.connect(g).connect(dest); o.start(a); o.stop(a + 9);
+    }
+  } else if (kind === 5) {                         // a grey dawn: two notes that sink, each with its octave (a small speaker has no more of it)
+    const dest = place(0, 12);
+    for (let k = 0; k < 4; k++) {
+      const o = AC.createOscillator(), g = AC.createGain(), a = t + 0.3 + (k >> 1) * 0.9;
+      o.setPeriodicWave(WAVE[k & 1 ? 5 : 2]); o.frequency.setValueAtTime((k >> 1 ? 174.6 : 196) * (k & 1 ? 2 : 1), a); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(k & 1 ? 0.028 : 0.075, a + 1.4); g.gain.setTargetAtTime(0, a + 3.2, 1.3);
       o.connect(g).connect(dest); o.start(a); o.stop(a + 9);
     }
   } else if (kind === 6) {                         // the old one turns to another tongue: its own note, twice, low
@@ -266,12 +295,12 @@ export function sting(kind, sp, pan) {
     bell(dest, t + 0.9, 165, 0.3, 0.1, 4, 1); bell(dest, t + 1.25, 220, 0.5, 0.1, 4, 1);
   } else if (kind === 7) {                         // a new night
     const dest = place(0, 12);
-    bell(dest, t + 0.1, 329.6, 0.4, 0.07, 2, 1); bell(dest, t + 0.45, 493.9, 0.6, 0.07, 2, 1);
-  } else if (kind === 8) {                         // that counted extra: three small high bells
-    for (let k = 0; k < 3; k++) bell(place(-0.5 + k * 0.5, 4), t + 0.62 + k * 0.07, hz * [2, 2.5, 3][k], 0.2, 0.05, 2, 0);
+    bell(dest, t + 0.1, 329.6, 0.4, 0.07, 6, 1); bell(dest, t + 0.45, 493.9, 0.6, 0.07, 6, 1);
+  } else if (kind === 8) {                         // that counted extra: three small bells, high but round
+    for (let k = 0; k < 3; k++) bell(place(-0.5 + k * 0.5, 4), t + 0.62 + k * 0.07, [880, 1108.7, 1318.5][k], 0.2, 0.04, 5, 0, 0);
   }
 }
-// Those that fly with me hum: n0..n3 of green, amber, blue and violet (0: silent), an octave under their notes.
+// Those that fly with me hum: n0..n3 of green, amber, blue and violet (0: silent), an octave under their notes (blue, the lowest, at its own).
 export function hum(n0, n1, n2, n3) {
   if (QUIET[0] || !ready()) return;
   if (!HUMS.length && n0 + n1 + n2 + n3 === 0) return;      // (no one to hum yet: nothing is started)
@@ -279,9 +308,10 @@ export function hum(n0, n1, n2, n3) {
     const lp = AC.createBiquadFilter(), tr = AC.createGain(), lfo = AC.createOscillator(), ld = AC.createGain();
     lp.frequency.value = 1100; tr.gain.value = 0.8; lfo.frequency.value = 0.13; ld.gain.value = 0.2;       // it breathes
     lfo.connect(ld).connect(tr.gain); lfo.start(); lp.connect(tr).connect(humG); tr.connect(rev);
+    const sway = AC.createOscillator(), sd = AC.createGain(); sway.frequency.value = 0.071; sd.gain.value = 320; sway.connect(sd).connect(lp.frequency); sway.start();      // and it opens and closes, slowly
     for (let sp = 0; sp < 4; sp++) {
       const g = AC.createGain(); g.gain.value = 0; g.connect(lp);
-      for (const cents of [-5, 5]) { const o = AC.createOscillator(); o.setPeriodicWave(WAVE[2]); o.frequency.value = HZ[sp] * 0.5; o.detune.value = cents; o.connect(g); o.start(); }
+      for (const cents of [-5, 5]) { const o = AC.createOscillator(); o.setPeriodicWave(WAVE[2]); o.frequency.value = HZ[sp] * (sp === 2 ? 1 : 0.5); o.detune.value = cents; o.connect(g); o.start(); }
       HUMS.push(g);
     }
   }

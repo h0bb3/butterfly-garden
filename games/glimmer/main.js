@@ -114,7 +114,7 @@ function tongues() {
 const SPECIES = [
   { name: 'green', css: '#a6ff5c', col: [0.5, 1.0, 0.22], hz: 660 },
   { name: 'amber', css: '#ffb23d', col: [1.0, 0.55, 0.1], hz: 495 },
-  { name: 'blue', css: '#6fb4ff', col: [0.28, 0.55, 1.0], hz: 784 },
+  { name: 'blue', css: '#6fb4ff', col: [0.28, 0.55, 1.0], hz: 392 },
   { name: 'violet', css: '#cf9bff', col: [0.72, 0.38, 1.0], hz: 587 },
   { name: 'the old one', css: '#fff3c4', col: [1.0, 0.9, 0.7], hz: 330 },
 ];
