@@ -60,7 +60,7 @@ export function flyStep(cam, ctx, frozen) {      // (ctx, not its dt: a number h
   const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const f = frozen ? 0 : HELD[0] - HELD[1], s = frozen ? 0 : HELD[3] - HELD[2], u = frozen ? 0 : HELD[4] - HELD[5];
   const dx = cp * sy * f + cy * s, dy = sp * f + u, dz = -cp * cy * f + sy * s;
-  const l = Math.sqrt(dx * dx + dy * dy + dz * dz), v = l > 1e-6 ? (HELD[6] ? SPD[1] : SPD[0]) / (l > 1 ? l : 1) : 0;
+  const l = Math.sqrt(dx * dx + dy * dy + dz * dz), v = SPD[HELD[6] ? 1 : 0] / (l > 1 ? l : 1);       // (no branch for standing still or for Shift: the warm-up holds no key, and a load V8 has not seen there throws the code away at the first key press)
   const k = 1 - Math.exp(-dt * 6);
   cam[5] += (dx * v - cam[5]) * k; cam[6] += (dy * v - cam[6]) * k; cam[7] += (dz * v - cam[7]) * k;
   let x = cam[0] + cam[5] * dt, y = cam[1] + cam[6] * dt, z = cam[2] + cam[7] * dt;
