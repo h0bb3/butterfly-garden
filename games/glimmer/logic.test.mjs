@@ -9,9 +9,9 @@ const { rng } = await import('data:text/javascript,' + encodeURIComponent(fs.rea
 let bad = 0, maxLen = 0, soft = 0; const hist = {};
 for (let seed = 1; seed <= 6000; seed++) {
   const night = seed > 3000 ? 2 : 0;                 // the second half as third nights: the green ones have a tongue too, the old one its own
-  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document',
+  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document', 'hush',
     body + '; NIGHT[0] = ' + night + '; reset({ heightAt: () => 0 }); return { RULE, EX, CB, CL, ROLE, SPC, PLACES, rule, R2, NP, CALLER, LONELY, RULE_TEXT, elderCall, GS, newCall, reset, NIGHT, PREV };');
-  const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {});
+  const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {}, () => {});
   const ans = (k, bits, len) => { g.rule(k, bits, len); return g.R2[0] + ':' + g.R2[1]; };
   hist[g.RULE[1] + ',' + g.RULE[2]] = (hist[g.RULE[1] + ',' + g.RULE[2]] || 0) + 1;
   for (let i = 0; i < g.NP; i++) {
@@ -36,17 +36,18 @@ for (let seed = 1; seed <= 6000; seed++) {
   { const k = g.RULE[3] - 10; if (g.RULE[4] !== 10 + (k & 7) * 8 + (k >> 3) || g.RULE[4] === g.RULE[3]) { bad++; if (bad < 8) console.log('seed', seed, 'the old one\'s own tongue is not the violet one turned round', g.RULE[3], g.RULE[4]); } }
   for (let st = 0; st < (night ? 4 : 3); st++) { g.GS[4] = st; g.elderCall(g.NP - 1); if (st >= 2) { const k = g.RULE[3] - 10, sw = 10 + (k & 7) * 8 + (k >> 3); if (ans(g.RULE[3], g.CB[g.NP - 1], g.CL[g.NP - 1]) === ans(sw, g.CB[g.NP - 1], g.CL[g.NP - 1])) { bad++; if (bad < 8) console.log('seed', seed, 'the old one, call', st, ': both orders answer alike'); } } g.rule(g.RULE[g.SPC[g.NP - 1]], g.CB[g.NP - 1], g.CL[g.NP - 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] > 12) { bad++; console.log("elder answer too long", seed); } }
 }
-// the night after: none of the plain tongues of the night before
+// night after night, as the game goes on (a new seed and one night more each time): none of the plain tongues of the night before
 for (let seed = 1; seed <= 601; seed++) {
-  if (seed === 601) seed = 1248979;                  // (a seed whose fourth night once repeated a tongue)
-  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document',
-    body + '; NIGHT[0] = 2; reset({ heightAt: () => 0 }); return { RULE, reset, NIGHT };');
-  const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {});
-  for (let n = 3; n < 7; n++) {
+  const first = seed === 601 ? 1248979 : seed;       // (a seed whose fourth night once repeated a tongue)
+  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document', 'hush',
+    body + '; NIGHT[0] = 0; reset({ heightAt: () => 0 }); return { RULE, reset, NIGHT, SEED };');
+  const g = f({ search: '?seed=' + first }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {}, () => {});
+  for (let n = 1; n < 7; n++) {
     const before = [g.RULE[0], g.RULE[1], g.RULE[2]];
-    g.NIGHT[0] = n; g.reset({ heightAt: () => 0 });
-    for (const r of [g.RULE[0], g.RULE[1], g.RULE[2]]) if (before.includes(r)) { bad++; if (bad < 8) console.log('seed', seed, 'night', n, 'a tongue of the night before:', before, '->', [g.RULE[0], g.RULE[1], g.RULE[2]]); }
-    if (new Set([g.RULE[0], g.RULE[1], g.RULE[2]]).size !== 3) { bad++; console.log('seed', seed, 'two colours with one tongue'); }
+    g.SEED[0] = (Math.imul(g.SEED[0], 1664525) + 1013904223) >>> 0; g.NIGHT[0] = n; g.reset({ heightAt: () => 0 });
+    const now = n >= 2 ? [g.RULE[0], g.RULE[1], g.RULE[2]] : [g.RULE[1], g.RULE[2]];
+    for (const r of now) if (r && before.includes(r)) { bad++; if (bad < 8) console.log('seed', first, 'night', n + 1, 'a tongue of the night before:', before, '->', now); }
+    if (new Set(now).size !== now.length) { bad++; console.log('seed', first, 'two colours with one tongue'); }
   }
 }
 console.log('nights 6000, problems', bad,  'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
