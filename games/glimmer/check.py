@@ -8,7 +8,8 @@ What is checked: logic.test.mjs (3000 nights); at 1440x900 and 390x844 the page 
 title, starts on Enter; a night is played through the page's own state (window.BG.game): a pair is watched and lands in
 the notebook, three wrong answers make a firefly fly off, right answers make the others follow, the old one answers and
 the result is shown with its score; Enter starts another night with everything reset; an answer begun for one firefly
-is not counted against another; without WebGPU (plain http on a host that is not localhost) and on a phone the page
+is not counted against another; the second and third nights (the old one's own tongue, the green ones' new one);
+without WebGPU (plain http on a host that is not localhost) and on a phone the page
 says so and links back to the meadow.  Exit code 1 if anything fails.
 """
 import argparse, hashlib, http.server, json, pathlib, subprocess, sys, threading, urllib.request
@@ -105,6 +106,27 @@ def play(page, name):
     wait(page, 1.2)
     ok(g("BG.game.GS[0] === 1 && BG.game.GS[1] === 0 && BG.game.GS[2] === 0 && BG.game.LOG.length === 0 && BG.game.GS[16] === 1 && document.getElementById('clk').textContent < '0:03'"), f"{name}: Enter starts another night, with everything reset")
     ok(g("[...BG.game.ROLE].filter(r => r === 2).length") == len(lonely), f"{name}: all of them call alone again")
+    # the second night: the old one ends in a tongue of its own; the third: the green ones have changed theirs
+    for night in (2, 3):
+        back = "(i => { const g = BG.game; BG.cam[0] = g.POS[i * 3] + 3.5; BG.cam[2] = g.POS[i * 3 + 2]; BG.cam[1] = g.POS[i * 3 + 1] + 0.3; BG.cam[3] = Math.PI / 2; BG.cam[4] = 1.4; })"   # beside it, looking up at the sky
+        page.evaluate(back, lonely[0])
+        wait(page, 1.0)
+        page.keyboard.press("KeyJ")
+        wait(page, 2.0)
+        ok(g("BG.game.GS[2]") == 0 and "back to it" in g("document.getElementById('top').textContent"), f"{name}: night {night}: a flash with my back to it is not an answer")
+        for i in lonely:
+            answer(page, i)
+        ok(g("BG.game.GS[1]") == len(lonely) and g("BG.game.GS[22]") == (3 if night == 2 else 4), f"{name}: night {night}: all follow, every tongue worked out unseen ({g('BG.game.GS[22]')})")
+        wait(page, 3)
+        for _ in range(4):
+            answer(page, elder)
+        wait(page, 6.5)
+        text = g("document.getElementById('menuin').textContent")
+        ok("Dawn" in text and "+400" in text and "unseen" in text, f"{name}: night {night}: the old one's four calls answered, dawn")
+        if night == 3:
+            ok("the green ones answered with" in text, f"{name}: night 3: the green ones had a tongue of their own")
+        page.keyboard.press("Enter")
+        wait(page, 1.2)
 
 
 def main():
