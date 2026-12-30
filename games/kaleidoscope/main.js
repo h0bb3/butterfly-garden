@@ -33,7 +33,7 @@ const PJ = new Float64Array(4);
 //    6 warm-up 0/1 | 7 lost to the kites | 8 seconds since the last homecoming | 9 how scattered the group is 0..1
 //    10 seconds since the state changed | 11 seconds flown | 12 sheltered 0/1 | 13 a kite: 0 none, 1 marking, 2 stooping
 //    14 its index | 15 seconds since a kite took one | 16-18 where | 19 seconds the line in the middle still shows | 20 it is about a kite 0/1
-//    21 the warm-up's step counter | 23 this frame's step (s)
+//    21 the warm-up's step counter | 22 frames that run whatever step mode says | 23 this frame's step (s)
 const S = new Float64Array(24);
 const SHOWN = new Int32Array(8).fill(-1);
 // What happened this frame, for events() to tell: the rules only note it. A text or a note in the rules themselves would be
@@ -472,7 +472,8 @@ const game = {
     S[10] += ctx.dt;
     if (S[6]) warm(cam, ctx);
     const st = S[0];
-    if (st === 1 && (!STEP || IN[12] > 0 || S[6])) { if (DEMO) bot(ctx); flightStep(cam, ctx, 1); rules(ctx); events(); showHud(ctx); }
+    if (S[22] > 0) S[22]--;
+    if (st === 1 && (!STEP || IN[12] > 0 || S[6] || S[22] > 0)) { if (DEMO) bot(ctx); flightStep(cam, ctx, 1); rules(ctx); events(); showHud(ctx); }
     else if (st === 1 || st === 3) hold(cam);     // paused, or ?step with no key held: time stands still
     else orbit(cam, ctx);
   },
@@ -500,7 +501,7 @@ function go() {
   if (S[0] === 0 || S[0] === 2) {
     if (S[0] === 2 && S[10] < 1.2) return;
     reset(); C.NS[0] = C.NS[1] = 0; flash.style.opacity = 0;     // a new day: not the night and the last words of the round before
-    drawStep(C); showHud(C);                      // what is drawn and written is the new round's from its first frame
+    S[22] = 2;                                    // (in step mode too the first frames run: what is drawn and written is the new round's)
   }
   clearTimeout(again);
   S[0] = 1; S[10] = 0;
