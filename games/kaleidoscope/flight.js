@@ -20,7 +20,7 @@ export const IN = new Float64Array(16);
 export const P = new Float64Array(32);
 // CM, the camera's own state: 0-2 where it was to be a frame ago (x, height, z) | 3 how fast it rises (m/s) | 4 its tilt down at a
 //    butterfly that is lower than it (rad) | 5 how fast that turns | 6 how far it has drawn back for the grass 0..1 | 7 the keys' turn (rad/s)
-const CM = new Float64Array(9);
+const CM = new Float64Array(12);
 const T = new Float64Array(8);                     // ground(): in x, z; out ground height, top of the grass, how thick the flowers stand (0..1)
 const RK = new Float64Array(ROCKS.length * 4);
 let hf = null, can = null, flw = null, eye = null, groundY0 = 0;
@@ -232,7 +232,17 @@ export function flightStep(cam, ctx, live) {
   // tilt was what was left of the way down after each frame, so that it shook with every uneven frame.)
   // All of it moves by the exact solution for the step, whatever the step is: a lag that depends on the frame's length is a shake.
   CM[6] += ((deep < 0 ? 0 : deep > 1 ? 1 : deep) - CM[6]) * (1 - Math.exp(-3 * dt));
-  const D = 0.62 + P[28] + 0.8 * CM[6], H = 0.17 + 0.3 * P[28];
+  let D = 0.62 + P[28] + 0.8 * CM[6], H = 0.17 + 0.3 * P[28];
+  // The trunk: where it would stand between them the camera draws in toward the butterfly, along its own line, so that the
+  // butterfly stays in the middle (pushed aside, it lost it out of the picture). It lets go softly at the trunk's side and over it.
+  const tr = groundY0 + 7.5 - P[18], R = 1.7 * (tr < 0 ? 0 : tr > 2 ? 1 : tr * 0.5), aa = ax * ax + az * az + 1e-4, xa = x * ax + z * az, rr2 = x * x + z * z, h2 = rr2 - xa * xa / aa;
+  let cut = 1;
+  if (xa > 0 && h2 < R * R) {
+    const t = (xa - Math.sqrt(aa * (R * R - h2))) / aa, m = (R - Math.sqrt(Math.max(h2, 0))) * 2.5;
+    if (t < D) cut = 1 + (Math.max(t, 0.1) / D - 1) * (m > 1 ? 1 : m);
+  }
+  CM[9] += (cut - 1 - CM[9]) * (1 - Math.exp(-14 * dt));       // (0 = at its full distance)
+  H -= 0.35 * CM[9]; D *= 1 + CM[9];
   const gx = x - ax * D, gz = z - az * D, e1 = Math.exp(-26 * dt), wx = (gx - CM[0]) / dt / 26, wz = (gz - CM[2]) / dt / 26;
   let cx = gx - wx + (P[17] - CM[0] + wx) * e1, cz = gz - wz + (P[19] - CM[2] + wz) * e1;
   CM[0] = gx; CM[2] = gz;
@@ -242,13 +252,6 @@ export function flightStep(cam, ctx, live) {
   const wy = (gy - CM[1]) / dt, O = 20, e2 = Math.exp(-O * dt), r0 = P[18] - CM[1] + 2 * wy / O, q0 = CM[3] - wy, m0 = (q0 + O * r0) * dt;
   let cy = gy - 2 * wy / O + (r0 + m0) * e2;
   CM[3] = wy + (q0 - O * m0) * e2; CM[1] = gy;
-  // the trunk: the camera stays on the player's side of it (thrown out to the nearest side, it could look at the bark from behind)
-  const tr = groundY0 + 7.5 - cy, R = tr < 0 ? 0 : tr > 1.5 ? 1.6 : 1.0667 * tr;
-  r = Math.sqrt(x * x + z * z) + 1e-3;
-  const al = (cx * x + cz * z) / r;
-  if (R > 0 && al < 0.9 && r < 5) { cx += x / r * (0.9 - al); cz += z / r * (0.9 - al); }
-  r = Math.sqrt(cx * cx + cz * cz) + 1e-3;
-  if (r < R) { cx *= R / r; cz *= R / r; }
   P[17] = cx; P[18] = cy; P[19] = cz;
   const dev = cy - free, tl = (dev > 0 ? 0.42 : 0.12) * Math.atan2(dev, D), O2 = 9, e3 = Math.exp(-O2 * dt), wt = (tl - CM[8]) / dt, r3 = CM[4] - CM[8] + 2 * wt / O2, q3 = CM[5] - wt, m3 = (q3 + O2 * r3) * dt;
   CM[4] = tl - 2 * wt / O2 + (r3 + m3) * e3; CM[5] = wt + (q3 - O2 * m3) * e3; CM[8] = tl;
@@ -319,8 +322,8 @@ export function bindInput(canvas, press) {
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('mousemove', e => {
     if (document.pointerLockElement === canvas) { IN[0] += e.movementX; IN[1] += e.movementY; }
-    else IN[11] = 1;
+    else if (!e.target.closest || !e.target.closest('#vol')) IN[11] = 1;
     IN[9] = e.clientX / innerWidth * 2 - 1; IN[10] = e.clientY / innerHeight * 2 - 1;
   });
-  document.addEventListener('pointerlockchange', () => { IN[8] = document.pointerLockElement === canvas ? 1 : 0; });
+  document.addEventListener('pointerlockchange', () => { IN[8] = document.pointerLockElement === canvas ? 1 : 0; IN[11] = 0; });
 }

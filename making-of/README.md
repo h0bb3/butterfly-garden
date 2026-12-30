@@ -27,7 +27,7 @@ Times are Swedish time (CET).
 | Builder | GPT-6.3 Astra (Codex) | Silk Stakes and Dewdrop Open, started 24 minutes late (see Bloopers) |
 | Judges | Claude Opus 5.6 · Gemini 4 Neon · GPT-6.3 Astra | The blind jury |
 | Critics | Claude Opus 5.6 (18 reports) · Gemini 4 Neon (2 reports, and one that never came) | The blind rounds on the three winners: each critic new, with a link and the play tool, and no memory of the others |
-| Round two of Kaleidoscope | Claude Opus 5.6 · Gemini 4 Carbon | Opus built it and gave three more blind critics; Gemini listened to recordings of the sound (4 reports) and reviewed the code (3 times) |
+| Round two of Kaleidoscope | Claude Opus 5.6 · Gemini 4 Carbon | Opus built it and gave three more blind critics; Gemini listened to recordings of the sound (4 reports) and reviewed the code (4 times) |
 | Code reviewers | GPT-6.3 Astra · Claude Opus 5.6 · Gemini 4 Neon | Each game's code was read by another model family than its builder's: Glimmer by GPT, Kaleidoscope by GPT and then Gemini, Meadow Lens by Claude Opus; the play tool and the landing page by Claude Opus |
 
 ## Timeline
@@ -105,7 +105,7 @@ Times are Swedish time (CET).
 | 06:37 | The fix is proven, and its push is refused: the producer's log entry "the third version stands" got there first. |
 | 06:50 | Glimmer's fourth version is live, with the fix. All three games are in their final versions, eight hours and twenty-five minutes after the first builder started. |
 | morning | The owner's answers, the first human judgement of the games: keep the jury's ten copies, and yes to one more round. Kaleidoscope was the weakest; it needs better sound design, and the camera shakes when you dive into the grass. No critic had judged the sound: the play tool gives them none, and five of Kaleidoscope's six reports say so. New builders take over from here. |
-| 30 December, morning | One more round: a new builder, Claude Opus 5.6, takes over Kaleidoscope. Four listeners, three blind critics and three code reviews later a preview is ready for the owner's ears. |
+| 30 December, morning | One more round: a new builder, Claude Opus 5.6, takes over Kaleidoscope. Four listeners, three blind critics and four code reviews later a preview is ready for the owner's ears. |
 
 ## The pitches
 
@@ -960,9 +960,11 @@ A builder that cannot hear needs ears. Gemini 4 Carbon can listen to an mp3, so 
 
 Gemini played too, but gave no scores: GEMINI_LINE
 
-**Code review**, by Gemini 4 Carbon, three times: 18 findings, then 9 in the mending of those, then 9 in what came after. All are mended. The third found the builder's newest light painted on top of the butterflies it was to show, and a column of light for a sleeper that did not exist, in the middle of home. The critics had not remarked on either.
+**Code review**, by Gemini 4 Carbon, four times: 18 findings, then 9 in the mending of those, 9 in what came after, and 7 in the mending of that. All are mended. The third found the builder's newest light painted on top of the butterflies it was to show, and a column of light for a sleeper that did not exist, in the middle of home. The critics had not remarked on either. The fourth found the worst of them all, and it was live in the preview: see the bloopers.
 
 ## Bloopers
+
+**The night without a kite.** The last change before the owner was asked to play was one line about dusk, with a comment after it, and the comment swallowed what stood behind it on the same line: the clock of the round. No kite came, those brought home hung still in the air, and the preview stood like that for twenty minutes. Every automatic check passed, because each of them set the clock itself. The same slip, a comment that swallows the rest of its line, had already happened in the first night. Now a round that nobody helps along is part of the checks: does a kite come?
 
 - **The disk was full.** The Codex builder could not start with the others: the machine it runs on had under 10 GB of disk left, and the fleet refuses to start agents there below that. A clean-up agent freed space, and Codex started 24 minutes after the others with the same deadline. It pitched 20 minutes later.
 - **Asking the one person who did not want to be asked.** Gemini finished first by a wide margin, and immediately asked the owner to pick one of its two games. The whole point of the evening was that the owner would not pick.

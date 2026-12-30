@@ -135,7 +135,7 @@ export function createSoundscape() {
     N.stoopF = filt('bandpass', 700, 3); N.stoop = gain(0); N.stoopP = pan(0); loop('air', 0, N.stoopF, 1.5); N.stoopF.connect(N.stoop).connect(N.stoopP).connect(N.near); N.stoopP.connect(N.room);
     chord(0, true);
     for (let i = 5; i < 10; i++) T[i] = rnd(1, 5); T[7] = rnd(14, 34);   // (not everything at once in the first moment)
-    N.master.gain.setTargetAtTime(level(), ac.currentTime, 0.8);
+    N.master.gain.setTargetAtTime(level(), ac.currentTime, 0.08);
   }
   // (the convolver takes only an impulse of the context's own rate)
   function resample(b) {
@@ -144,12 +144,17 @@ export function createSoundscape() {
     for (let c = 0; c < 2; c++) { const a = b.getChannelData(c), d = o.getChannelData(c); for (let i = 0; i < n; i++) { const x = i * k, j = x | 0; d[i] = a[j] + ((a[j + 1] || 0) - a[j]) * (x - j); } }
     return o;
   }
-  // (while one holds it down deeper, a lighter one does not lift it, nor end it sooner)
+  // Each holds the bus down to its own level for its own time; where they meet, the deepest counts. (The last one asked for used
+  // to decide alone: nectar lifted the silence after a loss, and a light one stretched a deep one.)
   const duck = (n, v, t, sec) => {
-    const g = n.gain;
-    if (t < n.until && v > n.low) { v = n.low; sec = Math.max(sec, n.until - t); }
-    n.low = v; n.until = t + sec;
-    g.cancelScheduledValues(t); g.setTargetAtTime(v, t, 0.02); g.setTargetAtTime(1, t + sec, 0.25);
+    const h = n.holds = (n.holds || []).filter(x => x[1] > t - 2), g = n.gain; h.push([t, t + sec, v]);
+    let now = 1;
+    g.cancelScheduledValues(t);
+    for (const b of [t, ...h.flatMap(x => [x[0], x[1]]).filter(x => x > t).sort((p, q) => p - q)]) {
+      const w = h.reduce((m, x) => x[0] <= b && b < x[1] ? Math.min(m, x[2]) : m, 1);
+      if (w !== now || b === t) g.setTargetAtTime(w, b, w < now ? 0.02 : 0.25);
+      now = w;
+    }
   };
   const level = () => on ? 1.2 * volume * volume : 0;
 
@@ -223,7 +228,7 @@ export function createSoundscape() {
 
     if (threat === 2 && t >= T[16]) {             // it hangs over them: its wings, slow, and two notes that rub
       const q = 1 - Math.min(1, (t - T[17]) / 6);
-      play('whump', t + 0.01, { g: 0.62, pan: kp * 0.5, rate: rnd(0.92, 1.06), rv: 0.25 }); play('wood', t + 0.02, { g: 0.2, rate: hz(-13), pan: kp * 0.4, rv: 0.5 }); play('wood', t + 0.03, { g: 0.17, rate: hz(-12), pan: -kp * 0.4, rv: 0.5 });
+      play('whump', t + 0.01, { lp: under > 0.5 ? 1000 : 6000, g: 0.62, pan: kp * 0.5, rate: rnd(0.92, 1.06), rv: 0.25 }); play('wood', t + 0.02, { to: N.music, g: 0.2, rate: hz(-13), pan: kp * 0.4, rv: 0.5 }); play('wood', t + 0.03, { to: N.music, g: 0.17, rate: hz(-12), pan: -kp * 0.4, rv: 0.5 });
       T[16] = t + 0.42 + 0.3 * q;
     }
 
@@ -253,7 +258,7 @@ export function createSoundscape() {
     // the nearest sleeper calls: a small glass note from where it sleeps
     if (t >= T[8]) {
       T[8] = t + rnd(1.7, 3.1);
-      if (flown && I[22] && dread < 0.4 && nf < 40) { const h = hear(I[20], I[21], I[19]); if (h.dist < 45) { const g = 0.085 * far(h.dist, 9), k = 4 + (Math.random() * 4 | 0); play('glass', t + 0.02, { to: N.music, g, rate: rung(k), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); play('glass', t + 0.02 + rnd(0.13, 0.2), { g: g * 0.6, rate: rung(k + 1), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); } }
+      if (flown && I[22] && dread < 0.4 && nf < 40) { const h = hear(I[20], I[21], I[19]); if (h.dist < 45) { const g = 0.085 * far(h.dist, 9), k = 4 + (Math.random() * 4 | 0); play('glass', t + 0.02, { to: N.music, g, rate: rung(k), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); play('glass', t + 0.02 + rnd(0.13, 0.2), { to: N.music, g: g * 0.6, rate: rung(k + 1), pan: h.pan * 1.1, rv: 0.9, cut: 1.2 }); } }
     }
     // the last of the light is counted: a bell at 30, 20 and 10 seconds
     if (flown) for (const q of BELLS) if (T[11] > q && I[3] <= q) { play('bell', t + 0.01, { g: 0.3 + (30 - q) * 0.008, rate: 0.75, rv: 0.8, to: N.music }); if (q < 30) play('bell', t + 0.55, { g: 0.2, rate: 0.75, rv: 0.8, to: N.music }); }
@@ -306,7 +311,7 @@ export function createSoundscape() {
       play('mew', t + 0.32, { to: N.world, rate: again ? rnd(0.8, 0.9) : rnd(0.92, 1.1), g: (again ? 0.45 : 1) * (0.1 + 0.11 * far(k.d, 25)), pan: k.pan, lp: Math.min(2500, dull(k.d * 0.5)), rv: 2.6, cut: again ? 0.8 : 0 });
     } else if (code === 11) { T[16] = 0; T[17] = Math.max(T[17], t); duck(N.worldD, 0.45, t, 1.2); }        // it hangs over them: tick() beats its wings
     else if (code === 5) {                        // it dives
-      const k = sideK(); duck(N.musicD, 0.55, t, 0.5); play('mew', t, { g: 0.26, rate: 1.12, pan: k.pan, lp: 3200, rv: 0.7, cut: 0.6 }); play('thud', t, { g: 0.42, rate: 0.7 });
+      const k = sideK(); duck(N.musicD, 0.55, t, 0.5); play('mew', t, { to: N.world, g: 0.26, rate: 1.12, pan: k.pan, lp: 3200, rv: 0.7, cut: 0.6 }); play('thud', t, { g: 0.42, rate: 0.7 });
     } else if (code === 6) {                      // it took one, and others fled: all is still for a breath, but for a snap and two notes that sink
       T[1] = 0.4; T[15] = t + 1.35; duck(N.musicD, 0.1, t, 1.1); duck(N.worldD, 0.2, t, 1.1); duck(N.roomD, 0.25, t, 1.1); to(N.stoop.gain, 0, t, 0.03);
       play('snap', t, { g: 0.6, lp: 3000, spread: 0.3 }); play('strike', t + 0.02, { g: 0.7, lp: 2200 });
@@ -340,9 +345,9 @@ export function createSoundscape() {
     // (no sound is no reason not to fly: a browser that gives none, or not yet, throws or refuses here. Safari has a third state, 'interrupted')
     wake() {
       if (!ready || !on || !window.AudioContext || document.hidden) return;
-      try { if (!ac) { build(); T[0] = 0; } if (ac.state !== 'running') { waking = performance.now() + 1500; ac.resume().then(() => { waking = 0; }, () => { waking = 0; }); } } catch (e) { if (ac) ac.close().catch(() => {}); ac = null; ready = false; }
+      try { if (!ac) { build(); T[0] = 0; } if (ac.state !== 'running') { T[11] = 0; waking = performance.now() + 1500; ac.resume().then(() => { waking = 0; }, () => { waking = 0; }); } } catch (e) { if (ac) ac.close().catch(() => {}); ac = null; ready = false; }
     },
-    sleep(v) { if (ac) (v ? ac.suspend() : on ? ac.resume() : Promise.resolve()).catch(() => {}); },
+    sleep(v) { if (!v && on) { waking = performance.now() + 1500; T[11] = 0; } if (ac) (v ? ac.suspend() : on ? ac.resume() : Promise.resolve()).catch(() => {}); },
     // (Firefox and Safari need a moment to start: what is asked for in that moment is played when they have)
     hit(code, a) { if (rec.on) rec.hits.push([rec.track.length, code, a]); if (ac && (ac.state === 'running' || performance.now() < waking)) hit(code, a, ac.currentTime + 0.01); },
     due(c) { E[0] += c.dt; if (E[0] < 0.066) return false; E[0] = E[0] < 0.132 ? E[0] - 0.066 : 0; return true; },

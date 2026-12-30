@@ -173,7 +173,7 @@ function rules(ctx) {
   // The step is the flight's own, with its ceiling: on a slow frame both lose the same time.
   const dt = Math.min(Math.max(IN[13] > 1 ? ctx.dt * 0.5 : ctx.dt, 1e-4), 0.05), x = P[0], z = P[2];
   S[1] -= dt; S[8] += dt; S[11] += dt; S[15] += dt; S[9] *= Math.exp(-1.4 * dt);
-  if (W[0] < 0 && S[4] >= 110 && S[3] === 0 && S[1] > 12) S[1] -= 8 * dt;       // all are home and the oak has no wish left: now the night may come
+  if (S[4] >= 110 && S[3] === 0 && S[1] > 12 && (W[0] < 0 || (W[0] === 4 && W[5] <= 0 && S[1] > DUSK - 18))) S[1] -= 8 * dt;       // all are home and the oak has no wish left: now the night may come (or the evening, if that is what the last wish waits for)
   const n = 1 - S[1] / DUSK;
   ctx.NS[1] = n < 0 ? 0 : n > 1 ? 1 : Math.sqrt(n);          // (the root: the sky has to turn while there is still time to see it and fly home)
   // in the grass or under the oak's crown no kite can see the butterflies
@@ -477,7 +477,7 @@ function proj(G) {
   const x = AR[0], y = AR[1], z = AR[2];
   const cx = G[0] * x + G[4] * y + G[8] * z + G[12], cy = G[1] * x + G[5] * y + G[9] * z + G[13], cw = G[3] * x + G[7] * y + G[11] * z + G[15];
   if (cw > 0.05) { PJ[0] = cx / cw; PJ[1] = cy / cw; PJ[2] = PJ[0] > -0.93 && PJ[0] < 0.93 && PJ[1] > -0.9 && PJ[1] < 0.8 ? 1 : 0; }
-  else { PJ[0] = cx < 0 ? -50 : 50; PJ[1] = cy < 0 ? -4 : 4; PJ[2] = 0; }             // behind: at the side to turn to (it pointed up or down by chance, and at nothing)
+  else { PJ[0] = cx * 20; PJ[1] = cy * 20; PJ[2] = 0; }             // behind: out along its direction
 }
 // One sign into MU for the place in AR: on the thing itself while it is in view (if `onIt`), else at the screen's edge, pointing to it.
 function sign(slot, kind, G, onIt) {
@@ -487,19 +487,14 @@ function sign(slot, kind, G, onIt) {
     MU[o] = PJ[0]; MU[o + 1] = PJ[1]; MU[o + 2] = AR[4]; MU[o + 3] = onIt > 0 ? kind : 0; MU[o + 4] = 0; MU[o + 5] = AR[3]; MU[o + 6] = 0;
     return;
   }
-  // How far round it is. Beside or behind: the farther round, the lower it stands at the side, and straight behind it is at the
-  // foot (it told which side, but not how far to turn). Ahead, but over or under the picture: at the top or the bottom.
+  // At the edge, out along its direction. But beside or behind, how far round it is tells more: the farther round, the lower it
+  // stands at the side, and straight behind it is at the foot (it told which side, but not how far to turn). Between the two it glides.
   const dx = AR[0] - P[17], dz = AR[2] - P[19], c = Math.cos(P[7]), n = Math.sin(P[7]), e = Math.atan2(dx * c + dz * n, dx * n - dz * c), a = e < 0 ? -e : e;
-  if (a < 0.6 && PJ[0] * PJ[0] === 2500) { PJ[0] = e * 60; PJ[1] = PJ[1] < 0 ? -40 : 40; }
   const ax = PJ[0] < 0 ? -PJ[0] : PJ[0], ay = PJ[1] < 0 ? -PJ[1] : PJ[1], sx = 0.88 / (ax + 1e-6), sy = (PJ[1] > 0 ? 0.66 : 0.76) / (ay + 1e-6), k = sx < sy ? sx : sy;
-  if (a >= 0.6 && sx < sy) {
-    const u = (a - 0.6) * 0.3935, w = u > 0.72 ? 1 - (u - 0.72) * 2.6 : 1;
-    MU[o] = (PJ[0] < 0 ? -0.88 : 0.88) * w; MU[o + 1] = 0.22 - 0.94 * (u > 0.8 ? 0.8 : u) * 1.05; MU[o + 2] = kind === 2 ? 0.105 : 0.095; MU[o + 3] = kind;
-    MU[o + 4] = (PJ[0] < 0 ? 1.5708 : -1.5708) * (1 + (u > 0.35 ? (u - 0.35) * 1.4 : 0)); MU[o + 5] = AR[3]; MU[o + 6] = 1;
-    return;
-  }
-  MU[o] = PJ[0] * k; MU[o + 1] = PJ[1] * k; MU[o + 2] = kind === 2 ? 0.105 : 0.095; MU[o + 3] = kind;
-  MU[o + 4] = Math.atan2(-PJ[0] * G[124] * G[127], PJ[1]); MU[o + 5] = AR[3]; MU[o + 6] = 1;
+  const u = a < 0.6 ? 0 : (a - 0.6) * 0.3935, w = u > 0.72 ? 1 - (u - 0.72) * 3.57 : 1, side = e < 0 ? -1 : 1, q = a < 0.6 ? 0 : a > 1.1 ? 1 : (a - 0.6) * 2;
+  const px = PJ[0] * k, py = PJ[1] * k, an = Math.atan2(-PJ[0] * G[124] * G[127], PJ[1]);
+  MU[o] = px + (side * 0.88 * w - px) * q; MU[o + 1] = py + (0.22 - 0.987 * (u > 0.8 ? 0.8 : u) - py) * q; MU[o + 2] = kind === 2 ? 0.105 : 0.095; MU[o + 3] = kind;
+  MU[o + 4] = an + (side * -1.5708 * (1 + (u > 0.35 ? (u - 0.35) * 1.4 : 0)) - an) * q; MU[o + 5] = AR[3]; MU[o + 6] = 1;
 }
 function signs(G) {
   const nf = S[3], t = C.time;
@@ -526,7 +521,7 @@ function signs(G) {
     const p = a * 8, q = c * 8;
     if (MU[p + 3] > 0 && MU[q + 3] > 0 && MU[p + 6] > 0 && MU[q + 6] > 0) {
       const ex = MU[q] - MU[p], ey = MU[q + 1] - MU[p + 1];
-      if (ex < 0.13 && ex > -0.13 && ey < 0.2 && ey > -0.2) { if (MU[q] > 0.8 || MU[q] < -0.8) MU[q + 1] = MU[p + 1] + (MU[p + 1] < -0.6 ? 0.2 : -0.2) * (c - a); else MU[q] = MU[p] + 0.14 * (c - a); }
+      if (ex < 0.13 && ex > -0.13 && ey < 0.2 && ey > -0.2) { if (MU[q] > 0.8 || MU[q] < -0.8) MU[q + 1] = MU[p + 1] + (MU[p + 1] < -0.3 ? 0.2 : -0.2) * (c - a); else MU[q] = MU[p] + (MU[p] > 0.5 ? -0.14 : 0.14) * (c - a); }
     }
   }
 }
@@ -539,13 +534,14 @@ function events() {
   if (n === 0) return;                            // (whole numbers only on a quiet frame: this function is seldom optimized, and reading a fraction would box it)
   EV[0] = 0;
   if (S[6]) return;
+  let homed = 0;
   for (let j = 0; j < n; j++) {
     const c = EV[1 + j], a = EA[j];
     if (c === 4 || c === 5 || c === 11) { const o = a * 16; I[16] = HK[o]; I[17] = HK[o + 1]; I[18] = HK[o + 2]; }       // (the kite that calls is not always the nearest)
     snd.hit(c, a);
     if (c === 1) say(a + (a === 1 ? ' butterfly follows you' : ' butterflies follow you'));
     else if (c === 2 || c === 3 || c === 13) {
-      warn.style.opacity = 0;
+      warn.style.opacity = 0; homed = 1;
       // the number first, always: the biggest homecoming once showed none
       say(a + ' home  +' + (a * (a + 1) * 50).toLocaleString('en') + (c === 2 ? '' : '  ·  ' + rank(S[4]) + '!' + (goal(S[4]) ? '  now for ' + goal(S[4]) : '')), '#ffe9a8');
       flash.style.fontSize = c === 13 ? '54px' : '42px'; S[19] = c === 13 ? 6 : c === 3 ? 4.5 : 3;
@@ -554,7 +550,7 @@ function events() {
       MASK |= 1 << a; GRANTED.push(WISHES[a][1]);
       if (!DEMO) try { localStorage.setItem('bm-kaleidoscope-wishes', MASK); } catch (e) {}
       // (with a homecoming in the same moment the line about it stays, and this one goes above it)
-      say('the oak has its wish: +' + (5000 * W[4]).toLocaleString('en') + ' and more light', '#d8f0a8', S[13] > 0 ? 0 : 1); if (S[13] > 0) S[19] = 4; else S[20] = 4;       // (nor over a kite's warning)
+      say('the oak has its wish: +' + (5000 * W[4]).toLocaleString('en') + ' and more light', '#d8f0a8', S[13] > 0 && !homed ? 0 : 1); if (S[13] > 0 && !homed) S[19] = 4; else S[20] = 4;       // (nor over a kite's warning)
     }
     else if (c === 14) say('the light is going: the kites grow bold', '#ffc08a', 1);
     else if (c === 4) say('a kite has seen you', '#ffc08a', 1);
@@ -755,7 +751,7 @@ function go() {
   }
   clearTimeout(again);
   noFocus();       // (the arrow keys are for steering again)
-  S[0] = 1; S[10] = 0;
+  S[0] = 1; S[10] = 0; IN[11] = 0;
   $('keys').innerHTML = (STEP ? 'step mode: time moves only while a key is held (hold G to let it pass) &nbsp;·&nbsp; ' : DEMO ? 'demo: the game is flying itself &nbsp;·&nbsp; ' : '') + '<b>Space</b> beat wings &nbsp;·&nbsp; <b>let go</b> glide &nbsp;·&nbsp; <b>Shift</b> dive into the grass &nbsp;·&nbsp; <b>mouse, A D, arrows</b> steer &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> sound &nbsp;·&nbsp; <b>&minus; +</b> volume';
   ov.style.opacity = 0; ov.style.visibility = 'hidden'; hud.style.opacity = 1; hud.style.visibility = 'visible'; C.sense = 0.4;
   const p = canvas.requestPointerLock && canvas.requestPointerLock();

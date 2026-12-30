@@ -46,6 +46,7 @@ Butterfly Meadow is Tobias Olsson's own public project. `README.md` has the stat
 - A rule that rewards the state "a kite is after them" has to read it before the frame's other rules: the homecoming empties the group, and with it the hunt, in the same frame. The wish for it could never be granted, and a player tried six times.
 - Anything that gives daylight in Kaleidoscope needs a ceiling (each wish once a round and less light for each, no light for a homecoming after 110), or a good player's round never ends.
 - What the warm-up has not run can be read off, not guessed: start `Profiler.startPreciseCoverage` (detailed) before the page loads and take it at `BG.ready`; every range with count 0 inside a per-frame function is a turn that costs a frame in play.
+- A test that sets the game up by script also hides what the game no longer does by itself. Before a push, let one round run with `?demo&seed=11` for 40 seconds, touch nothing, and look for "a kite has seen you" in `#warn` and a homecoming in `#flash`. A comment behind code on one line had swallowed the rest of that line, and all other tests passed.
 - To let something shine through the grass, draw it with `depthCompare: 'less'` (depth is reversed) and place the quad before the thing itself, or its own body counts as what hides it.
 
 ## Publishing
