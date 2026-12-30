@@ -8,7 +8,9 @@ What is checked: logic.test.mjs (3000 nights); at 1440x900 and 390x844 the page 
 title, starts on Enter; a night is played through the page's own state (window.BG.game): a pair is watched and lands in
 the notebook, three wrong answers make a firefly fly off, right answers make the others follow, the old one answers and
 the result is shown with its score; Enter starts another night with everything reset; an answer begun for one firefly
-is not counted against another; the second and third nights (the old one's own tongue, the green ones' new one);
+is not counted against another; a call of my own flashed at a pair is answered and written down; a pair looked at
+from too far off is said to be; the volume keys; flying low and fast the camera is not thrown about by the ground;
+the second and third nights (the old one's own tongue, the green ones' new one); the sounds (soundcheck.py);
 without WebGPU (plain http on a host that is not localhost) and on a phone the page
 says so and links back to the meadow.  Exit code 1 if anything fails.
 """
@@ -67,6 +69,25 @@ def answer(page, i, wrong=False, leave=None):
     wait(page, 2.4)
 
 
+def low_flight(page):
+    """Fly 5 s at full speed with the nose down, away from the oak -> the largest vertical acceleration of the camera (m/s²)."""
+    page.evaluate("(() => { const r = Math.hypot(BG.cam[0], BG.cam[2]) || 1; BG.cam[0] = 30 * BG.cam[0] / r; BG.cam[2] = 30 * BG.cam[2] / r; BG.cam[1] += 6; BG.cam[3] = Math.atan2(-BG.cam[2], -BG.cam[0]) + Math.PI / 2 + 0.9; BG.cam[4] = -0.5; })()")
+    page.evaluate("window.lowTrace = []; (function f() { lowTrace.push(BG.game.tick(), BG.cam[1]); if (lowTrace.length < 4000 && !window.lowStop) requestAnimationFrame(f); })()")
+    page.keyboard.down("Shift")
+    page.keyboard.down("KeyW")
+    wait(page, 5)
+    page.keyboard.up("KeyW")
+    page.keyboard.up("Shift")
+    tr = page.evaluate("(window.lowStop = 1, lowTrace)")
+    pts = [(tr[i], tr[i + 1]) for i in range(0, len(tr), 2)]
+    pts = [p for k, p in enumerate(pts) if k == 0 or p[0] > pts[k - 1][0] + 1e-4]
+    worst = 0.0
+    for a, b, c in zip(pts, pts[1:], pts[2:]):
+        v1, v2 = (b[1] - a[1]) / (b[0] - a[0]), (c[1] - b[1]) / (c[0] - b[0])
+        worst = max(worst, abs(v2 - v1) / ((c[0] - a[0]) / 2))
+    return worst
+
+
 def play(page, name):
     g = lambda js: page.evaluate(js)  # noqa: E731
     ok(g("document.getElementById('menu').style.display !== 'none' && /Glimmer/.test(document.getElementById('menuin').textContent)"), f"{name}: the title is shown, with how to play")
@@ -99,6 +120,34 @@ def play(page, name):
     page.evaluate("i => { const g = BG.game; BG.cam[0] = g.POS[i * 3]; BG.cam[2] = g.POS[i * 3 + 2] + 4; BG.cam[1] = g.POS[i * 3 + 1] + 0.3; BG.cam[3] = 0; BG.cam[4] = 0; }", callers[0] + 1)
     wait(page, 9)
     ok(g("BG.game.LOG.some(e => e[0] === 0 && e[5] === 0)"), f"{name}: a pair that is watched lands in the notebook")
+    # a call of my own, flashed at the pair: the one that answers answers it by the pair's tongue, and the notebook has it
+    asked = g("(() => { const g = BG.game; for (let b = 0; b < 8; b++) { let free = true; for (let i = 0; i < g.ROLE.length; i++) if (g.ROLE[i] === 2 && g.SPC[i] === 0 && g.CL[i] === 3 && g.CB[i] === b) free = false; if (free) return b; } return 0; })()")
+    for k in range(3):
+        page.keyboard.press("KeyK" if (asked >> k) & 1 else "KeyJ")
+        wait(page, 0.25)
+    wait(page, 9)
+    want = page.evaluate("b => { const g = BG.game; g.rule(g.RULE[0], b, 3); return [g.R2[0], g.R2[1]]; }", asked)
+    got = g("BG.game.LOG.filter(e => e[5] === 3).map(e => [e[0], e[1], e[2], e[3], e[4]])")
+    ok(got == [[0, asked, 3] + want], f"{name}: a call of my own, flashed at the pair, is answered in its tongue and written down ({got})")
+    ok("you asked" in g("document.getElementById('book').textContent"), f"{name}: the notebook shows it as mine")
+    one = g("BG.game.LOG.length")
+    page.keyboard.press("KeyJ")
+    wait(page, 3.5)
+    ok(g("BG.game.LOG.length") == one and "no call" in g("document.getElementById('top').textContent"), f"{name}: one flash is no call, and the game says so")
+    # from 24 m, looking straight at a pair I have not read: the box says it is too far off
+    page.evaluate("i => { const g = BG.game; BG.cam[0] = g.POS[i * 3]; BG.cam[2] = g.POS[i * 3 + 2] + 24; BG.cam[1] = g.POS[i * 3 + 1] + 0.3; BG.cam[3] = 0; BG.cam[4] = 0; }", callers[1] + 1)
+    wait(page, 1.0)
+    ok(g("BG.game.GS[29]") == g(f"BG.game.SPC[{callers[1]}]") + 1 and "too far off" in g("document.getElementById('book').textContent + document.getElementById('lcall').textContent"), f"{name}: a pair looked at from 24 m is said to be too far off to read")
+    # the volume keys
+    page.keyboard.press("Minus")
+    wait(page, 0.3)
+    ok(g("localStorage.getItem('glimmer.vol')") == "0.75" and "75" in g("document.getElementById('top').textContent"), f"{name}: - turns the sound down a step, and it is kept")
+    page.keyboard.press("Equal")
+    wait(page, 0.3)
+    ok(g("localStorage.getItem('glimmer.vol')") == "1", f"{name}: + turns it up again")
+    # flying low and fast over the meadow: the camera rides the ground, it is not thrown about by it
+    acc = low_flight(page)
+    ok(acc < 60, f"{name}: skimming the grass at full speed, the camera's up-and-down is at most {acc:.0f} m/s² (it was over 300: the ground threw it)")
     # from 50 m above, nothing is read
     n0 = g("BG.game.LOG.length")
     page.evaluate("i => { const g = BG.game; BG.cam[0] = g.POS[i * 3]; BG.cam[2] = g.POS[i * 3 + 2] + 4; BG.cam[1] = g.POS[i * 3 + 1] + 50; BG.cam[3] = 0; BG.cam[4] = 0; }", callers[1] + 1)
@@ -141,11 +190,19 @@ def play(page, name):
             answer(page, elder)
         ok(g("BG.game.GS[5]") == 0 and g("BG.game.GS[4]") == 3 and g("BG.game.SPC[%d]" % elder) == 4, f"{name}: night {night}: after three calls the old one asks in its own tongue")
         violet = page.evaluate("i => { const g = BG.game, k = g.RULE[3] - 10; g.rule(10 + (k & 7) * 8 + (k >> 3), g.CB[i], g.CL[i]); return [g.R2[0], g.R2[1]]; }", elder)
-        ok(violet == g("BG.game.answer(%d)" % elder) and violet != page.evaluate("i => { const g = BG.game; g.rule(g.RULE[3], g.CB[i], g.CL[i]); return [g.R2[0], g.R2[1]]; }", elder), f"{name}: night {night}: its answer is the violet way turned round, and not the violet way")
+        if night == 3:      # from the third night its own tongue is any two of tonight's three plain ones, and it mutters what tells which
+            own = g("BG.game.RULE[4] - 10")
+            plain = g("[BG.game.RULE[0], BG.game.RULE[1], BG.game.RULE[2]]")
+            ok((own >> 3) in plain and (own & 7) in plain and (own >> 3) != (own & 7) and own + 10 != g("BG.game.RULE[3]"), f"{name}: night 3: the old one's own tongue is two of tonight's three plain ones, one after the other ({own >> 3} then {own & 7} of {plain})")
+            said = g("BG.game.LOG.filter(e => e[0] === 4 && e[5] === 0).length")
+            ok(said >= 1 and "tongue of its own" in g("document.getElementById('top').textContent"), f"{name}: night 3: it mutters {said} call{'s' if said != 1 else ''} with the answer, and the notebook has {'them' if said != 1 else 'it'}")
+        mine, vio = g("BG.game.answer(%d)" % elder), page.evaluate("i => { const g = BG.game; g.rule(g.RULE[3], g.CB[i], g.CL[i]); return [g.R2[0], g.R2[1]]; }", elder)
+        ok((night == 3 or violet == mine) and mine != vio, f"{name}: night {night}: its answer is " + ("the violet way turned round, and not the violet way" if night == 2 else "not the violet way: the call tells its own tongue from the violet one"))
         answer(page, elder)
         wait(page, 6.5)
         text = g("document.getElementById('menuin').textContent")
         ok("Dawn" in text and "+400" in text and "unseen" in text, f"{name}: night {night}: the old one's four calls answered, dawn")
+        ok("tongues you have learnt" in text and g("+localStorage.getItem('glimmer.tongues')") > 0, f"{name}: night {night}: the tongues learnt are counted, and kept ({bin(g('+localStorage.getItem(\"glimmer.tongues\")')).count('1')} of 7)")
         if night == 3:
             ok("the green ones answered with" in text, f"{name}: night 3: the green ones had a tongue of their own")
         page.keyboard.press("Enter")
@@ -197,6 +254,9 @@ def main():
     print("logic")
     r = subprocess.run(["node", str(ROOT / "games/glimmer/logic.test.mjs")], capture_output=True, text=True)
     ok(r.returncode == 0, (r.stdout.strip().splitlines() or [r.stderr.strip()])[-1])
+    print("sound")
+    r = subprocess.run([sys.executable, str(ROOT / "games/glimmer/soundcheck.py")], capture_output=True, text=True)
+    ok(r.returncode == 0, "the game's sounds, rendered and measured: " + (r.stdout.strip().splitlines() or [r.stderr.strip()[-200:]])[-1])
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), lambda *x: Quiet(*x, directory=str(ROOT)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = LIVE if a.live else f"http://localhost:{PORT}/games/glimmer/"

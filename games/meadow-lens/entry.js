@@ -14,10 +14,14 @@ import { createLensFauna } from './lens_fauna.js';
 import { createVerifier } from './verifier.js';
 import { createMeadowLensGame } from './game.js';
 
+// The meadow's sound is the one module the game can do without: where it cannot start (a browser set to keep nothing
+// refuses localStorage, which it reads), the game runs silent instead of not at all.
+const quietAudio = async ctx => { try { return await createAudio(ctx); } catch (e) { console.warn(e); return null; } };
+
 startLensHost(
   [
     createGround, createRocks, createBackdrop, createTree, createGrass, createLensFlowers,
-    createLensFauna, createClouds, createVolumetric, createParticles, createAudio, createVerifier,
+    createLensFauna, createClouds, createVolumetric, createParticles, quietAudio, createVerifier,
   ],
   createMeadowLensGame
-);
+).catch(e => { if (window.BG && window.BG.fail) window.BG.fail(e); else console.error(e); });

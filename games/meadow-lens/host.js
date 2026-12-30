@@ -46,6 +46,10 @@ export async function startLensHost(factories, createGame) {
     }
   };
 
+  // Whatever fails while the meadow is set up (a shader, a buffer, a module), the page says so and links back,
+  // instead of standing at "waking the meadow" for ever (entry.js calls this when startLensHost rejects).
+  BG.fail = e => { console.warn(e); if (!BG.error) showFallback('Meadow Lens could not start in this browser.'); };
+
   // Detect phones & touch-only tablets cleanly (desktop keyboard + mouse required)
   const isPhone = !Q.has('capture') && (matchMedia('(pointer: coarse) and (hover: none)').matches || window.innerWidth < 640);
   if (isPhone) {

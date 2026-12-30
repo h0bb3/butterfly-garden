@@ -181,7 +181,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
 .jcover img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:7px;background:#0e120e;cursor:zoom-in}
 #lightbox{position:fixed;inset:0;z-index:20;background:rgba(6,8,7,.92);backdrop-filter:blur(10px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;cursor:zoom-out}
 #lightbox.open{display:flex}
-#lightbox img{max-width:min(92vw,1120px);max-height:80vh;border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.75);border:1px solid rgba(243,207,122,.3)}
+#lightbox img{width:min(92vw,1280px,128vh);height:auto;max-height:80vh;border-radius:10px;box-shadow:0 24px 70px rgba(0,0,0,.75);border:1px solid rgba(243,207,122,.3)}
 #lightbox .lbcap{font:600 13px/1.3 ui-monospace,monospace;color:#f5e8c8}
 .jgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(198px,1fr));gap:13px;align-content:start}
 .jshot{background:#f7f1e2;color:#1b1914;border-radius:7px;padding:7px 7px 10px;box-shadow:0 8px 22px rgba(0,0,0,.35);cursor:pointer;transition:transform .14s,box-shadow .14s;border:2px solid transparent}
@@ -205,7 +205,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
   <div class="card">
     <div class="eyebrow">Butterfly Meadow</div>
     <h1>Meadow Lens</h1>
-    <p class="lead">Stalk living butterflies, dragonflies, hawks and glowing Moon-Bells with a telephoto macro camera. Crouch close so you don't startle perched butterflies, hold your breath to steady the lens, and fill a 12-shot Field Journal roll.</p>
+    <p class="lead">Stalk living butterflies, dragonflies, fork-tailed kites, barn swallows and glowing Moon-Bells with a telephoto macro camera. Crouch close so you don't startle perched butterflies, hold your breath to steady the lens, and fill a 12-shot Field Journal roll.</p>
     <div id="titleBest" class="bestline"></div>
     <div class="kgrid">
       <div class="krow"><kbd>W A S D</kbd> Walk · <kbd>C</kbd> Crouch</div>
@@ -214,8 +214,8 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
       <div class="krow"><kbd>Right Click / B</kbd> Breath slow-mo</div>
       <div class="krow"><kbd>Click / Space</kbd> Shoot · <kbd>T</kbd> Cycle</div>
       <div class="krow"><kbd>F</kbd> UV · <kbd>N</kbd> Night · <kbd>R</kbd> Ping</div>
-      <div class="krow"><kbd>Q / E</kbd> Elevation · <kbd>Shift</kbd> Sprint</div>
-      <div class="krow"><kbd>G</kbd> Contact sheet · <kbd>M</kbd> Sound</div>
+      <div class="krow"><kbd>Q</kbd> Up · <kbd>E</kbd> Down · <kbd>Shift</kbd> Sprint</div>
+      <div class="krow"><kbd>G</kbd> Contact sheet · <kbd>M</kbd> Sound · <kbd>, .</kbd> Volume</div>
     </div>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
       <button id="startBtn" class="btn" disabled>Waking the meadow…</button>
@@ -231,7 +231,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
     <div class="compass-dist" id="compassDist"></div>
   </div>
 
-  <div class="top-left" id="assignBox" title="Hover for full assignment details (or press G)">
+  <div class="top-left" id="assignBox" title="Hover for the assignments in full (with the mouse locked: press G)">
     <div class="tl-row">
       <span class="tl-badge" id="acnt">0/6</span>
       <span class="a-next" id="aNext"></span>
@@ -252,7 +252,7 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
       <button class="pill" id="pNight" title="Day / Night (N)">N·DAY</button>
       <button class="pill" id="pPing" title="Sense Ping (R)">R·PING</button>
       <button class="pill" id="pJour" title="Contact Sheet (G)">G·ROLL</button>
-      <button class="pill on" id="pMute" title="Sound On/Off (M)">M·SFX</button>
+      <button class="pill on" id="pMute" title="Sound on or off (M) · softer , · louder .">M·SOUND</button>
       <button class="pill" id="pHelp" title="Controls">?</button>
     </div>
   </div>
@@ -260,14 +260,16 @@ kbd{display:inline-block;padding:2px 6px;border-radius:5px;background:rgba(243,2
   <div id="helpPop">
     <b style="color:#f5d380">Controls</b><br>
     <b>WASD</b> Walk · <b>C</b> Crouch stealth · <b>Shift</b> Sprint (spooks butterflies!)<br>
-    <b>Drag / Arrows</b> Aim · <b>L</b> Mouse lock · <b>Q/E</b> Elevation<br>
+    <b>Drag / Arrows</b> Aim · <b>L</b> Mouse lock · <b>Q</b> eye up · <b>E</b> eye down<br>
     <b>Scroll / 1–4 / Z X</b> Zoom 28–180 mm · <b>T</b> Cycle subject<br>
     <b>Right-Click / B</b> Hold breath (+120 steady + slow-mo)<br>
-    <b>Click / Space</b> Shoot · <b>F</b> UV · <b>N</b> Night · <b>R</b> Ping · <b>G</b> Journal · <b>M</b> Mute<br>
+    <b>Click / Space</b> Shoot · <b>F</b> UV · <b>N</b> Night · <b>R</b> Ping · <b>G</b> Journal<br>
+    <b>M</b> Sound on or off · <b>,</b> softer · <b>.</b> louder<br>
     <hr style="border:0;border-top:1px solid rgba(255,255,255,.12);margin:7px 0">
     <b style="color:#f5d380">Compass &amp; Scoring</b><br>
-    <span style="color:#ffd866">● Gold</span> Perched · <span style="color:#58a6ff;text-shadow:0 0 2px #ffd866">● Blue</span> Morpho · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell · <span style="color:#ff9b42">☀</span> Sun<br>
-    White ring = species needed · Dim = already on roll. <b>S / S+</b> requires clear, centered wildlife framing (crouch close + hold breath). Retakes score the <b>Upgrade +N</b>; another individual of the same species pays <b>×0.70</b>.
+    <span style="color:#ffd866">● Gold</span> Perched · <span style="color:#58a6ff;text-shadow:0 0 2px #ffd866">● Blue</span> Morpho · <span style="color:#4ef3ff">◆ Cyan</span> Moon-Bell · <span style="color:#ff9b42">☀</span> Sun · <span style="color:#ff9d5c">● Orange</span> about to fly<br>
+    A ping (R) adds <span style="color:#a6ea6c">▪</span> bees and hoverflies and <span style="color:#5fe0d0">▮</span> dragonflies, which never perch.<br>
+    White ring = species needed · Dim = already on roll. <b>S / S+</b> requires clear, centered wildlife framing (crouch close + hold breath). Retakes score the <b>Upgrade +N</b>; a second individual of a species pays <b>×0.7</b>, a third <b>×0.5</b>, any more <b>×0.35</b>: a new species is worth more than another Morpho.
   </div>
 
   <div class="bot-bar">

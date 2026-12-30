@@ -14,7 +14,7 @@ import { createVolumetric } from '../../src/volumetric.js';
 import { createParticles } from '../../src/particles.js';
 import { createAudio } from '../../src/audio.js';
 import { createGlow, SP, LT, N } from './glow.js';
-import { HELD, EVQ, EVN, hold, hush, setupInput, QUIET, setupFlight, flyStep, tone, el, show, text, html, clock, rng, HQ, ground } from './kit.js';
+import { HELD, EVQ, EVN, hold, hush, setupInput, QUIET, setupFlight, flyStep, phrase, sting, hum, setVolume, into, FL, HZ, VOL, el, show, text, html, clock, rng, HQ, ground } from './kit.js';
 
 const Q = new URLSearchParams(location.search);
 const SEED = new Uint32Array(1);                 // tonight's seed: ?seed= gives the first night, every night after follows from it
@@ -63,6 +63,15 @@ function alike(a, b) {              // do two tongues give the same answer to ev
 // which of them first changes from night to night, and its calls are such that the order shows.
 // The two are chosen so that their sum is no plain tongue itself and not the same in the other order.
 const RULE = new Int32Array(5);
+// What the old one's own tongue could be: two of tonight's plain tongues, one after the other (amber and blue; from
+// the third night, when the green ones have a tongue too, any two of the three).  OWN[0]: those of them that are
+// another tongue than the one it speaks (bits): the call it mutters, and the one it asks, tell it from all of these.
+const CAND = new Int32Array(6), NC = new Int32Array(1), OWN = new Int32Array(1);
+function apart(k, bits, len) {      // which of them answer this call otherwise than tongue k does (bits)
+  rule(k, bits, len); const o = R2[0], l = R2[1]; let m = 0;
+  for (let q = 0; q < NC[0]; q++) { rule(CAND[q], bits, len); if (R2[0] !== o || R2[1] !== l) m |= 1 << q; }
+  return m;
+}
 const NIGHT = new Int32Array(1);  // which night this is (0 the first): from the second the old one ends in a tongue of its own (the
                                  // violet way, the other way round), from the third the green ones change their tongue too
 const TICK = new Float64Array(1);  // the engine's clock, which a pause does not stop (for the check)
@@ -85,6 +94,20 @@ function tongues() {
     for (let n = 0; n < 686 && !ok; n++) { const k = (n + o * 7) % 686; ok = fits(1 + (k % 7), 1 + (((k / 7) | 0) % 7), 1 + (((k / 49) | 0) % 7), k >= 343, strict); }
   }
   PREV[0] = RULE[1]; PREV[1] = RULE[2]; PREV[2] = RULE[0];
+  const a = RULE[1], b = RULE[2], g = RULE[0];
+  CAND[0] = 10 + a * 8 + b; CAND[1] = 10 + b * 8 + a; NC[0] = 2;
+  if (g) {      // the third night and after: the old one's own tongue is one of five (not the violet one), and no plain tongue in other words
+    CAND[2] = 10 + g * 8 + a; CAND[3] = 10 + a * 8 + g; CAND[4] = 10 + g * 8 + b; CAND[5] = 10 + b * 8 + g; NC[0] = 6;
+    const o = (rand() * 5) | 0;
+    for (let n = 0; n < 5; n++) {
+      const k = CAND[1 + (o + n) % 5];
+      let fit = !alike(k, RULE[3]) && !alike(k, 10 + ((k - 10) & 7) * 8 + ((k - 10) >> 3));
+      for (let q = 0; q < 8 && fit; q++) if (alike(k, q)) fit = false;
+      if (fit) { RULE[4] = k; break; }
+    }
+  }
+  OWN[0] = 0;
+  for (let q = 0; q < NC[0]; q++) if (!alike(CAND[q], RULE[4])) OWN[0] |= 1 << q;
 }
 
 // ---- the fireflies ----
@@ -99,7 +122,9 @@ const OLD = 4;
 const NF = 20, CALLER = 0, ANSWERER = 1, LONELY = 2, FOLLOWER = 3, ELDER = 4, GONE = 5;
 const WT = new Float64Array(NF), XS = new Float64Array(NF), XE = new Float64Array(NF);   // a caller: seconds of its exchange I watched, when it began, when its answer's last flash ends
 const SEEN = new Uint8Array(NF), SHOWN = new Uint8Array(NF);   // one that waits: whole calls it flashed while I listened; flashes of its call the box has written
-const PEND = new Uint8Array(NF);                 // an answerer: 1 + the example it is flashing the answer of
+const PEND = new Uint8Array(NF);                 // an answerer: 1 + the example it is flashing the answer of (4: the answer to a call of mine)
+const ASK = new Int32Array(3);                   // a call of my own to a pair: its bits, its length, the pair's caller
+const MCOL = new Int8Array(NF);                  // the colour it sparkles in after a right answer (the old one has changed its tongue by then)
 const READ = new Uint8Array(NF);                 // a caller: I read its pair now (within 12 m of the two, and looking at them)
 const UE = new Float64Array(NF);                // when the flashes a firefly is in the middle of end
 const ROLE = new Int8Array(NF), SPC = new Int8Array(NF), MATE = new Int8Array(NF), EXI = new Int8Array(NF), MOOD = new Int8Array(NF), WRONG = new Int8Array(NF), NEAR = new Int8Array(NF);
@@ -122,16 +147,19 @@ const NP = PLACES.length, TOTAL = PLACES.filter(p => p[1] === LONELY).length, DE
 // but out of the picture (0, or 3 to 7: where), 21 the tongues I answered right before I had watched them (bits), 22 how many of them,
 // 25 calls I answered right before the box had written them (SHOWN, SEEN: the box writes a call from its second time on),
 // 27 the tongues I have answered wrong in (bits),
-// 26 what the box says when no one listens (0 nothing, 2 one waits close by, 3 to 7 one waits here but out of the picture: above, below, behind, right, left; 10 + colour: I read
-// that pair, 20 + colour: that pair is near but I do not read it),
+// 26 what the box says when no one listens (0 nothing, 3 to 7 one waits here but out of the picture: above, below, behind, right, left; 10 + colour: I read
+// that pair, 20 + colour: that pair is near but I do not read it, 30 + colour: I look at that pair from too far off, 40 one waits close by (16 m) and
+// straight ahead, 43 to 47 close by and out of the picture),
+// 23 the flashes I am giving are a call of my own for a pair (1 + its caller; 0: an answer), 24 such a call waits for its answer (1: the pair ends what
+// it was saying first, 2: the one that answers is about to, or does), 28 the caller of the pair I read (-1 none), 29 a pair in the middle of the
+// picture but too far off to read (1 + its colour),
 // 18 the line at the top is the one about the nearest that waits (kept up to date), 17 the one my answer is for: the one that listened at its first flash (-4 to be found this frame, -3 nobody listened, -2 I left its
 // sight before the answer was done, -1 no answer begun)
-const GS = new Int32Array(28);
+const GS = new Int32Array(32);
 // 0 when the night began, 1 the last flash of my answer, 2 when it was over, 3 my own flash began, 4 its length, 5 the last hint,
 // 6 how far the nearest that waits is, 7 now
 const GT = new Float64Array(12);
 const RH = new Int32Array(6);          // the rehearsal: steps, the answer it gives (bits, length), the one it speaks to, nights
-const STEP = [1, 1.25, 1.5, 2];
 const TURN = new Float64Array(3);      // tonight's layout: cos and sin of its turn about the oak, and -1 if mirrored
 const NW = new Uint8Array(5);          // how many exchanges of each colour's pair the notebook has (a pair has three)
 const LOG = [];                        // the notebook: [species, call bits, call length, answer bits, answer length, 0 watched / 1 mine, right / 2 mine, wrong]
@@ -156,10 +184,29 @@ function newCall(i) {            // a call of its own: no other of its kind has 
   }
   NEXT[i] = 1 + rand() * 4;
 }
+// The old one's own tongue: it mutters a call and its answer (two, if one does not do), which no other tongue it could be explains.
+function mutter() {
+  let need = OWN[0], said = 0, first = -1;
+  for (let e = 0; e < 2 && (need || !said); e++) {
+    let bb = -1, bm = 0, bc = -1;
+    for (let n = 0; n < 60; n++) {
+      const b = pattern(4, RULE[4]), m = apart(RULE[4], b, 4) & need;
+      let c = 0; for (let q = 0; q < 6; q++) c += (m >> q) & 1;
+      if (c > bc && b !== first) { bc = c; bb = b; bm = m; }
+    }
+    if (bb < 0 || (said && !bc)) break;
+    rule(RULE[4], bb, 4); note(OLD, bb, 4, R2[0], R2[1], 0); need &= ~bm; first = bb; said++;
+  }
+  return said;
+}
 function elderCall(i) {          // the old one speaks the tongues in turn: amber, blue, a long call in violet, and from the second night its own
   const sp = 1 + GS[4], len = sp >= 3 ? 5 : 4;
   SPC[i] = sp;
-  for (let n = 0; n < 80; n++) { CL[i] = len; CB[i] = pattern(len, RULE[sp]); if (sp >= 3 && n < 60 && !ordered(CB[i], len)) continue; rule(RULE[sp], CB[i], len); if (R2[1] <= MAXA) break; }
+  for (let n = 0; n < 80; n++) {      // (a violet call shows the order of its two tongues; one in its own tongue is answered otherwise in every other tongue it could be)
+    CL[i] = len; CB[i] = pattern(len, RULE[sp]);
+    if (sp >= 3 && n < 60 && !(sp === 3 ? ordered(CB[i], len) : apart(RULE[4], CB[i], len) === OWN[0])) continue;
+    rule(RULE[sp], CB[i], len); if (R2[1] <= MAXA) break;
+  }
 }
 // A new night: new tongues, the glades dealt anew, everyone back where it lives.
 function reset(ctx) {
@@ -177,7 +224,7 @@ function reset(ctx) {
     if (free) { TURN[0] = ca; TURN[1] = sa; TURN[2] = mir; break; }
   }
   const nights = GS[16];
-  GS.fill(0); GS[3] = -1; GS[10] = -1; GS[11] = -1; GS[17] = -1; GS[16] = nights; GS[14] = RULE[0] === 0 ? 1 : 0; PAUSE[0] = 0; hush(0); GT.fill(0); GT[3] = -9; LOG.length = 0; NW.fill(0);
+  GS.fill(0); GS[3] = -1; GS[10] = -1; GS[11] = -1; GS[17] = -1; GS[28] = -1; GS[16] = nights; hum(0, 0, 0, 0); GS[14] = RULE[0] === 0 ? 1 : 0; PAUSE[0] = 0; hush(0); GT.fill(0); GT[3] = -9; LOG.length = 0; NW.fill(0);
   for (let i = 0; i < NP; i++) { CB[i] = 0; CL[i] = 0; SPC[i] = DEAL[PLACES[i][0]]; ROLE[i] = PLACES[i][1]; }
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < NP; i++) {
     const p = PLACES[i], sp = SPC[i];
@@ -213,13 +260,19 @@ function say(i, bits, len, ctx) {            // firefly i begins to flash a patt
   UB[i] = bits; UL[i] = len; UT[i] = GT[7]; durOf(bits, len); UE[i] = GT[7] + DUR[0];
   voice(i, ctx, 0);
 }
-function voice(i, ctx, from) {               // the tones of what firefly i is flashing, from so many seconds into it (after a pause: the rest)
-  const bits = UB[i], len = UL[i];
+function voice(i, ctx, from) {               // what firefly i is flashing, as sound, from so many seconds into it (after a pause: the rest)
   const dx = POS[i * 3] - ctx.camPos[0], dy = POS[i * 3 + 1] - ctx.camPos[1], dz = POS[i * 3 + 2] - ctx.camPos[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (d > 45) return;
-  const pan = Math.max(-1, Math.min(1, (dx * ctx.camRight[0] + dz * ctx.camRight[2]) / (d + 2))), g = 0.2 / (1 + d * d / 60), hz = SPECIES[ROLE[i] === ELDER ? OLD : SPC[i]].hz;
-  let s = 0;
-  for (let k = 0; k < len; k++) { const L = (bits >> k) & 1; const d = L ? LONG : SHORT; if (s >= from) tone(L ? hz : hz * 1.5, d, g, 'sine', s - from, pan); else if (s + d > from + 0.03) tone(L ? hz : hz * 1.5, s + d - from, g, 'sine', 0, pan); s += d + GAP; }
+  phrase(ROLE[i] === ELDER ? OLD : SPC[i], UB[i], UL[i], from, 0.2 / (1 + d * d / 60), Math.max(-1, Math.min(1, (dx * ctx.camRight[0] + dz * ctx.camRight[2]) / (d + 2))), d);
+}
+function sound(kind, i, ctx) {               // something happened at firefly i (kit.js, sting)
+  const dx = POS[i * 3] - ctx.camPos[0], dz = POS[i * 3 + 2] - ctx.camPos[2];
+  sting(kind, ROLE[i] === ELDER ? OLD : SPC[i], Math.max(-1, Math.min(1, (dx * ctx.camRight[0] + dz * ctx.camRight[2]) / (Math.sqrt(dx * dx + dz * dz) + 2))));
+}
+function humNow() {                          // those that fly with me hum, each colour its note
+  let a = 0, b = 0, c = 0, d = 0;
+  for (let i = 0; i < NP; i++) if (ROLE[i] === FOLLOWER) { const sp = SPC[i]; if (sp === 0) a++; else if (sp === 1) b++; else if (sp === 2) c++; else d++; }
+  hum(a, b, c, d);
 }
 function note(sp, cb, cl, ab, al, kind) {
   for (let n = 0; n < LOG.length; n++) {
@@ -232,16 +285,17 @@ function note(sp, cb, cl, ab, al, kind) {
 function drawBook() {
   let s = '<h4>Notebook</h4>';
   const w = GS[19];
-  if (w > 4) s += `<div class="to">&#9675; the ${SPECIES[w - 5].name} pair is near: look at them</div>`;
-  else if (w > 0) s += `<div class="lis" style="color:${SPECIES[w - 1].css}">&#9679; ${NW[w - 1] >= 3 ? `the ${SPECIES[w - 1].name} pair says the same three, over and over` : `listening to the ${SPECIES[w - 1].name} pair`}</div>`;
+  if (!w && GS[29]) s += `<div class="to">&#9675; the ${SPECIES[GS[29] - 1].name} pair is too far off to read: fly closer</div>`;
+  else if (w > 4) s += `<div class="to">&#9675; the ${SPECIES[w - 5].name} pair is near: look at them</div>`;
+  else if (w > 0) s += `<div class="lis" style="color:${SPECIES[w - 1].css}">&#9679; ${NW[w - 1] >= 3 ? `the ${SPECIES[w - 1].name} pair says the same three: ask them one of your own` : `listening to the ${SPECIES[w - 1].name} pair`}</div>`;
   for (let sp = 0; sp < 5; sp++) {
-    const seen = LOG.filter(e => e[0] === sp && e[5] === 0), mine = LOG.filter(e => e[0] === sp && e[5] === 1).slice(-1), miss = LOG.filter(e => e[0] === sp && e[5] === 2).slice(-1);
-    const lines = seen.concat(mine, miss);
+    const seen = LOG.filter(e => e[0] === sp && e[5] === 0), asked = LOG.filter(e => e[0] === sp && e[5] === 3).slice(-3), mine = LOG.filter(e => e[0] === sp && e[5] === 1).slice(-1), miss = LOG.filter(e => e[0] === sp && e[5] === 2).slice(-1);
+    const lines = seen.concat(asked, mine, miss);
     if (!lines.length) continue;
     s += `<div class="sp" style="color:${SPECIES[sp].css}">${SPECIES[sp].name}</div>`;
-    for (const e of lines) s += `<div class="ln" style="color:${SPECIES[sp].css}"><span class="g m">${glyphs(e[1], e[2])}</span><span class="to">${e[5] ? 'you' : 'answer'} &rarr;</span><span class="g m" style="color:${e[5] === 2 ? '#ff6a5a' : e[5] === 1 ? '#fff3c4' : SPECIES[sp].css}">${glyphs(e[3], e[4])}</span>${e[5] === 2 ? ' ✗' : e[5] === 1 ? ' ✓' : ''}</div>`;
+    for (const e of lines) s += `<div class="ln" style="color:${SPECIES[sp].css}"><span class="g m">${glyphs(e[1], e[2])}</span><span class="to">${e[5] === 3 ? 'you asked' : e[5] ? 'you' : 'answer'} &rarr;</span><span class="g m" style="color:${e[5] === 2 ? '#ff6a5a' : e[5] === 1 ? '#fff3c4' : SPECIES[sp].css}">${glyphs(e[3], e[4])}</span>${e[5] === 2 ? ' ✗' : e[5] === 1 ? ' ✓' : ''}</div>`;
   }
-  if (LOG.length === 0 && !w) s += '<div class="to">Fly close to two fireflies that talk in a pool of light, and look at them. What they say is written here.</div>';
+  if (LOG.length === 0 && !w && !GS[29]) s += '<div class="to">Fly close to two fireflies that talk in a pool of light, and look at them. What they say is written here.</div>';
   html('book', s);
 }
 const WHERE = ['', '', '', 'above you', 'below you', 'behind you', 'to your right', 'to your left'];
@@ -249,9 +303,16 @@ function drawTalk() {
   const tg = GS[3];
   const st = GS[26];
   show('rcall', tg >= 0 || st > 0); show('rans', GS[6] > 0);
-  if (tg < 0 && st > 0) { html('gcall', ''); text('lcall', st === 2 ? 'one waits close by: fly nearer' : st < 8 ? `one waits right here, ${WHERE[st]}: turn to it` : st >= 20 ? `the ${SPECIES[st - 20].name} pair is near: look at them` : NW[st - 10] >= 3 ? `the ${SPECIES[st - 10].name} pair: you have all it says` : `you read the ${SPECIES[st - 10].name} pair`); }
+  if (tg < 0 && st > 0) {
+    html('gcall', '');
+    text('lcall', st < 8 ? `one waits right here, ${WHERE[st]}: turn to it`
+      : st >= 40 ? `${GS[10] >= 0 && ROLE[GS[10]] === ELDER ? 'the old one' : 'one'} waits close by, ${st > 40 ? WHERE[st - 40] : 'straight ahead'}: fly nearer`
+      : st >= 30 ? `the ${SPECIES[st - 30].name} pair is too far off to read: fly closer`
+      : st >= 20 ? `the ${SPECIES[st - 20].name} pair is near: look at them`
+      : NW[st - 10] >= 3 ? `the ${SPECIES[st - 10].name} pair: you have its three. Flash them a call of your own` : `you read the ${SPECIES[st - 10].name} pair`);
+  }
   if (tg >= 0) { const sp = SPC[tg]; el('gcall').style.color = SPECIES[sp].css; html('gcall', glyphs(CB[tg], SHOWN[tg]) + (SHOWN[tg] < CL[tg] ? `<span class="wt">${SHOWN[tg] ? '&hellip;' : 'watch its light'}</span>` : '')); text('lcall', ROLE[tg] === ELDER ? (sp === OLD ? 'the old one, in its own tongue' : 'the old one, in ' + SPECIES[sp].name) : 'it calls'); }
-  if (GS[6] > 0) html('gans', glyphs(GS[7], GS[6]));
+  if (GS[6] > 0) { html('gans', glyphs(GS[7], GS[6])); text('lans', GS[23] ? 'you ask' : 'you answer'); }
 }
 function drawStat() {
   let s = '';
@@ -268,6 +329,24 @@ function pause() {
   PAUSE[0] = 1; HELD.fill(0); hush(1);
   if (GS[9]) menu('<h1>Paused</h1><p>The night waits for you.</p><p class="go">Click, or press <kbd>Enter</kbd> or <kbd>P</kbd>, to go on</p>');
 }
+function loud(step) {                        // - and +: softer, louder
+  if (!GS[9]) return;
+  const on = setVolume(step);
+  hint(on < 0 ? 'The sound starts with your first key or click.' : on ? `Sound ${Math.round(VOL[0] * 100)} %` : `Sound is off (M turns it on). Its level is ${Math.round(VOL[0] * 100)} %.`);
+}
+// A call of my own, flashed at the pair I was reading: the one that answers answers it, in the pair's tongue.  Not the
+// call one of their kind is waiting to have answered: that one is mine to work out.
+function ask(c) {
+  const sp = SPC[c], name = SPECIES[sp].name;
+  if (GS[6] < 2) { hint(`One flash is no call. The ${name} pair answers a call of two to five flashes.`); return; }
+  if (GS[6] > 5) { hint(`That is too long a call for the ${name} pair: five flashes at most.`); return; }
+  if (!READ[c]) { hint(`The ${name} pair did not see the end of that: keep them in sight while you flash.`); return; }
+  if (GS[24]) { hint('They have not answered your last call yet.'); return; }
+  for (let i = 0; i < NP; i++) if ((ROLE[i] === LONELY || ROLE[i] === ELDER) && SPC[i] === sp && CB[i] === GS[7] && CL[i] === GS[6]) {
+    hint(`The ${name} pair stays dark. That is the very call one of their kind is waiting to have answered: that one is yours to work out. Ask them another.`); return;
+  }
+  ASK[0] = GS[7]; ASK[1] = GS[6]; ASK[2] = c; GS[24] = 1;
+}
 function toggleBook() { if (!GS[9]) return; const b = el('book'); b.style.display = b.style.display === 'none' ? '' : 'none'; }
 const BEST = { score: 0, stars: 0, time: 0 };
 try {
@@ -277,13 +356,18 @@ try {
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 // the stars of a night that is over, or those still within reach
 function starsNow() { const n = GS[1], m = GS[2]; return GS[5] ? (GS[13] && n === TOTAL && m === 0 ? 3 : GS[13] && n >= TOTAL - 2 ? 2 : n > 0 ? 1 : 0) : m === 0 && GS[12] === 0 ? 3 : GS[12] <= 2 ? 2 : 1; }
+// The plain tongues I have answered a lone one in, over all my nights (bits 1 to 7), kept like the best night.
+const KNOWN = new Int32Array(1);
+try { KNOWN[0] = (+localStorage.getItem('glimmer.tongues') | 0) & 254; } catch (e) { /* kept for this visit only */ }
+const knownCount = () => { let n = 0; for (let k = 1; k < 8; k++) n += (KNOWN[0] >> k) & 1; return n; };
+const knownLine = () => KNOWN[0] ? `<p class="sm">Tongues you have learnt: <b>${knownCount()} of 7</b></p>` : '';
 const bestLine = () => BEST.score > 0 ? `<p class="best">Your best night: ${stars(BEST.stars)} &nbsp; ${BEST.score} points &nbsp;·&nbsp; ${clock(BEST.time)}</p>` : '';
 function title() {
   menu(`<h1>Glimmer</h1><p><i>the fireflies' language</i></p>
 <p>You are a firefly, and it is night. The others talk in flashes, short and long: one calls, another answers, and <b>every colour answers in its own way</b>.</p>
-<ol><li><b>Watch a pair</b> talk in its pool of light, and work out how the answer follows from the call.</li><li><b>Find one that calls alone</b>, under a thread of light. Its call is in its light, short flashes and long: flash it the answer that call asks for, and it will fly with you.</li><li>When no one calls alone any more, <b>the old one under the oak</b> wakes and asks in every tongue.</li></ol>
-<table><tr><td>W A S D</td><td>fly &nbsp;·&nbsp; <kbd>Q</kbd> up &nbsp;<kbd>E</kbd> down &nbsp;·&nbsp; <kbd>Shift</kbd> faster</td></tr><tr><td>mouse or arrow keys</td><td>look around</td></tr><tr><td><kbd>J</kbd> or left button</td><td>a short flash</td></tr><tr><td><kbd>K</kbd> or right button</td><td>a long flash &nbsp;·&nbsp; wait a second and your answer is given</td></tr><tr><td><kbd>Tab</kbd> &nbsp;<kbd>M</kbd> &nbsp;<kbd>P</kbd></td><td>notebook &nbsp;·&nbsp; sound &nbsp;·&nbsp; pause</td></tr></table>
-<p class="sm">A call you miss is written down the second time. Read it off the light, or answer a colour before you have watched its pair, and it counts extra.<br>Three wrong answers and a firefly flies off. Every night the tongues are new, and later nights ask more.</p>${bestLine()}
+<ol><li><b>Watch a pair</b> talk in its pool of light, and work out how the answer follows from the call. Or <b>ask them</b>: flash a call of your own, and the pair answers it.</li><li><b>Find one that calls alone</b>, under a thread of light. Its call is in its light, short flashes and long: flash it the answer that call asks for, and it will fly with you.</li><li>When no one calls alone any more, <b>the old one under the oak</b> wakes and asks in every tongue.</li></ol>
+<table><tr><td>W A S D</td><td>fly &nbsp;·&nbsp; <kbd>Q</kbd> up &nbsp;<kbd>E</kbd> down &nbsp;·&nbsp; <kbd>Shift</kbd> faster</td></tr><tr><td>mouse or arrow keys</td><td>look around</td></tr><tr><td><kbd>J</kbd> or left button</td><td>a short flash</td></tr><tr><td><kbd>K</kbd> or right button</td><td>a long flash &nbsp;·&nbsp; wait a second and your answer is given</td></tr><tr><td><kbd>Tab</kbd> &nbsp;<kbd>P</kbd></td><td>notebook &nbsp;·&nbsp; pause</td></tr><tr><td><kbd>M</kbd> &nbsp;<kbd>&minus;</kbd> <kbd>+</kbd></td><td>sound on or off &nbsp;·&nbsp; softer, louder</td></tr></table>
+<p class="sm">A call you miss is written down the second time. Read it off the light, or answer a colour before you have watched its pair, and it counts extra.<br>Three wrong answers and a firefly flies off. Every night the tongues are new, and later nights ask more.<br>★★★ all seven and the old one, without a wrong answer &nbsp;·&nbsp; ★★ the old one, and five of them.</p>${bestLine()}${knownLine()}
 <p class="go">Click, or press <kbd>Enter</kbd>, to begin</p>`);
 }
 function endScreen() {
@@ -292,13 +376,17 @@ function endScreen() {
   const bold = GS[22] * 60, eye = GS[25] * 40, old = won ? (NIGHT[0] >= 1 ? 400 : 300) : 0, score = Math.max(0, n * 100 + old - m * 40 + swift + bold + eye), st = starsNow();
   const better = score > BEST.score;
   if (better) { BEST.score = score; BEST.stars = st; BEST.time = secs; try { localStorage.setItem('glimmer.best', JSON.stringify(BEST)); } catch (e) { /* kept for this visit */ } }
-  const a = RULE[1], b = RULE[2];
+  const a = RULE[1], b = RULE[2], had = KNOWN[0];
   let vio = GS[4] >= 3 ? 1 : 0;                      // the violet tongue is told only to one who has answered in it
-  for (let i = 0; i < NP; i++) if (ROLE[i] === FOLLOWER && SPC[i] === 3) vio = 1;
+  for (let i = 0; i < NP; i++) if (ROLE[i] === FOLLOWER) { if (SPC[i] === 3) vio = 1; else if (RULE[SPC[i]] > 0) KNOWN[0] |= 1 << RULE[SPC[i]]; }
+  if (KNOWN[0] !== had) { try { localStorage.setItem('glimmer.tongues', String(KNOWN[0])); } catch (e) { /* kept for this visit */ } }
+  let book = '';
+  for (let k = 1; k < 8; k++) book += `<span class="${(KNOWN[0] >> k) & 1 ? ((had >> k) & 1 ? 'kn' : 'kn new') : 'un'}">${(KNOWN[0] >> k) & 1 ? RULE_TEXT[k] : '?'}</span>`;
   menu(`<h1>${won ? 'Dawn' : 'A grey dawn'}</h1><p>${won ? 'The old one answered you, and the night is over.' : n ? 'The old one fell silent. Its last word is for another night.' : 'The meadow went quiet: no one was left to speak to.'}</p>
 <p class="stars">${stars(st)}</p><p><b>${score} points</b>${better ? ' &nbsp;·&nbsp; <span class="new">your best night</span>' : ''}</p>
 <table><tr><td>${n} of ${TOTAL} fireflies</td><td>+${n * 100}</td></tr><tr><td>the old one's answer</td><td>${won ? '+' + old : '0'}</td></tr><tr><td>${m} wrong answer${m === 1 ? '' : 's'}</td><td>${m ? '&minus;' + m * 40 : '0'}</td></tr><tr><td>a swift night (${clock(secs)})</td><td>+${swift}</td></tr>${bold ? `<tr><td>${GS[22]} tongue${GS[22] === 1 ? '' : 's'} worked out unseen</td><td>+${bold}</td></tr>` : ''}${eye ? `<tr><td>${GS[25]} call${GS[25] === 1 ? '' : 's'} read off the light</td><td>+${eye}</td></tr>` : ''}</table>
-<p class="sm">${RULE[0] ? `Tonight the green ones answered with <i>${RULE_TEXT[RULE[0]]}</i>, the` : 'Tonight the'} ${SPECIES[1].name} ones answered with <i>${RULE_TEXT[a]}</i>, the ${SPECIES[2].name} ones with <i>${RULE_TEXT[b]}</i>,<br>${vio ? `and the ${SPECIES[3].name} ones in a way of their own, which you found.` : `The ${SPECIES[3].name} ones kept their secret.`} ${NIGHT[0] === 0 ? 'Tomorrow they speak differently, and the old one asks one thing more.' : NIGHT[0] === 1 ? 'Tomorrow not even the green ones will be the same.' : 'Every night from here on is like this one: all tongues new, and your best night to beat.'}</p>${better ? '' : bestLine()}
+<p class="sm">${RULE[0] ? `Tonight the green ones answered with <i>${RULE_TEXT[RULE[0]]}</i>, the` : 'Tonight the'} ${SPECIES[1].name} ones answered with <i>${RULE_TEXT[a]}</i>, the ${SPECIES[2].name} ones with <i>${RULE_TEXT[b]}</i>,<br>${vio ? `and the ${SPECIES[3].name} ones in a way of their own, which you found.` : `The ${SPECIES[3].name} ones kept their secret.`} ${NIGHT[0] === 0 ? 'Tomorrow they speak differently, and the old one asks one thing more.' : NIGHT[0] === 1 ? 'Tomorrow not even the green ones will be the same.' : 'Every night from here on is like this one: all tongues new, the old one\'s own a new riddle, and your best night to beat.'}</p>
+<p class="sm">The tongues you have learnt, of the seven there are: <b>${knownCount()}</b>${knownCount() === 7 ? ' &nbsp;·&nbsp; you speak every tongue of the meadow' : ''}<br><span class="tg">${book}</span></p>${better ? '' : bestLine()}
 <p class="go">Press <kbd>Enter</kbd> or <kbd>R</kbd> for another night</p>`);
 }
 // Another night, without loading the page again.
@@ -307,10 +395,10 @@ function again(cam, ctx) {
   SEED[0] = (Math.imul(SEED[0], 1664525) + 1013904223) >>> 0;
   const n = GS[16] + 1;
   if (n === 1) tally('glimmer-again');
-  NIGHT[0] = n; reset(ctx); GS[16] = n; GS[9] = 1; GS[0] = 1; GS[8] = 7; GT[0] = ctx.time; GT[7] = ctx.time;      // (reset() has set the waited time to nought: the night's clock is the engine's again)
+  NIGHT[0] = n; reset(ctx); sting(7, 0, 0); GS[16] = n; GS[9] = 1; GS[0] = 1; GS[8] = 7; GT[0] = ctx.time; GT[7] = ctx.time;      // (reset() has set the waited time to nought: the night's clock is the engine's again)
   place(cam); ctx.NS[1] = 1; if (ctx.NS[0] < 0.75) ctx.NS[0] = 0.75; show('menu', false); text('top', '');
   N[0] = 0; N[1] = 0; drawStat(); drawBook(); drawTalk(); text('clk', '0:00');       // nothing of the night before is left for a frame
-  hint(n >= 2 ? 'A new night. Tonight even the green ones have changed their tongue: nothing is as it was.' : 'A new night, and new tongues. The green ones still answer as they always did. The old one, they say, will end in a tongue of its own.');
+  hint(n >= 2 ? 'A new night. Tonight even the green ones have changed their tongue, and the old one\'s own will be made of any two you hear.' : 'A new night, and new tongues. The green ones still answer as they always did. The old one, they say, will end in a tongue of its own.');
 }
 function place(cam) {
   const x = (19 * TURN[0] - 30 * TURN[1]) * TURN[2], z = 19 * TURN[1] + 30 * TURN[0];        // before the green pair, the oak behind it
@@ -333,7 +421,18 @@ function rehearse(cam, ctx) {
   if (part < 3) {                                   // watch a pair: first from too far to read it, then from three metres
     let c = -1, k = RH[4] & 1 ? round % 4 : 0;       // (the first night each pair in turn, the second the green pair until the notebook has all it says)
     for (let i = 0; i < NP; i++) if (ROLE[i] === CALLER && k-- === 0) c = i;
-    if (c >= 0) { const j = (c + 1) * 3; cam[0] = HOME[j]; cam[1] = HOME[j + 1]; cam[2] = HOME[j + 2] + (part === 0 && ph < 20 ? 16 : 3); cam[3] = part === 1 && ph < 25 ? 3.1 : 0; cam[4] = 0; }
+    if (c >= 0) {
+      const j = (c + 1) * 3; cam[0] = HOME[j]; cam[1] = HOME[j + 1]; cam[2] = HOME[j + 2] + (part === 0 && ph < 20 ? 16 : part === 2 && ph >= 55 ? 24 : 3); cam[3] = part === 1 && ph < 25 ? 3.1 : 0; cam[4] = 0;
+      // a call of my own for the pair: three flashes; or one (no call); or the call one of their kind waits with (they stay dark)
+      if (part === 0 && ph >= 24 && ph < 34 && ph % 2 === 0) {
+        const k = (ph - 24) >> 1, v = round % 3;
+        let w = -1;
+        for (let i = 0; i < NP; i++) if (ROLE[i] === LONELY && SPC[i] === SPC[c]) w = i;
+        if (v === 0 || w < 0) { if (k < 3) EVQ[EVN[0]++] = 1 + (k & 1); }
+        else if (v === 1) { if (k < 1) EVQ[EVN[0]++] = 1; }
+        else if (k < CL[w]) EVQ[EVN[0]++] = 1 + ((CB[w] >> k) & 1);
+      }
+    }
   } else if (part === 3) {                          // I leave in the middle of an answer; or arrive in it; or am beside one and look everywhere else; or am high over the oak
     let w = -1;
     for (let i = NP - 1; i >= 0; i--) if (ROLE[i] === LONELY) w = i;
@@ -343,7 +442,7 @@ function rehearse(cam, ctx) {
       cam[3] = v !== 3 ? -1.57 : ph < 12 ? 1.57 : ph < 24 ? 0 : ph < 36 ? 3.14 : -1.57; cam[4] = v !== 3 || ph < 48 ? 0 : ph < 60 ? 1.4 : -1.4;
     } else if (w >= 0 && ph >= 50) { cam[0] = HOME[w * 3] + 13; cam[1] = HOME[w * 3 + 1] + 0.2; cam[2] = HOME[w * 3 + 2]; cam[3] = -1.57; cam[4] = 0; }   // close by, not near enough
     else { HQ[0] = 0; HQ[1] = 0; ground(); cam[0] = 0; cam[1] = HQ[2] + 60; cam[2] = 0; }
-    if (ph === 3) { EVQ[EVN[0]++] = 4; EVQ[EVN[0]++] = 4; }
+    if (ph === 3) { EVQ[EVN[0]++] = 4; EVQ[EVN[0]++] = 4; EVQ[EVN[0]++] = 6; EVQ[EVN[0]++] = 7; }
     if (ph === 10) EVQ[EVN[0]++] = 1;
     if (ph === 40 || ph === 43) EVQ[EVN[0]++] = 5;     // a pause, and on again
   } else {                                          // beside the first one that waits
@@ -379,13 +478,12 @@ const game = {
     }
     // (the flight step comes before the rehearsal: in the warm-up the engine has just put the camera into the trunk, a boulder or
     // beyond the edge, and flyStep() has to meet each of them there, or it is thrown away the first time the player bumps into one)
-    // the night's clock, and its step: ctx.dt in play; in the warm-up control() is called every third step only, and the clock runs on between
-    const t = ctx.time - GT[10], dt = t - GT[7] > 0.1 ? 0.1 : t - GT[7];
-    // (the flight step comes before the rehearsal: in the warm-up the engine has just put the camera into the trunk, a boulder or
-    // beyond the edge, and flyStep() has to meet each of them there, or it is thrown away the first time the player bumps into one)
     flyStep(cam, ctx, (!GS[0] || GS[5] === 2) && live);
-    GT[7] = t;
     if (!live) rehearse(cam, ctx);
+    // the night's clock, and its step: ctx.dt in play; in the warm-up control() is called every third step only, and the clock runs on between.
+    // (Read after the rehearsal, which may have begun a new night: the step of that frame is then nought, not what the old night's clock says.)
+    const t = ctx.time - GT[10], dt = t - GT[7] > 0.1 ? 0.1 : t - GT[7];
+    GT[7] = t;
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]);
     const rx = Math.cos(cam[3]), rz = Math.sin(cam[3]), ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;      // right, up
     const th = 0.65, ta = th * ctx.width / ctx.height;     // the picture's half height and half width at one metre (62 degrees, and a little more: a glow is wide)
@@ -398,8 +496,9 @@ const game = {
       if ((a === 1 || a === 2) && GS[6] < MAXA) {             // a flash of my own: short, long
         if (GS[6] === 0) GS[17] = -4;
         GS[7] |= (a - 1) << GS[6]; GS[6]++; GT[1] = t; GT[3] = t; GT[4] = a === 2 ? LONG : SHORT; GS[8] |= 1;
-        tone(a === 2 ? 440 : 660, a === 2 ? LONG : SHORT, 0.16, 'triangle', 0, 0);
+        phrase(5, a - 1, 1, 0, 0.13, 0, 0);
       } else if (a === 4) toggleBook();
+      else if (a === 6 || a === 7) loud(a === 7 ? 1 : -1);
     }
     EVN[0] = 0;
     // ---- who listens: the nearest one that waits, within ten metres (the old one only when no other is left) ----
@@ -411,18 +510,22 @@ const game = {
       if (d < best) { best = d; tg = i; }
     }
     GT[6] = Math.sqrt(best); GS[10] = tg;
-    if (best > 100) tg = -1;
-    let behind = 0;
+    if (best > 256) tg = -1;
+    let behind = 0, close = -1;                       // where it is when it is within reach but out of the picture; and when it is close by (16 m) but not within reach
     if (tg >= 0) {                                    // ... and that I look at: it answers the light it sees
       const dx = POS[tg * 3] - cam[0], dy = POS[tg * 3 + 1] - cam[1], dz = POS[tg * 3 + 2] - cam[2];
       const zc = dx * fx + dy * fy + dz * fz;
       const xc = dx * rx + dz * rz, yc = dx * ux + dy * uy + dz * uz;
-      if (!(zc > 0.1 && Math.abs(xc) < zc * ta && Math.abs(yc) < zc * th)) {       // out of the picture: above (3), below, behind, right, left (7)
-        tg = -1; behind = zc < 0 && Math.abs(xc) < -zc && Math.abs(yc) < -zc ? 5 : Math.abs(yc) * ta > Math.abs(xc) * th ? (yc > 0 ? 3 : 4) : xc > 0 ? 6 : 7;      // (by the edge of the picture it is beyond)
-      }
+      // in the picture (0), or out of it: above (3), below, behind, right, left (7), by the edge of the picture it is beyond
+      const where = zc > 0.1 && Math.abs(xc) < zc * ta && Math.abs(yc) < zc * th ? 0 : zc < 0 && Math.abs(xc) < -zc && Math.abs(yc) < -zc ? 5 : Math.abs(yc) * ta > Math.abs(xc) * th ? (yc > 0 ? 3 : 4) : xc > 0 ? 6 : 7;
+      const reach = best > 100 ? 0 : 1;
+      close = reach ? -1 : where; behind = reach ? where : 0;
+      tg = reach && !where ? tg : -1;
     }
     GS[20] = behind;
-    if (GS[17] === -4) GS[17] = tg >= 0 ? tg : -3;     // an answer begun in this frame is for the one that listens now
+    if (GS[17] === -4) {                              // flashes begun in this frame are an answer for the one that listens now; if none does, a call of my own for the pair I read
+      GS[17] = tg >= 0 ? tg : -3; GS[23] = tg < 0 && GS[28] >= 0 ? GS[28] + 1 : 0;
+    }
     if (GS[17] >= 0) {                                // while I answer it listens, as long as it can see me (14 m): once out of its sight, the answer is lost
       const i = GS[17], dx = HOME[i * 3] - cam[0], dy = HOME[i * 3 + 1] - cam[1], dz = HOME[i * 3 + 2] - cam[2];
       if (dx * dx + dz * dz + 0.25 * dy * dy < 196 && (ROLE[i] === LONELY || (ROLE[i] === ELDER && left === 0 && GS[1] > 0 && !GS[5]))) tg = i; else GS[17] = -2;
@@ -438,7 +541,8 @@ const game = {
       const wait = (v2 > 6 ? 0.5 : 0) * (UT[tg] < GT[8] ? 1 : 0) * (MT[tg] < GT[8] ? 1 : 0);     // (not after an answer of mine; no && here: the warm-up never flies, and what it has not computed throws the code away)
       NEXT[tg] = Math.max(NEXT[tg], Math.min(t + wait, GT[8] + 4));
     }
-    const st = tg >= 0 || GS[5] ? 0 : behind ? behind : GS[19] > 4 ? 15 + GS[19] : GS[19] > 0 ? 9 + GS[19] : GS[10] >= 0 && best < 256 ? 2 : 0;
+    // what the box says when no one listens: the pair I read; a pair I look at from too far off; the one that waits here, or close by; a pair that is near
+    const st = tg >= 0 || GS[5] ? 0 : GS[19] > 0 && GS[19] < 5 ? 9 + GS[19] : GS[29] ? 29 + GS[29] : behind ? behind : close >= 0 ? 40 + close : GS[19] > 4 ? 15 + GS[19] : 0;
     if (st !== GS[26]) { GS[26] = st; GS[8] |= 1; }
     if (tg >= 0) {                                    // its call is in its light; what the box writes of it
       if (UT[tg] > GT[8] - 0.2 && UT[tg] !== GT[9]) {     // a call begun while I listened, and not yet counted
@@ -454,55 +558,58 @@ const game = {
     // ---- my answer is given when I have been dark for a second ----
     if (GS[6] > 0 && t - GT[1] > 1.0) {
       if (GS[17] === -2) hint('You flew off before your answer was done: it did not see the end of it.');
+      else if (GS[17] === -3 && GS[23] > 0) ask(GS[23] - 1);
       else if (GS[17] === -3) hint(tg >= 0 ? 'It did not see the beginning of that: you were too far away, or not turned to it yet. Flash your answer again, from the start.' : GS[20] ? 'It did not see that: it was out of your sight. Turn to it, then flash your answer.' : GS[10] >= 0 ? `No one that waits is near enough to see that. The nearest is ${GT[6] | 0} m away.` : 'No one is left to see that.');
       else {
         const sp = SPC[tg]; rule(RULE[sp], CB[tg], CL[tg]);
         const right = R2[0] === GS[7] && R2[1] === GS[6];
         note(sp, CB[tg], CL[tg], GS[7], GS[6], right ? 1 : 2);
-        MOOD[tg] = right ? 2 : 1; MT[tg] = t; NEXT[tg] = t + (right ? 2.5 : 2.8); UT[tg] = -9;     // (it sparkles for 1.6 s, or is dark for 1.4, and then waits a little: the call begins in the dark)
+        MOOD[tg] = right ? 2 : 1; MCOL[tg] = sp; MT[tg] = t; NEXT[tg] = t + (right ? 2.5 : 2.8); UT[tg] = -9;     // (it sparkles for 1.6 s, or is dark for 1.4, and then waits a little: the call begins in the dark)
         const eye = right && SHOWN[tg] < CL[tg] ? 'Read off its light. ' : '';       // the box never had it all
         if (eye) GS[25]++;
         if (!right) { GS[27] |= 1 << sp; if (SEEN[tg] < 1) SEEN[tg] = 1; }
         if (right) {
-          for (let k = 0; k < 4; k++) tone(SPECIES[sp].hz * STEP[k], 0.25, 0.14, 'sine', 0.1 + k * 0.09, 0);
+          sound(0, tg, ctx);
+          if (eye) sting(8, sp, 0);
           if (ROLE[tg] === ELDER) {
             GS[4]++;
-            if (GS[4] >= (NIGHT[0] >= 1 ? 4 : 3)) { GS[5] = 1; GS[13] = 1; GS[8] |= 4; GT[2] = t; ctx.NS[1] = 0; hint(eye + 'The old one answers. Dawn is coming.'); }
+            if (GS[4] >= (NIGHT[0] >= 1 ? 4 : 3)) { GS[5] = 1; GS[13] = 1; GS[8] |= 4; GT[2] = t; ctx.NS[1] = 0; hum(0, 0, 0, 0); sting(4, 0, 0); hint(eye + 'The old one answers. Dawn is coming.'); }
             else {
-              elderCall(tg); SEEN[tg] = 0; SHOWN[tg] = 0; GT[9] = -9;
-              if (GS[4] === 3) for (let n = 0; n < 60; n++) {     // its own tongue: it mutters one call and its answer, and then it asks
-                const b = pattern(4, RULE[4]);
-                if (ordered(b, 4)) { rule(RULE[4], b, 4); note(OLD, b, 4, R2[0], R2[1], 0); break; }
-              }
-              hint(eye + (GS[4] === 3 ? 'The old one ends in a tongue of its own, made of what you have heard tonight. It mutters one call and its answer: your notebook has them.' : GS[4] === 2 ? 'The old one changes its tongue once more: violet, and a long call.' : 'The old one changes its tongue.'));
+              // (it sparkles in the tongue it was answered in, is dark for a while, and only then asks in the next: its joy is not taken for a call)
+              elderCall(tg); SEEN[tg] = 0; SHOWN[tg] = 0; GT[9] = -9; NEXT[tg] = t + 3.4;
+              sound(6, tg, ctx);
+              const said = GS[4] === 3 ? mutter() : 0;        // its own tongue: it mutters a call and its answer (two, if one does not settle it), and then it asks
+              hint(eye + (GS[4] === 3 ? `The old one ends in a tongue of its own, made of what you have heard tonight. It mutters ${said > 1 ? 'two calls and their answers' : 'one call and its answer'}: your notebook has them.` : GS[4] === 2 ? 'The old one changes its tongue once more: violet, and a long call.' : 'The old one changes its tongue.'));
             }
           } else {
             ROLE[tg] = FOLLOWER; GS[1]++; left--;
             const unseen = !(GS[14] & (1 << sp)) && !(GS[27] & (1 << sp)) ? 1 : 0;
-            if (unseen) { GS[21] |= 1 << sp; GS[22]++; }
+            if (unseen) { GS[21] |= 1 << sp; GS[22]++; if (!eye) sting(8, sp, 0); }
             GS[14] |= 1 << sp;
-            if (left === 0) { hint(eye + 'No one calls alone any more. Something bright has woken under the oak.'); for (let i = 0; i < NP; i++) if (ROLE[i] === ELDER) { elderCall(i); NEXT[i] = t + 3; } }
+            humNow();
+            if (left === 0) { hint(eye + 'No one calls alone any more. Something bright has woken under the oak.'); for (let i = 0; i < NP; i++) if (ROLE[i] === ELDER) { elderCall(i); NEXT[i] = t + 3; sound(3, i, ctx); } }
             else if (GS[1] === 1 && NIGHT[0] === 0) hint(eye + 'It flies with you now. The other colours answer in other ways: watch a pair of that colour first. And from here on a call is in the light alone: only the second time is it written down for you.');
             else if (unseen) hint(`${eye}It flies with you, and you never watched the ${SPECIES[sp].name} ones talk: worked out unseen. ${left} still call${left === 1 ? 's' : ''} alone.`);
             else hint(`${eye}It flies with you. ${left} still call${left === 1 ? 's' : ''} alone in the dark.`);
           }
         } else {
           GS[2]++; WRONG[tg]++;
-          tone(196, 0.3, 0.16, 'sawtooth', 0.15, 0); tone(185, 0.4, 0.16, 'sawtooth', 0.42, 0);
+          sound(1, tg, ctx);
           if (WRONG[tg] < 3) hint(WRONG[tg] === 2 ? 'Wrong again, and it turns dark. One more wrong answer and it will fly off.' : (GS[2] === 1 ? 'It turns dark for a moment: that was not its answer, and one of your three stars goes out. It will call again.' : 'It turns dark for a moment: that was not its answer. It will call again.'));
-          else if (ROLE[tg] === ELDER) { GS[5] = 1; GS[8] |= 4; GT[2] = t; ctx.NS[1] = 0; NEXT[tg] = 1e9; hint('The old one falls silent. Dawn comes without its answer.'); }
+          else if (ROLE[tg] === ELDER) { GS[5] = 1; GS[8] |= 4; GT[2] = t; ctx.NS[1] = 0; NEXT[tg] = 1e9; hum(0, 0, 0, 0); sting(5, 0, 0); hint('The old one falls silent. Dawn comes without its answer.'); }
           else {
+            sound(2, tg, ctx);
             ROLE[tg] = GONE; GS[12]++; left--; MT[tg] = t; NEXT[tg] = 1e9;
-            if (left === 0 && GS[1] === 0) { GS[5] = 1; GS[8] |= 4; GT[2] = t; ctx.NS[1] = 0; hint('Three wrong answers: it has flown off. No one is left to speak to.'); }
-            else if (left === 0) { hint('Three wrong answers: it has flown off. But something bright has woken under the oak.'); for (let i = 0; i < NP; i++) if (ROLE[i] === ELDER) { elderCall(i); NEXT[i] = t + 3; } }
+            if (left === 0 && GS[1] === 0) { GS[5] = 1; GS[8] |= 4; GT[2] = t; ctx.NS[1] = 0; sting(5, 0, 0); hint('Three wrong answers: it has flown off. No one is left to speak to.'); }
+            else if (left === 0) { hint('Three wrong answers: it has flown off. But something bright has woken under the oak.'); for (let i = 0; i < NP; i++) if (ROLE[i] === ELDER) { elderCall(i); NEXT[i] = t + 3; sound(3, i, ctx); } }
             else hint('Three wrong answers: it has flown off into the night.');
           }
         }
       }
-      GS[6] = 0; GS[7] = 0; GS[17] = -1; GS[8] |= 7;
+      GS[6] = 0; GS[7] = 0; GS[17] = -1; GS[23] = 0; GS[8] |= 7;
     }
     // ---- the fireflies ----
-    let ns = 0, nl = 0, fol = 0, sr = 0, sg = 0, sb = 0, ws = 0;
+    let ns = 0, nl = 0, fol = 0, sr = 0, sg = 0, sb = 0, ws = 0, rp = -1, fp = 0;
     const k4 = 1 - Math.exp(-dt * 3.5);
     for (let i = 0; i < NP; i++) {
       const j = i * 3, role = ROLE[i], sp = SPC[i];
@@ -529,18 +636,35 @@ const game = {
         const ov = (t < XE[i] ? t : XE[i]) - (t - dt > XS[i] ? t - dt : XS[i]);
         if (ov > 0) WT[i] += READ[i] * ov;            // how long of this exchange I have watched
         if (near && (READ[i] || (ws === 0 && NW[sp] < 3))) ws = 5 + sp - 4 * READ[i];      // (a pair I have all of does not ask to be looked at)
+        rp = READ[i] ? i : rp;
+        // a pair in the middle of the picture, within 34 m, that I have not all of: too far off to be read, and the box says so
+        const mid = zc > 14 && zc < 34 && Math.abs(mx * rx + mz * rz) < zc * ta * 0.5 && Math.abs(mx * ux + my * uy + mz * uz) < zc * th * 0.5 ? 1 : 0;
+        fp = mid && !near && NW[sp] < 3 ? 1 + sp : fp;
+        // a call of my own: when the pair has ended what it was saying, the one that answers answers me
+        if (GS[24] === 1 && ASK[2] === i && t > UE[i] + 0.25 && t > UE[MATE[i]] + 0.25 && NEXT[MATE[i]] > 1e8 && PEND[MATE[i]] === 0) { GS[24] = 2; NEXT[MATE[i]] = t + 0.3; XS[i] = t; XE[i] = t + 30; WT[i] = 0; }
       }
       if (t >= NEXT[i]) {
         if (role === CALLER) {
           const k = EXI[i] % 3, b = EX[i * 6 + k * 2], l = EX[i * 6 + k * 2 + 1], m = MATE[i];
-          say(i, b, l, ctx); rule(RULE[sp], b, l);
-          durOf(b, l); NEXT[m] = t + DUR[0] + 0.45; durOf(R2[0], R2[1]); NEXT[i] = NEXT[m] + DUR[0] + 1.1; EXI[i] = (k + 1) % 3;
-          XS[i] = t; XE[i] = NEXT[m] + DUR[0] - GAP; WT[i] = 0;
+          if ((GS[24] && ASK[2] === i) || (GS[23] === i + 1 && GS[6] > 0)) NEXT[i] = t + 0.6;       // it lets me ask, and the other answer me
+          else {
+            say(i, b, l, ctx); rule(RULE[sp], b, l);
+            durOf(b, l); NEXT[m] = t + DUR[0] + 0.4; durOf(R2[0], R2[1]); NEXT[i] = NEXT[m] + DUR[0] + 0.8; EXI[i] = (k + 1) % 3;
+            XS[i] = t; XE[i] = NEXT[m] + DUR[0] - GAP; WT[i] = 0;
+          }
         } else if (role === ANSWERER) {
-          const c = i - 1, k = (EXI[c] + 2) % 3, b = EX[c * 6 + k * 2], l = EX[c * 6 + k * 2 + 1];
+          const c = i - 1, mine = GS[24] === 2 && ASK[2] === c ? 1 : 0, k = (EXI[c] + 2) % 3, b = mine ? ASK[0] : EX[c * 6 + k * 2], l = mine ? ASK[1] : EX[c * 6 + k * 2 + 1];
           rule(RULE[sp], b, l); say(i, R2[0], R2[1], ctx); NEXT[i] = 1e9;
-          PEND[i] = 1 + k; XE[c] = UE[i] - GAP;
+          PEND[i] = mine ? 4 : 1 + k; XE[c] = UE[i] - GAP;
         }
+      }
+      if (PEND[i] === 4 && t >= UE[i] - GAP) {        // the answer to a call of my own is over: if I watched it, it is in the notebook; the pair talks on
+        const c = i - 1;
+        PEND[i] = 0; GS[24] = 0; NEXT[c] = t + 1.3;
+        if (GS[0] && WT[c] > 0.6 * (XE[c] - XS[c])) {
+          rule(RULE[sp], ASK[0], ASK[1]); note(sp, ASK[0], ASK[1], R2[0], R2[1], 3); GS[14] |= 1 << sp;
+          once(20, 'It answered your own call, and your notebook has that too. Ask a pair whatever tells you how its tongue goes.');
+        } else if (GS[0]) hint('The pair answered your call, but you were not looking at them: nothing was written.');
       }
       if (PEND[i] && t >= UE[i] - GAP) {              // the answer's last flash is over: if I watched most of the exchange, it is in the notebook now
         const c = i - 1, k = PEND[i] - 1, b = EX[c * 6 + k * 2], l = EX[c * 6 + k * 2 + 1];
@@ -549,8 +673,8 @@ const game = {
           rule(RULE[sp], b, l); note(sp, b, l, R2[0], R2[1], 0); GS[14] |= 1 << sp;
             if (sp === 0 && GS[1] > 0) { /* the green one has been answered already */ }
             else if (sp === 0) once(0, 'One calls, the other answers, and your notebook keeps it. Now find a green one that calls alone, under a thread of light, and give it its answer: J short, K long.');
-            else if (NW[sp] >= 3) once(12 + sp, `That is all the ${SPECIES[sp].name} pair says: the same three calls, over and over.`);
-            else once(4 + sp, `Your notebook has ${sp === 1 ? 'an' : 'a'} ${SPECIES[sp].name} call and its answer. Watch a few, find how the one follows from the other, then answer ${sp === 1 ? 'an' : 'a'} ${SPECIES[sp].name} one that calls alone.`);
+            else if (NW[sp] >= 3) once(12 + sp, `That is all the ${SPECIES[sp].name} pair says by itself: the same three calls, over and over. If they do not settle it, flash the pair a call of your own.`);
+            else once(4 + sp, `Your notebook has ${sp === 1 ? 'an' : 'a'} ${SPECIES[sp].name} call and its answer. Watch a few, or flash the pair a call of your own (J short, K long) and see what comes back. Then answer ${sp === 1 ? 'an' : 'a'} ${SPECIES[sp].name} one that calls alone.`);
         }
       }
       if (t >= NEXT[i]) {
@@ -578,7 +702,7 @@ const game = {
       if (role === GONE) base = 0.3 * Math.max(0, 1 - mt / 6);
       const awake = role === ELDER && GS[10] === i ? 1 : 0;
       if (role === ELDER) base = GS[5] ? 0.3 : awake ? 0.1 : 0.03;       // (awake it glows low between its flashes, so that they stand out against the sky)
-      const c = SPECIES[role === ELDER && !awake ? OLD : sp].col, b = base + f, big = role === ELDER ? 2.2 : 1, o = ns * 8;
+      const c = SPECIES[role === ELDER && !awake ? OLD : MOOD[i] === 2 && mt < 1.6 ? MCOL[i] : sp].col, b = base + f, big = role === ELDER ? 2.2 : 1, o = ns * 8;
       if (role === FOLLOWER) {
         SP[o] = POS[j]; SP[o + 1] = POS[j + 1]; SP[o + 2] = POS[j + 2]; SP[o + 3] = 0.09; SP[o + 4] = c[0] * b * 5; SP[o + 5] = c[1] * b * 5; SP[o + 6] = c[2] * b * 5; SP[o + 7] = 0; ns++;
         sr += c[0]; sg += c[1]; sb += c[2];
@@ -621,6 +745,8 @@ const game = {
       SP[o] = cam[0] + fx * 0.9; SP[o + 1] = cam[1] + fy * 0.9 - 0.32; SP[o + 2] = cam[2] + fz * 0.9; SP[o + 3] = 0.2; SP[o + 4] = 9; SP[o + 5] = 7.5; SP[o + 6] = 4; SP[o + 7] = 1; ns++;
     }
     if (ws !== GS[19]) { GS[19] = ws; GS[8] |= 2; }
+    if (fp !== GS[29]) { GS[29] = fp; GS[8] |= 3; }
+    GS[28] = rp;
     const lit = GS[0] && live ? 1 : 0;                 // (no branch around the stores: the warm-up never is live)
     N[0] = ns * lit; N[1] = nl * lit;
     // ---- the page ----
@@ -639,19 +765,20 @@ const game = {
   begin(cam, ctx) {
     SEED[0] = +Q.get('seed') || (Math.random() * 4e9) >>> 0;
     PREV.fill(0); NIGHT[0] = 0; reset(ctx); QUIET[0] = 0; text('top', ''); document.body.classList.remove('warm');
-    ctx.NS[0] = ctx.NS[1] = 1; ctx.sense = 0.14;
+    ctx.NS[0] = ctx.NS[1] = 1; ctx.sense = 0.09;        // (the meadow's scent trails, faint: by night they are violet, the colour of a firefly)
     place(cam);
     EVN[0] = 0; HELD.fill(0); GS[9] = 1; GS[8] = 7;
-    window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, rule, R2, fn: { control: game.control, flyStep, rehearse }, now: () => GT[7], tick: () => TICK[0], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
+    window.BG.game = { GS, GT, ROLE, SPC, POS, HOME, CB, CL, RULE, LOG, SEED, NW, ASK, EX, rule, R2, sound: { into, phrase, sting, hum, QUIET }, fn: { control: game.control, flyStep, rehearse }, now: () => GT[7], tick: () => TICK[0], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
     el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(); text('clk', '0:00');
-    html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>P</b> pause &nbsp; <b>M</b> sound');
+    html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>P</b> pause &nbsp; <b>M</b> sound &nbsp; <b>&minus; +</b> volume');
     title();
   },
 };
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) {      // a phone: say so, and do not wake the meadow
   el('m').innerHTML = 'Glimmer is played with a keyboard and a mouse.<br><a href="../../" style="color:#f3cf7a;pointer-events:auto">Back to the meadow</a>';
 } else {
-  setupInput(el('c'), { KeyJ: 1, KeyK: 2, Tab: 4, KeyP: 5, KeyR: 8, Enter: 9 }, [1, 2], locked => { if (!locked && GS[9]) pause(); });
+  FL[0] = SHORT; FL[1] = LONG; FL[2] = GAP; for (let i = 0; i < 5; i++) HZ[i] = SPECIES[i].hz;
+  setupInput(el('c'), { KeyJ: 1, KeyK: 2, Tab: 4, KeyP: 5, Minus: 6, NumpadSubtract: 6, Equal: 7, NumpadAdd: 7, KeyR: 8, Enter: 9 }, [1, 2], locked => { if (!locked && GS[9]) pause(); });
   el('menu').addEventListener('click', () => { if (EVN[0] < 64) EVQ[EVN[0]++] = 9; el('c').requestPointerLock(); });
   addEventListener('keydown', e => { if (e.code === 'Enter' && !document.pointerLockElement) el('c').requestPointerLock(); });
   QUIET[0] = 1;

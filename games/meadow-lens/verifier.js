@@ -484,7 +484,7 @@ export async function createVerifier(ctx) {
     slot.busy = true;
   }
 
-  let ringIdx = 0, pendingLive = null, liveIdTick = 0, sampleTime = ctx.time;
+  let ringIdx = 0, pendingLive = null, liveIdTick = 0, sampleTime = ctx.time, idTime = ctx.time;
   let liveItems = [];
 
   const api = {
@@ -492,7 +492,8 @@ export async function createVerifier(ctx) {
     order: 95,
     subjects,
     bellGroves,
-    sampleTime: ctx.time,
+    sampleTime: ctx.time,      // when the places and states (the metadata) were read
+    idTime: ctx.time,          // when the pixels (liveItems) were
     get liveItems() { return liveItems; },
     isCaptureBusy() { return capSlot.busy; },
     resize() { rebuildBG(); },
@@ -519,17 +520,21 @@ export async function createVerifier(ctx) {
         : [slot.metaBuf.mapAsync(GPUMapMode.READ)];
       Promise.all(maps).then(() => {
         const metaArr = new Float32Array(slot.metaBuf.getMappedRange());
+        // The metadata and the pixels each keep a clock of their own: a newer reply with metadata only used to make
+        // an older reply's pixels count as stale, and they were thrown away.
         if (slot.ts >= sampleTime - 0.001) {
           applyMeta(metaArr, true);
           sampleTime = slot.ts;
           api.sampleTime = slot.ts;
-          if (slot.hasId) {
-            const idVis = new Uint32Array(slot.visBuf.getMappedRange());
-            const idDist = new Uint16Array(slot.distBuf.getMappedRange());
-            const idRaw = new Uint32Array(slot.rawBuf.getMappedRange());
-            const idRawFl = new Uint32Array(slot.rawFlBuf.getMappedRange());
-            liveItems = reduceIdFrame(idVis, idDist, idRaw, idRawFl, metaArr, slot.vpW, slot.vpH);
-          }
+        }
+        if (slot.hasId && slot.ts >= idTime - 0.001) {
+          const idVis = new Uint32Array(slot.visBuf.getMappedRange());
+          const idDist = new Uint16Array(slot.distBuf.getMappedRange());
+          const idRaw = new Uint32Array(slot.rawBuf.getMappedRange());
+          const idRawFl = new Uint32Array(slot.rawFlBuf.getMappedRange());
+          liveItems = reduceIdFrame(idVis, idDist, idRaw, idRawFl, metaArr, slot.vpW, slot.vpH);
+          idTime = slot.ts;
+          api.idTime = slot.ts;
         }
         slot.metaBuf.unmap();
         if (slot.hasId) { slot.visBuf.unmap(); slot.distBuf.unmap(); slot.rawBuf.unmap(); slot.rawFlBuf.unmap(); }

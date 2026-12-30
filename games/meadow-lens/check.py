@@ -1,0 +1,212 @@
+#!/usr/bin/env python
+"""Check the game Meadow Lens in a real browser: what the critics found broken, measured.
+
+  python games/meadow-lens/check.py            the built games/meadow-lens/index.html, served from this folder
+  python games/meadow-lens/check.py --live     the published page: the same bytes as here, and it plays from there
+
+What is checked, at 1440x900 through the game's own test hooks (BG.game._debug):
+  the page gets ready without an error and Begin starts a roll, at the height I will stand at;
+  the camera is steady: standing still at 180 mm the aim moves by a few pixels (it was about 150), and not at all while
+    I hold my breath; the eye does not bob;
+  crouching with a subject locked keeps the lens on it;
+  E lowers the eye and Q lifts it, also when crouched, and the trim stays;
+  a kite overhead can be locked (most of the sixteen, from where I stand), and a Distant one counts as a species;
+  a perched butterfly is perched for the readout, the star and the pay alike;
+  the real shutter (Space) exposes a frame, and a new roll starts clean, by day;
+  the page starts in a browser that refuses localStorage (it used to hang at "waking the meadow");
+  the camera's sounds (soundcheck.py: levels, clicks, tails).
+Exit code 1 if anything fails.  (The page without WebGPU and on a phone: tools/countcheck.py.)
+"""
+import argparse, hashlib, http.server, pathlib, subprocess, sys, threading, urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from browser import block_analytics, chrome, collect_errors  # noqa: E402
+from gpulock import gpu_lock  # noqa: E402
+from playwright.sync_api import sync_playwright  # noqa: E402
+
+LIVE = "https://h0bb3.github.io/butterfly-garden/games/meadow-lens/"
+PORT = 8949
+fails = []
+
+
+def ok(cond, what):
+    print(("  ok    " if cond else "  FAIL  ") + what)
+    if not cond:
+        fails.append(what)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+# Record the aim and the eye every frame for so many seconds -> [[yaw, pitch, y, fovY, height] ...]
+TRACE = """s => new Promise(res => { const out = [], t0 = performance.now();
+  const f = () => { out.push([BG.cam[3], BG.cam[4], BG.cam[1], BG.game._debug.fov(), innerHeight]); if (performance.now() - t0 < s * 1000) requestAnimationFrame(f); else res(out); };
+  requestAnimationFrame(f); })"""
+# Aim the camera at subject i every frame for n frames, then say what the lens has locked
+FOLLOW = """([i, n, mm]) => new Promise(res => { const d = BG.game._debug, o = d.verifier.subjects[i]; d.setFocal(mm); let k = 0;
+  const f = () => { const dx = o.x - BG.cam[0], dy = o.y - BG.cam[1], dz = o.z - BG.cam[2];
+    BG.cam[3] = Math.atan2(dx, -dz); BG.cam[4] = Math.atan2(dy, Math.hypot(dx, dz));
+    if (++k < n) requestAnimationFrame(f); else { const e = d.evaluateNow(), p = e.primary;
+      res({ dist: Math.hypot(dx, dy, dz), state: o.state, lock: p ? { id: p.id, kind: p.kind, name: p.name, px: p.px, perched: p.perched, distant: p.isDistant, tier: p.isDistant ? 'Distant' : 'closer' } : null, miss: e.miss }); } };
+  requestAnimationFrame(f); })"""
+
+
+def spread_px(rows, col):
+    """How far the aim travels, in pixels of the picture."""
+    v = [r[col] for r in rows]
+    return (max(v) - min(v)) / (2 * __import__("math").tan(rows[0][3] / 2) / rows[0][4])
+
+
+def play(page):
+    g = page.evaluate
+    ok(g("BG.ready && !BG.error && !document.getElementById('startBtn').disabled"), "ready, and Begin can be pressed")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(1500)
+    st = g("BG.game._debug.state()")
+    ok(g("document.getElementById('o').classList.contains('gone')") and abs(st["altOffset"] - 1.52) < 0.05 or st["trim"] > 0, f"Begin starts a roll, at the height I stand at ({st['altOffset']:.2f} m)")
+    y0 = g("BG.cam[1]")
+    page.wait_for_timeout(1200)
+    ok(abs(g("BG.cam[1]") - y0) < 0.02, f"and the eye stays there: it does not float up after the start ({abs(g('BG.cam[1]') - y0) * 100:.1f} cm)")
+
+    # the camera, standing still at 180 mm
+    g("BG.game._debug.setFocal(180)")
+    page.wait_for_timeout(1500)
+    rows = g(TRACE, 7)
+    yaw, pitch = spread_px(rows, 0), spread_px(rows, 1)
+    bob = (max(r[2] for r in rows) - min(r[2] for r in rows)) * 100
+    ok(yaw < 8 and pitch < 8, f"standing still at 180 mm the aim moves {yaw:.1f} px sideways and {pitch:.1f} px up and down in 7 s (it was about 300 and 170)")
+    ok(bob < 0.8, f"and the eye bobs {bob:.2f} cm (it was 5.5)")
+    g("BG.game._debug.setFocus(true)")
+    page.wait_for_timeout(2200)
+    rows = g(TRACE, 1.5)
+    ok(spread_px(rows, 0) < 1.2 and spread_px(rows, 1) < 1.2, f"holding my breath the aim is still ({spread_px(rows, 0):.2f} px, {spread_px(rows, 1):.2f} px)")
+    g("BG.game._debug.setFocus(false)")
+    g("BG.game._debug.setFocal(105)")
+
+    # the eye: E lowers and Q lifts, crouched too, and the trim stays
+    page.wait_for_timeout(800)
+    page.keyboard.press("KeyC")
+    page.wait_for_timeout(1200)
+    low = g("BG.game._debug.state().altOffset")
+    page.keyboard.down("KeyE"); page.wait_for_timeout(500); page.keyboard.up("KeyE"); page.wait_for_timeout(900)
+    lower = g("BG.game._debug.state().altOffset")
+    page.keyboard.down("KeyQ"); page.wait_for_timeout(700); page.keyboard.up("KeyQ"); page.wait_for_timeout(1200)
+    higher = g("BG.game._debug.state().altOffset")
+    ok(abs(low - 0.95) < 0.03 and lower < low - 0.15 and higher > lower + 0.4, f"crouched at {low:.2f} m, E lowers the eye to {lower:.2f} m and Q lifts it to {higher:.2f} m, where it stays")
+    page.keyboard.press("KeyC")
+    page.wait_for_timeout(1300)
+    ok(abs(g("BG.game._debug.state().altOffset") - 1.52) < 0.04, "standing up puts the eye back at 1.52 m")
+
+    # a perched butterfly: perched for the readout and for the pay; crouching keeps the lens on it
+    perched = g("BG.game._debug.verifier.subjects.slice(5, 40).filter(b => b.state >= 10).sort((a, b) => b.state - a.state).map(b => b.slot)")      # (those that stay the longest)
+    hit = None
+    for i in perched[:6]:
+        g("i => { const d = BG.game._debug; d.setCrouch(false); d.aimAt(b => b.slot === i, 3.2); d.setFocal(105); }", i)
+        page.wait_for_timeout(700)
+        r = g(FOLLOW, [i, 20, 105])
+        if r["lock"] and r["lock"]["id"] == f"bf_{i}":
+            hit = (i, r)
+            break
+    ok(hit is not None and hit[1]["lock"]["perched"], "a perched butterfly 3 m off is locked, and it is perched for the lens" + ("" if hit else f" (tried {perched[:6]})"))
+    if hit:
+        est = g("(() => { const e = BG.game._debug.evaluateNow(); return e.est ? e.est.finalTags.map(t => t.label) : []; })()")
+        ok(any(t.startswith("Perched +") for t in est) and "★" in g("document.getElementById('lockState').textContent"), "and the readout's star and the pay say Perched alike")
+        p0 = g("BG.cam[4]")
+        page.keyboard.press("KeyC")
+        page.wait_for_timeout(1500)
+        e = g("BG.game._debug.evaluateNow()")
+        same = e["primary"] and e["primary"]["id"] == f"bf_{hit[0]}"
+        ok(same and e["primary"]["dc"] < 0.12 and g("BG.cam[4]") > p0 + 0.05, f"crouching keeps the lens on it: the eye sinks 0.57 m, the lens tilts {g('BG.cam[4]') - p0:+.2f} rad, and it is {e['primary']['dc'] if same else 9:.2f} of the frame from the middle" + ("" if same else f" (the lock went to {e['primary'] and e['primary']['id']})"))
+        page.keyboard.press("KeyC")
+        page.wait_for_timeout(900)
+
+    # kites: most of the sixteen can be locked from the ground at 180 mm
+    g("BG.game._debug.aimAt(b => b.slot === 5, 30)")
+    page.wait_for_timeout(500)
+    locked, far, kite = 0, 0, None
+    for i in range(48, 64):
+        r = g(FOLLOW, [i, 14, 180])
+        if r["lock"] and r["lock"]["kind"] == "kite":
+            locked += 1
+            far += r["dist"] > 220
+            if kite is None or r["lock"]["distant"]:
+                kite = i
+    ok(locked >= 8, f"{locked} of the 16 kites can be locked from where I stand ({far} of them beyond 220 m, where none could be)")
+    if kite is not None:
+        g(FOLLOW, [kite, 14, 180])
+        seen0 = g("BG.game._debug.state().seen")
+        rec = g("(() => { const r = BG.game._debug.snapSync(); return { title: r.title, score: r.score, tier: r.primary && r.primary.isDistant }; })()")
+        st = g("BG.game._debug.state()")
+        ok(rec["title"] == "Fork-tailed Kite" and "Fork-tailed Kite" in st["seen"] and "Fork-tailed Kite" not in seen0, f"a photographed kite counts as a species ({'a Distant one too' if rec['tier'] else 'this one was closer than Distant'})")
+        ok("Fork-tailed Kite" in g("JSON.parse(localStorage.getItem('meadow-lens-save-v2')).guide"), "and is ticked in the Field Guide")
+
+    # the real shutter, and a new roll
+    n0 = g("BG.game._debug.state().shots")
+    g("BG.game._debug.aimAt(b => b.slot === 7, 6)")
+    page.wait_for_timeout(600)
+    page.keyboard.press("Space")
+    page.wait_for_timeout(2500)
+    ok(g("BG.game._debug.state().shots") == n0 + 1, "Space exposes a frame through the real shutter")
+    page.keyboard.press("KeyN")
+    page.keyboard.down("KeyW")
+    page.wait_for_timeout(400)
+    g("BG.game._debug.resetRoll()")
+    page.keyboard.up("KeyW")
+    page.wait_for_timeout(600)
+    st = g("BG.game._debug.state()")
+    ok(st["shots"] == 0 and st["score"] == 0 and not st["night"] and not st["uv"] and not st["seen"] and abs(g("BG.cam[5]")) + abs(g("BG.cam[7]")) < 0.2, "a new roll starts clean: no shots, by day, natural light, standing still")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--live", action="store_true")
+    a = ap.parse_args()
+    print("sound")
+    r = subprocess.run([sys.executable, str(ROOT / "games/meadow-lens/soundcheck.py")], capture_output=True, text=True)
+    ok(r.returncode == 0, "the camera's sounds: " + (r.stdout.strip().splitlines() or [r.stderr.strip()[-200:]])[-1])
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), lambda *x: Quiet(*x, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = LIVE if a.live else f"http://localhost:{PORT}/games/meadow-lens/"
+    try:
+        if a.live:
+            print("live")
+            req = urllib.request.Request(LIVE + "?" + hashlib.sha1(str(id(a)).encode()).hexdigest()[:8], headers={"User-Agent": "check"})
+            got = urllib.request.urlopen(req, timeout=30).read()
+            ok(got == (ROOT / "games/meadow-lens/index.html").read_bytes(), f"the published page has the bytes of games/meadow-lens/index.html ({len(got):,})")
+        with gpu_lock(), sync_playwright() as p, chrome(p, ["--mute-audio"]) as b:
+            print("1440x900")
+            ctx = b.new_context(viewport={"width": 1440, "height": 900})
+            block_analytics(ctx)
+            page = ctx.new_page()
+            errors = collect_errors(page)
+            page.goto(base)
+            page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=180000)
+            play(page)
+            ok(page.evaluate("BG.error") is None and not errors, "runs, no errors" + ("" if not errors else ": " + "; ".join(sorted(set(errors)))[:300]))
+            ctx.close()
+            print("a browser that keeps nothing")
+            ctx = b.new_context(viewport={"width": 1440, "height": 900})
+            block_analytics(ctx)
+            page = ctx.new_page()
+            errors = collect_errors(page)
+            page.add_init_script("for (const k of ['getItem', 'setItem', 'removeItem']) Storage.prototype[k] = () => { throw new DOMException('denied', 'SecurityError'); };")
+            page.goto(base)
+            page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=180000)
+            ok(page.evaluate("BG.ready && !BG.error && !document.getElementById('startBtn').disabled"), "without localStorage the page still gets ready (silent, if the meadow's sound cannot start)")
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(1000)
+            page.keyboard.press("Space")
+            page.wait_for_timeout(2500)
+            ok(page.evaluate("BG.game._debug.state().shots") == 1 and page.evaluate("BG.error") is None, "and a photograph can be taken there")
+            ctx.close()
+    finally:
+        srv.shutdown()
+    print("\nall passed" if not fails else f"\n{len(fails)} FAILED: " + "; ".join(fails))
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

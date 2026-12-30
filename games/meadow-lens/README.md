@@ -7,6 +7,8 @@ Subject Pins. Built for desktop keyboard and mouse; phones and browsers without 
 a link back to the meadow.
 
     python3 games/meadow-lens/build.py
+    python games/meadow-lens/check.py        # the camera's steadiness, kites, species, the shutter, a browser that keeps nothing; the sounds
+    python games/meadow-lens/soundcheck.py   # every sound rendered offline and measured (--wav DIR, --board FILE)
 
 `entry.js` boots the scene modules into `host.js` (dynamic telephoto FOV, smooth night/UV transitions, synchronized
 shutter capture, desktop/no-WebGPU fallback, and mid-game device-lost recovery). `lens_fauna.js` / `shaders/lens_fauna.wgsl` render all 190 meadow creatures with simulation-time spook responses and
@@ -35,3 +37,34 @@ lightbox and photo export, and Field Guide persistence.
   padded on ultrawide) so subjects tucked behind the compass or bottom HUD bar are never scored silently.
 - `bestById` stores intrinsic shot quality without the one-time `New Species +150` bonus so a genuinely better retake
   always triggers a `Shot Upgrade (+delta)` instead of being blocked as `DUP 0`.
+- The hand-held sway is laid over the aim each frame and taken off again at the start of the next tick (`swayYaw`,
+  `swayPitch` in `game.js`); it is sized in pixels of the picture (about 1.5 at any focal length) and its strength
+  eases between standing, crouching and holding breath. Before, two sine waves were added to the aim itself every
+  frame: at 180 mm that swung the frame by about 300 pixels sideways, and the eye bobbed 5.5 cm. `check.py` measures
+  both.
+- Eye height is a stance (0.95 m crouched, 1.52 m standing) plus a trim (`Q` up, `E` down) that stays until the stance
+  changes. Stealth counts only when the eye really is low (`lowCrouch()`: crouched and under 1.3 m).
+- Crouching or standing with a subject locked keeps the lens on the point it was aimed at (`aimPt`, the point at the
+  subject's distance straight ahead), by the exact angle, until the eye has settled or the mouse moves.
+- The lock is taken by what is aimed at (within 0.42 of the frame from the middle) and kept (`liveStickyId`) until
+  another subject sits in the very middle while the locked one has drifted off, or the locked one is on the roll and
+  a fresh one is as near. T steps through what is near the reticle from left to right, and the choice stands while it
+  stays there. What is on the roll already ranks at 0.3, animals as well as flowers.
+- A tier holds for a third of a second (`held`: the largest size and visible share lately), so a grade does not
+  flicker with the wingbeat; the shutter scores what the readout showed.
+- A species counts (the counter, the Field Guide) as soon as the lens can name it, at any tier; the New Species bonus
+  waits for a shot closer than Distant (`paidSpecies`). Further individuals of a species pay ×0.7, ×0.5, ×0.35
+  (`repeatMult`, fixed per individual when it is first photographed).
+- `perched` is `state >= 1` everywhere: compass, star, assignments and pay. (The pay used to ask for 1.25, so the last
+  quarter second on the flower showed a star and paid nothing.)
+- If the locked subject is not in the exposed frame (a fast pan between the press and the exposure), the photograph
+  is graded as what it shows (`evaluateSubjects` on the capture's own readback), never with a pin over empty sky.
+- The verifier keeps one clock for the metadata (`sampleTime`) and one for the pixels (`idTime`); the game reads no
+  pixels older than a new roll or a new place (`armTime`).
+- `foley.js` is every sound the camera makes (shutter and film advance, the film running back after the last frame,
+  focus, wings, rewards, ping, the zoom motor while the lens turns, cloth, breath, the UV filter, dusk, steps by the
+  ground covered). They go through the meadow's master gain, so `M` silences all of it and `,` `.` set one level for
+  the page (`meadow-lens-vol`). `soundcheck.py` measures each; `check.py` runs it.
+- `entry.js` lets the game start without the meadow's sound (a browser that refuses `localStorage` threw there, and
+  the page stood at "waking the meadow"), and any other failure of the start shows the fallback (`BG.fail`).
+- Photographs are kept at 1280 × 800 (pin and label drawn at that size).

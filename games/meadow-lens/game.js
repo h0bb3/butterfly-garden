@@ -7,6 +7,7 @@
 import { DEG } from '../../src/core/math.js';
 import { WORLD, ROCKS, SUN_DIR } from '../../src/core/world.js';
 import { N_FAUNA, BEACON_START, BEACON_END } from './verifier.js';
+import { createCameraFoley } from './foley.js';
 
 const FILM_SIZE = 12;
 const FOCAL_MIN = 28, FOCAL_MAX = 180;
@@ -22,56 +23,69 @@ const ALL_SPECIES = [
 ];
 
 // 3 full distinct sets across 6 slots -> ZERO repeated assignments between Roll 1, Roll 2, and Roll 3!
+// What a tier is called, the same word on the HUD, on the photograph and in an assignment.
+const closeUp = p => p.isMacro || p.isPortrait;
 const ASSIGNMENT_SLOTS = [
   [
-    { id: 'stealth', title: 'Stealth Perch', desc: 'Crouch (C) within 4 m of a perched butterfly (Natural)',
+    { id: 'stealth', title: 'Stealth Perch', desc: 'Crouch (C) within 4 m of a perched butterfly, in natural light',
       check: s => s.score > 0 && !s.uvOn && s.crouch && s.primary && s.primary.kind === 'butterfly' && s.perched && s.primary.dist <= 4.0 && !s.primary.isDistant },
-    { id: 'steady', title: 'Steady Masterpiece', desc: 'Earn S or S+ on a creature while holding Breath (RMB / B)',
+    { id: 'steady', title: 'Steady Masterpiece', desc: 'Grade S or S+ on a creature while holding your breath (Right Click / B)',
       check: s => s.score > 0 && s.steadyBreath && (s.grade === 'S' || s.grade === 'S+') },
-    { id: 'macro', title: 'Intimate Macro', desc: 'Macro Fill (115px+) on any living butterfly',
+    { id: 'macro', title: 'Intimate Macro', desc: 'A living butterfly at Macro: so close that it fills the frame',
       check: s => s.score > 0 && s.primary && s.primary.kind === 'butterfly' && s.primary.isMacro },
   ],
   [
-    { id: 'morpho', title: 'Electric Morpho', desc: 'Portrait or Macro of a Blue Morpho (68px+)',
-      check: s => s.score > 0 && s.primary && s.primary.name === 'Blue Morpho' && s.primary.px >= 68 },
-    { id: 'swallowtail', title: 'Royal Swallowtail', desc: 'Portrait or Macro of a Swallowtail (68px+)',
-      check: s => s.score > 0 && s.primary && s.primary.name === 'Swallowtail' && s.primary.px >= 68 },
-    { id: 'peacock', title: 'Painted Wings', desc: 'Portrait or Macro of a Peacock or Monarch (68px+)',
-      check: s => s.score > 0 && s.primary && (s.primary.name === 'Peacock' || s.primary.name === 'Monarch') && s.primary.px >= 68 },
+    { id: 'morpho', title: 'Electric Morpho', desc: 'Portrait (or closer) of a Blue Morpho',
+      check: s => s.score > 0 && s.primary && s.primary.name === 'Blue Morpho' && closeUp(s.primary) },
+    { id: 'swallowtail', title: 'Royal Swallowtail', desc: 'Portrait (or closer) of a Swallowtail',
+      check: s => s.score > 0 && s.primary && s.primary.name === 'Swallowtail' && closeUp(s.primary) },
+    { id: 'peacock', title: 'Painted Wings', desc: 'Portrait (or closer) of a Peacock or a Monarch',
+      check: s => s.score > 0 && s.primary && (s.primary.name === 'Peacock' || s.primary.name === 'Monarch') && closeUp(s.primary) },
   ],
   [
-    { id: 'uv_bloom', title: 'Ultraviolet Bloom', desc: 'Wildflower or Moon-Bell close-up with UV Lens (F, 70px+)',
-      check: s => s.score > 0 && s.uvOn && s.primary && (s.primary.kind === 'flower' || s.primary.kind === 'moonbell') && s.primary.px >= 70 },
-    { id: 'uv_wing', title: 'Ultraviolet Wings', desc: 'UV-reactive butterfly portrait with UV Lens (F, 72px+)',
-      check: s => s.score > 0 && s.uvOn && s.primary && s.primary.kind === 'butterfly' && s.primary.uvReactive && s.primary.px >= 72 },
-    { id: 'foxglove_uv', title: 'Foxglove & UV', desc: 'Close-up Foxglove or Poppy with UV Lens (F, 75px+)',
-      check: s => s.score > 0 && s.uvOn && s.primary && (s.primary.name === 'Foxglove' || s.primary.name === 'Poppy') && s.primary.px >= 75 },
+    { id: 'uv_bloom', title: 'Ultraviolet Bloom', desc: 'Close-Up (or closer) of a wildflower or Moon-Bell through the UV Lens (F)',
+      check: s => s.score > 0 && s.uvOn && s.primary && (s.primary.kind === 'flower' || s.primary.kind === 'moonbell') && closeUp(s.primary) },
+    { id: 'uv_wing', title: 'Ultraviolet Wings', desc: 'Portrait (or closer) of a butterfly through the UV Lens (F)',
+      check: s => s.score > 0 && s.uvOn && s.primary && s.primary.kind === 'butterfly' && s.primary.uvReactive && closeUp(s.primary) },
+    { id: 'foxglove_uv', title: 'Foxglove & UV', desc: 'Close-Up (or closer) of a Foxglove or Poppy through the UV Lens (F)',
+      check: s => s.score > 0 && s.uvOn && s.primary && (s.primary.name === 'Foxglove' || s.primary.name === 'Poppy') && closeUp(s.primary) },
   ],
   [
-    { id: 'night', title: 'Nocturne Lantern', desc: 'Glowing Moon-Bell or UV butterfly at Night (N, 70px+)',
-      check: s => s.score > 0 && s.isNight && s.primary && s.primary.px >= 70 && (s.primary.kind === 'moonbell' || (s.primary.kind === 'butterfly' && s.uvOn)) },
-    { id: 'midnight', title: 'Midnight Mood', desc: 'Moonlit Sky or glowing Night portrait (N, 220+ pts)',
+    { id: 'night', title: 'Nocturne Lantern', desc: 'At Night (N): Close-Up of a glowing Moon-Bell, or Portrait of a butterfly through the UV Lens (F)',
+      check: s => s.score > 0 && s.isNight && s.primary && closeUp(s.primary) && (s.primary.kind === 'moonbell' || (s.primary.kind === 'butterfly' && s.uvOn)) },
+    { id: 'midnight', title: 'Midnight Mood', desc: 'Any photograph at Night (N) worth 220 points: the moonlit sky will do',
       check: s => s.score > 0 && s.photoPts >= 220 && s.isNight },
-    { id: 'night_wing', title: 'Moth-Hour Butterfly', desc: 'Butterfly photographed at Night with UV Lens (N + F)',
+    { id: 'night_wing', title: 'Moth-Hour Butterfly', desc: 'A butterfly at Night through the UV Lens (N + F), Mid-Shot or closer',
       check: s => s.score > 0 && s.isNight && s.uvOn && s.primary && s.primary.kind === 'butterfly' && !s.primary.isDistant },
   ],
   [
-    { id: 'sky', title: 'Winged Hunter', desc: 'Clear shot of Dragonfly, Barn Swallow, or Fork-tailed Kite (32px+)',
-      check: s => s.score > 0 && s.primary && (s.primary.kind === 'dragonfly' || s.primary.kind === 'swallow' || s.primary.kind === 'kite') && s.primary.px >= 32 },
-    { id: 'motion', title: 'Wings in Motion', desc: 'Flying butterfly, bee, or dragonfly mid-air (55px+)',
-      check: s => s.score > 0 && s.primary && ((s.primary.kind === 'butterfly' && !s.perched) || s.primary.kind === 'dragonfly' || s.primary.kind === 'bee') && s.primary.px >= 55 },
-    { id: 'pollinator', title: 'Meadow Pollinator', desc: 'Brimstone, Small White, Bumblebee, or Hoverfly portrait (65px+)',
-      check: s => s.score > 0 && s.primary && (s.primary.kind === 'bee' || s.primary.name === 'Brimstone' || s.primary.name === 'Small White') && s.primary.px >= 65 },
+    { id: 'sky', title: 'Winged Hunter', desc: 'A Dragonfly, Barn Swallow or Fork-tailed Kite: any shot the lens can lock',
+      check: s => s.score > 0 && s.primary && (s.primary.kind === 'dragonfly' || s.primary.kind === 'swallow' || s.primary.kind === 'kite') },
+    { id: 'motion', title: 'Wings in Motion', desc: 'A butterfly, bee or dragonfly on the wing, Mid-Shot or closer',
+      check: s => s.score > 0 && s.primary && ((s.primary.kind === 'butterfly' && !s.perched) || s.primary.kind === 'dragonfly' || s.primary.kind === 'bee') && !s.primary.isDistant },
+    { id: 'pollinator', title: 'Meadow Pollinator', desc: 'Portrait (or closer) of a Bumblebee, Hoverfly, Brimstone or Small White',
+      check: s => s.score > 0 && s.primary && (s.primary.kind === 'bee' || s.primary.name === 'Brimstone' || s.primary.name === 'Small White') && closeUp(s.primary) },
   ],
   [
-    { id: 'gold', title: 'Golden Silhouette', desc: 'Backlit creature or Ancient Oak facing afternoon Sun (☀, Natural)',
-      check: s => s.score > 0 && s.photoPts >= 400 && s.backlight && !s.isNight && !s.uvOn && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && s.primary.px >= 40 },
-    { id: 'oak', title: 'Ancient Meadow Oak', desc: 'Sunlit portrait of the Ancient Oak (170px+, Day)',
-      check: s => s.score > 0 && !s.isNight && s.primary && s.primary.id === 'oak' && s.primary.px >= 170 },
-    { id: 'thirds', title: 'Rule of Thirds', desc: 'Creature portrait framed on a Rule-of-Thirds point (700+ pts)',
-      check: s => s.score > 0 && s.photoPts >= 700 && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && s.primary.kind !== 'landmark' && s.primary.compThird && (s.primary.isMacro || s.primary.isPortrait) },
+    { id: 'gold', title: 'Golden Silhouette', desc: 'A creature or the Ancient Oak against the afternoon sun (☀ in the readout), natural light, 400 points',
+      check: s => s.score > 0 && s.photoPts >= 400 && s.backlight && !s.isNight && !s.uvOn && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && !s.primary.isDistant },
+    { id: 'oak', title: 'Ancient Meadow Oak', desc: 'The whole Ancient Oak by day: Full Oak or Grand Canopy',
+      check: s => s.score > 0 && !s.isNight && s.primary && s.primary.id === 'oak' && closeUp(s.primary) },
+    { id: 'thirds', title: 'Rule of Thirds', desc: 'Portrait (or closer) of a creature on a Rule-of-Thirds point, 700 points',
+      check: s => s.score > 0 && s.photoPts >= 700 && s.primary && s.primary.kind !== 'flower' && s.primary.kind !== 'moonbell' && s.primary.kind !== 'landmark' && s.primary.compThird && closeUp(s.primary) },
   ],
 ];
+
+// The oak's three tiers, by the same names everywhere.
+const oakTier = p => p.isMacro ? 'Grand Canopy' : p.isPortrait ? 'Full Oak' : 'Distant Oak';
+// The name of the tier of a photograph: what the HUD, the card and an assignment call it.
+function tierName(p) {
+  if (p.kind === 'landmark') return oakTier(p);
+  const flora = p.kind === 'flower' || p.kind === 'moonbell';
+  return p.isFullMacro ? 'Full Macro' : p.isMacro ? 'Macro' : p.isPortrait ? (flora ? 'Close-Up' : 'Portrait') : p.isMid ? 'Mid-Shot' : 'Distant';
+}
+// Another individual of a species already on the roll pays less each time: exploring beats farming one kind.
+const repeatMult = n => n <= 0 ? 1 : n === 1 ? 0.7 : n === 2 ? 0.5 : 0.35;
 
 function pickAssignments(rollIdx) {
   return ASSIGNMENT_SLOTS.map(slot => slot[rollIdx % slot.length]);
@@ -94,80 +108,6 @@ function persistSave(sv) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(sv)); } catch (_) {}
 }
 
-function createCameraFoley() {
-  let ac = null;
-  let muted = localStorage.getItem('bm-sound') === '0';
-  const ensure = () => {
-    if (muted || !window.AudioContext) return null;
-    if (!ac) ac = new AudioContext();
-    if (ac.state === 'suspended') ac.resume();
-    return ac;
-  };
-  return {
-    isMuted: () => muted,
-    setMuted(v) { muted = !!v; },
-    shutter() {
-      const c = ensure(); if (!c) return;
-      const now = c.currentTime;
-      const n = Math.floor(c.sampleRate * 0.085), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) {
-        const t = i / c.sampleRate;
-        d[i] = (Math.random() * 2 - 1) * (Math.exp(-t * 165) * 0.9 + (t > 0.036 ? Math.exp(-(t - 0.036) * 200) * 0.72 : 0));
-      }
-      const s = c.createBufferSource(); s.buffer = buf;
-      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1850; f.Q.value = 1.25;
-      const g = c.createGain(); g.gain.setValueAtTime(0.42, now);
-      s.connect(f).connect(g).connect(c.destination); s.start(now);
-      const o = c.createOscillator(), og = c.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(145, now); o.frequency.exponentialRampToValueAtTime(46, now + 0.045);
-      og.gain.setValueAtTime(0.24, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-      o.connect(og).connect(c.destination); o.start(now); o.stop(now + 0.055);
-    },
-    focusBeep() {
-      const c = ensure(); if (!c) return;
-      const now = c.currentTime;
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(1760, now); o.frequency.setValueAtTime(2217, now + 0.038);
-      g.gain.setValueAtTime(0.045, now); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.085);
-      o.connect(g).connect(c.destination); o.start(now); o.stop(now + 0.09);
-    },
-    flutter() {
-      const c = ensure(); if (!c) return;
-      const now = c.currentTime;
-      const n = Math.floor(c.sampleRate * 0.24), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) {
-        const t = i / c.sampleRate;
-        const beat = 0.5 + 0.5 * Math.sin(t * 95);
-        d[i] = (Math.random() * 2 - 1) * beat * Math.exp(-t * 8) * 0.45;
-      }
-      const s = c.createBufferSource(); s.buffer = buf;
-      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 950; f.Q.value = 1.4;
-      const g = c.createGain(); g.gain.setValueAtTime(0.32, now);
-      s.connect(f).connect(g).connect(c.destination); s.start(now);
-    },
-    chime(big) {
-      const c = ensure(); if (!c) return;
-      const now = c.currentTime;
-      const notes = big ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
-      notes.forEach((hz, idx) => {
-        const o = c.createOscillator(), g = c.createGain(), t = now + idx * 0.072;
-        o.type = 'sine'; o.frequency.value = hz;
-        g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.10, t + 0.014);
-        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.42);
-        o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.45);
-      });
-    },
-    ping() {
-      const c = ensure(); if (!c) return;
-      const now = c.currentTime;
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(640, now); o.frequency.exponentialRampToValueAtTime(980, now + 0.18);
-      g.gain.setValueAtTime(0.055, now); g.gain.exponentialRampToValueAtTime(0.0005, now + 0.26);
-      o.connect(g).connect(c.destination); o.start(now); o.stop(now + 0.28);
-    },
-  };
-}
-
 export async function createMeadowLensGame(ctx) {
   const verifier = ctx.verifier;
   const foley = createCameraFoley();
@@ -182,14 +122,16 @@ export async function createMeadowLensGame(ctx) {
   let focal = 85, targetFocal = 85;
   let crouch = false, focusing = false, breath = 1.0, pingTimer = 0, pingCount = 0;
   let uvOn = false, nightOn = false, helpOpen = false;
+  // What the picture shows, not what the key says: the UV lens takes 0.4 s to turn in, and a shot in between is a natural one.
+  const uvLive = () => ctx.senseVal() > 0.8;
   let shutterCd = 0, polaroidTimer = 0, focusAfterShot = false, toastTimer = 0, toastPrio = 0, spookMsgTimer = 0;
   let lastLockId = null, liveStickyId = null, manualTargetId = null, manualTargetTimer = 0;
   let lastHudEval = null, lastHudState = null, journalTimer = 0, saveBtnTimer = 0, lightboxOpen = false;
   function snapshotHudState() {
     return {
       focusing: focusing && breath > 0.04,
-      crouch,
-      uvOn,
+      crouch: lowCrouch(),
+      uvOn: uvLive(),
       nightVal: ctx.nightVal(),
       focal,
       camPitch: ctx.cam[4],
@@ -199,6 +141,7 @@ export async function createMeadowLensGame(ctx) {
   const prevPerched = new Uint8Array(40);
   let vigCacheW = 0, vigCacheH = 0, vigCacheA = -1, vigGrad = null;
   let moveSpeed = 0;
+  ctx.setFov(focalToFov(focal));       // (the title is seen through the lens it starts with: no jump at the first frame)
 
   // Per-roll state
   let rollCounter = 0;
@@ -209,7 +152,12 @@ export async function createMeadowLensGame(ctx) {
   const seenSpecies = new Set();
   const bestById = new Map();          // id -> best intrinsic photoPts
   const bestGradeById = new Map();     // id -> highest grade rank achieved (never drops on upgrade!)
-  const firstIndBySpecies = new Map(); // speciesKey -> id of first individual scored (for consistent x0.70 upgrade payout!)
+  const paidSpecies = new Set();       // species that have had their New Species bonus (a Distant shot counts the species, and leaves the bonus)
+  const multById = new Map();          // id -> what this individual pays (1, 0.7, 0.5, 0.35: fixed when it is first photographed)
+  const closeBySpecies = new Map();    // speciesKey -> how many individuals of it are on the roll closer than Distant
+  const held = new Map();              // id -> [size, visible share, when]: a tier holds for a moment, it does not flicker with the wingbeat
+  let armTime = 0;                     // the lens reads nothing older than this (a new roll, a new place)
+  let lastMiss = null;                 // what was near the reticle and could not be locked, and why
 
   // Stealth alert & simulation-time spook state for the 40 butterflies (immune to breath slow-mo teleport!)
   const alertLvl = new Float32Array(40);
@@ -217,9 +165,18 @@ export async function createMeadowLensGame(ctx) {
   spookStart.fill(-100);
   let maxAlert = 0, alertTarget = null;
 
-  // Flower-level crouch (0.95m), standing (1.52m) + smooth crouch pitch auto-compensation!
-  let altOffset = 1.48, targetAlt = 1.48;
-  let crouchCompDist = 0, crouchCompTimer = 0;
+  // Eye height: a stance (crouched 0.95 m, standing 1.52 m) plus a trim of my own (Q up, E down) that stays until the
+  // stance changes.  Crouching counts as stealth only when the eye really is low.
+  let altOffset = 1.52, trim = 0;
+  const stanceH = () => crouch ? 0.95 : 1.52;
+  const lowCrouch = () => crouch && altOffset < 1.3;
+  // When I crouch or stand with a subject locked, the lens stays on the point it was aimed at.
+  const aimPt = new Float64Array(3);
+  let aimHold = 0, aimPitch0 = 0;
+  // A hand-held lens is never quite still: about a pixel and a half on the screen whatever the zoom, less crouched,
+  // nothing while I hold my breath.  It is laid over the aim each frame and taken off again: it never moves the aim itself.
+  let swayYaw = 0, swayPitch = 0, swayGain = 0, swayT = 0;
+  let groundY = 0, groundSnap = true, stride = 0, wasFocus = false, lastFocal = 85;
   const keys = new Uint8Array(12);
   let dragging = false, dragMoved = false, downMX = 0, downMY = 0, lastMX = 0, lastMY = 0;
 
@@ -279,7 +236,7 @@ export async function createMeadowLensGame(ctx) {
 
   let lastNightLabel = '';
   function updatePills() {
-    $('pUv').textContent = uvOn ? 'F·UV ON' : 'F·UV';
+    $('pUv').textContent = uvOn ? (uvLive() ? 'F·UV ON' : 'F·UV…') : 'F·UV';
     $('pUv').className = uvOn ? 'pill uv' : 'pill';
     const nv = ctx.nightVal();
     const nLbl = nv >= 0.55 ? 'N·NIGHT' : (nightOn && nv > 0.02) ? 'N·DUSK…' : (!nightOn && nv > 0.02) ? 'N·DAWN…' : 'N·DAY';
@@ -288,7 +245,7 @@ export async function createMeadowLensGame(ctx) {
       $('pNight').textContent = nLbl;
       $('pNight').className = nv >= 0.55 ? 'pill on' : 'pill';
     }
-    $('pMute').textContent = foley.isMuted() ? 'M·MUTE' : 'M·SFX';
+    $('pMute').textContent = foley.isMuted() ? 'M·MUTE' : foley.volume() === 1 ? 'M·SOUND' : `M·SOUND ${Math.round(foley.volume() * 100)}%`;
     $('pMute').className = foley.isMuted() ? 'pill' : 'pill on';
   }
   updatePills();
@@ -303,21 +260,42 @@ export async function createMeadowLensGame(ctx) {
   function setFocal(mm) {
     targetFocal = Math.max(FOCAL_MIN, Math.min(FOCAL_MAX, mm));
   }
-  function toggleUV() { uvOn = !uvOn; ctx.setSenseTarget(uvOn ? 1 : 0); updatePills(); }
-  function toggleNight() { nightOn = !nightOn; ctx.setNightTarget(nightOn ? 1 : 0); updatePills(); }
+  function toggleUV() { uvOn = !uvOn; ctx.setSenseTarget(uvOn ? 1 : 0); foley.lens(uvOn); updatePills(); }
+  function toggleNight() { nightOn = !nightOn; ctx.setNightTarget(nightOn ? 1 : 0); foley.dusk(nightOn); updatePills(); }
+  // Which way something lies from where I look: ahead, to the left or right, behind.
+  function arrowTo(x, z) {
+    const yawDeg = ((ctx.cam[3] / DEG) % 360 + 360) % 360;
+    let d = (Math.atan2(x - ctx.cam[0], -(z - ctx.cam[2])) / DEG + 360) % 360 - yawDeg;
+    while (d > 180) d -= 360; while (d < -180) d += 360;
+    return Math.abs(d) < 25 ? '↑' : Math.abs(d) > 150 ? '↓' : d < 0 ? '←' : '→';
+  }
+  // The nearest of the animals from slot a to b (bees, hoverflies, dragonflies: they never perch, so the compass
+  // has no dot for them until I ping).  want: only a species not yet on the roll.
+  function nearestOf(a, b, want) {
+    let best = null, bd = 1e9;
+    for (let i = a; i < b; i++) {
+      const o = verifier.subjects[i];
+      if (want && seenSpecies.has(o.speciesKey)) continue;
+      const d = Math.hypot(o.x - ctx.cam[0], o.z - ctx.cam[2]);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best ? { o: best, d: bd } : null;
+  }
   function triggerPing() {
     pingTimer = 5.0;
     pingCount++;
     foley.ping();
     if (pingCount === 1) {
-      showToast('Compass: Gold ● Perched · Blue ● Morpho · Cyan ◆ Moon-Bell · Larger = Closer', false, 1);
+      showToast('Compass: Gold ● Perched · Blue ● Morpho · Cyan ◆ Moon-Bell · Green ▪ Bees · Teal ▮ Dragonfly · Larger = Closer', false, 1);
     } else {
       let perchedNear = 0;
       for (let i = 0; i < 40; i++) {
         const b = verifier.subjects[i];
         if (b.state >= 1.0 && Math.hypot(b.x - ctx.cam[0], b.z - ctx.cam[2]) < 48) perchedNear++;
       }
-      showToast(`Sense Ping — ${perchedNear} perched ${perchedNear === 1 ? 'butterfly' : 'butterflies'} nearby`, false, 1);
+      const bee = nearestOf(70, 190, true) || nearestOf(70, 190, false), dr = nearestOf(40, 48, true) || nearestOf(40, 48, false);
+      const more = (bee ? ` · ${bee.o.name} ${bee.d.toFixed(0)}m ${arrowTo(bee.o.x, bee.o.z)}` : '') + (dr ? ` · ${dr.o.name} ${dr.d.toFixed(0)}m ${arrowTo(dr.o.x, dr.o.z)}` : '');
+      showToast(`Ping — ${perchedNear} perched ${perchedNear === 1 ? 'butterfly' : 'butterflies'} within 48m${more}`, false, 1);
     }
   }
 
@@ -384,9 +362,11 @@ export async function createMeadowLensGame(ctx) {
     // Spawn just outside the 4.8m upright scare radius with a clean sightline for an immediate tense stalk!
     const dist = 4.95;
     const cx = target.x + Math.cos(ang) * dist, cz = target.z + Math.sin(ang) * dist;
-    const cy = Math.max(ctx.heightAt(cx, cz) + 1.38, target.y + 0.32);
+    const cy = Math.max(ctx.heightAt(cx, cz) + 1.52, target.y + 0.32);
     ctx.cam[0] = cx; ctx.cam[1] = cy; ctx.cam[2] = cz;
-    altOffset = targetAlt = cy - ctx.heightAt(cx, cz);
+    altOffset = cy - ctx.heightAt(cx, cz); trim = altOffset - 1.52; groundSnap = true;
+    swayYaw = swayPitch = 0; aimHold = 0;
+    armTime = ctx.time;
     const dx = target.x - cx, dy = target.y - cy, dz = target.z - cz;
     ctx.cam[3] = Math.atan2(dx, -dz);
     ctx.cam[4] = Math.atan2(dy, Math.hypot(dx, dz));
@@ -408,13 +388,15 @@ export async function createMeadowLensGame(ctx) {
     seenSpecies.clear();
     bestById.clear();
     bestGradeById.clear();
-    firstIndBySpecies.clear();
+    paidSpecies.clear(); multById.clear(); closeBySpecies.clear(); held.clear(); lastMiss = null;
+    keys.fill(0); dragging = false; ctx.cam[5] = 0; ctx.cam[7] = 0; moveSpeed = 0; stride = 0;
+    pingTimer = 0; shutterCd = 0; spookMsgTimer = 0; clearToast();
     alertLvl.fill(0);
     spookStart.fill(-100);
     for (let i = 0; i < 40; i++) { ctx.spookData[i * 4] = -100; ctx.spookData[i * 4 + 3] = 0; }
     ctx.markSpookDirty();
-    crouch = false; focusing = false; breath = 1; crouchCompTimer = 0;
-    uvOn = false; ctx.setSenseTarget(0); updatePills();
+    crouch = false; focusing = false; breath = 1;
+    uvOn = false; ctx.setSenseTarget(0); nightOn = false; ctx.setNightTarget(0); updatePills();       // every roll begins by day, in natural light
     manualTargetId = null; manualTargetTimer = 0; liveStickyId = null; lastHudEval = null; lastHudState = null;
     prevPerched.fill(0);
     polaroidTimer = 0;
@@ -504,9 +486,9 @@ export async function createMeadowLensGame(ctx) {
   // ---- EXACT-SUM WILDLIFE-FIRST SCORE ENGINE ----
   // Living wildlife earns S (800+) & S+ (1,050+); ordinary flowers earn 200-340 (B) so Night+UV flower spam NEVER beats stalking!
   function computeItemizedScore(primary, extras, backlight, isNight, stateSnap = null) {
-    const useCrouch = stateSnap ? stateSnap.crouch : crouch;
+    const useCrouch = stateSnap ? stateSnap.crouch : lowCrouch();
     const useBreath = stateSnap ? stateSnap.focusing : (focusing && breath > 0.04);
-    const useUv = stateSnap ? stateSnap.uvOn : uvOn;
+    const useUv = stateSnap ? stateSnap.uvOn : uvLive();
     const items = [];
     const s = primary.ref;
     const isWildlife = primary.kind !== 'flower' && primary.kind !== 'moonbell' && primary.kind !== 'landmark';
@@ -531,7 +513,7 @@ export async function createMeadowLensGame(ctx) {
       else if (primary.isMacro) items.push({ label: 'Macro Fill +200', pts: 200, hi: true });
       else if (primary.isPortrait) items.push({ label: 'Clean Portrait +120', pts: 120 });
       else if (primary.isMid) items.push({ label: 'Mid-Shot +45', pts: 45 });
-      else items.push({ label: 'Distant — Move Closer', pts: 0, warn: true });
+      else items.push({ label: primary.kind === 'kite' || primary.kind === 'swallow' ? 'Distant — Zoom In or Wait for a Closer Pass' : 'Distant — Move Closer', pts: 0, warn: true });
     }
 
     if (primary.clipped) items.push({ label: 'Edge Clipped', pts: 0, warn: true });
@@ -586,7 +568,7 @@ export async function createMeadowLensGame(ctx) {
       items.push({ label: `+${coCount} Co-Subject +${cb}`, pts: cb, hi: true });
     }
 
-    const isNewSp = !seenSpecies.has(primary.speciesKey);
+    const isNewSp = !paidSpecies.has(primary.speciesKey);
     const newSpPts = (isNewSp && !primary.isDistant) ? (!isWildlife ? 55 : primary.isMid ? 90 : 150) : 0;
 
     // Intrinsic quality score (WITHOUT one-time New Species bonus!) so retaking the same subject compares apples-to-apples!
@@ -597,7 +579,7 @@ export async function createMeadowLensGame(ctx) {
     const obstructed = !isLandmark && primary.vis < 0.72;
     if (obstructed) {
       intrinsicTotal = Math.round(intrinsicTotal * 0.72);
-      items.push({ label: `Partly Hidden (×0.72 = ${intrinsicTotal})`, pts: 0, warn: true });
+      items.push({ label: `Partly Hidden: ${Math.round(primary.vis * 100)}% visible (×0.72 = ${intrinsicTotal})`, pts: 0, warn: true });
     }
     if (primary.clipped) {
       intrinsicTotal = Math.round(intrinsicTotal * 0.55);
@@ -621,30 +603,28 @@ export async function createMeadowLensGame(ctx) {
     };
 
     const prevIntrinsic = bestById.get(primary.id) || 0;
-    const isRepeatInd = firstIndBySpecies.has(primary.speciesKey) && firstIndBySpecies.get(primary.speciesKey) !== primary.id;
-    let finalScore = totalWithNew;
-    let photoPts = totalWithNew;
-    let gradeIdx = scoreToGradeIdx(totalWithNew);
+    // What this individual pays: all of it for the first of its species, less for each further one (fixed when it is first photographed).
+    const mult = multById.has(primary.id) ? multById.get(primary.id) : repeatMult(closeBySpecies.get(primary.speciesKey) || 0);
+    const paid = Math.round(intrinsicTotal * mult);
+    let finalScore = paid + newSpPts;
+    let photoPts = finalScore;
+    let gradeIdx = scoreToGradeIdx(photoPts);
     let finalGrade = GRADE_LIST[gradeIdx];
-    let finalTags = items;
-    let status = 'fresh';
+    let finalTags = mult < 1 ? [...items, { label: `Repeat Species (×${mult} = ${paid})` }] : items;
+    let status = mult < 1 ? 'repeat_sp' : 'fresh';
     let upgradeDelta = 0;
 
     if (prevIntrinsic > 0) {
       if (intrinsicTotal > prevIntrinsic + 15) {
-        // Consistent x0.70 scaling when upgrading a repeat-species individual so bad first shots never outpay good ones!
-        const rawDelta = intrinsicTotal - prevIntrinsic;
-        upgradeDelta = (isRepeatInd ? Math.round(rawDelta * 0.70) : rawDelta) + newSpPts;
+        // A better photograph of one already on the roll pays the difference (of what each was paid, rounded alike).
+        upgradeDelta = paid - Math.round(prevIntrinsic * mult) + newSpPts;
         finalScore = upgradeDelta;
-        photoPts = isRepeatInd ? Math.round(intrinsicTotal * 0.70) : totalWithNew;
         status = 'upgrade';
-        // Never downgrade a letter grade on an Upgrade; grade repeat-species upgrades on discounted photoPts!
-        const prevG = bestGradeById.get(primary.id) || 0;
-        gradeIdx = Math.max(prevG, scoreToGradeIdx(photoPts));
+        const prevG = bestGradeById.get(primary.id) || 0;         // (an upgrade never lowers the letter)
+        gradeIdx = Math.max(prevG, gradeIdx);
         finalGrade = GRADE_LIST[gradeIdx];
-        const dispNew = isRepeatInd ? intrinsicTotal : totalWithNew;
         finalTags = [
-          { label: `Shot Upgrade +${upgradeDelta} (${dispNew} vs ${prevIntrinsic}${isRepeatInd ? ' ×0.70' : ''})`, hi: true },
+          { label: `Shot Upgrade +${upgradeDelta} (${intrinsicTotal} vs ${prevIntrinsic}${mult < 1 ? ' ×' + mult : ''})`, hi: true },
           ...items,
         ];
       } else {
@@ -653,20 +633,13 @@ export async function createMeadowLensGame(ctx) {
         finalGrade = 'DUP';
         status = 'dup';
         finalTags = [
-          { label: `Duplicate Subject (0 pts · Need >${prevIntrinsic} base)`, warn: true },
-          { label: 'Beat previous framing/stealth for an Upgrade, or find a new subject' },
+          { label: `Already on the Roll (0 pts · an Upgrade needs ${prevIntrinsic + 16}+, this is ${intrinsicTotal})`, warn: true },
+          { label: 'Beat its framing or stealth for an Upgrade, or find a new subject' },
         ];
       }
-    } else if (!isNewSp) {
-      finalScore = Math.round(intrinsicTotal * 0.70);
-      photoPts = finalScore;
-      gradeIdx = scoreToGradeIdx(finalScore);
-      finalGrade = GRADE_LIST[gradeIdx];
-      status = 'repeat_sp';
-      finalTags = [...items, { label: `Repeat Species (×0.70 = ${finalScore})` }];
     }
 
-    return { intrinsicTotal, photoPts, gradeIdx, finalScore, finalGrade, finalTags, status, upgradeDelta, obstructed, stealthStalk, steadyBreath, isNewSp };
+    return { intrinsicTotal, photoPts, gradeIdx, finalScore, finalGrade, finalTags, status, upgradeDelta, obstructed, stealthStalk, steadyBreath, isNewSp, mult };
   }
 
   function vistaInfo(isNight, useUv, backlight, camPitch, nightVal = ctx.nightVal()) {
@@ -676,7 +649,7 @@ export async function createMeadowLensGame(ctx) {
     if (deepNight && lookingAtSky) return { key: 'vista_sky', title: 'Moonlit Sky', score: 260, grade: 'C', tags: [{ label: 'Moonlit Sky +180', hi: true }, { label: 'Starlit Mood +80', hi: true }] };
     if (deepNight && useUv) return { key: 'vista_uv', title: 'UV Nocturne Vista', score: 260, grade: 'C', tags: [{ label: 'UV Nocturne +180', hi: true }, { label: 'Ultraviolet Mood +80', hi: true }] };
     if (!isNight && backlight) return { key: 'vista_gold', title: 'Golden Meadow Vista', score: 220, grade: 'C', tags: [{ label: 'Meadow Vista +130' }, { label: 'Golden Light +90', hi: true }] };
-    return { key: 'vista_day', title: isNight ? 'Nocturne Meadow' : 'Meadow Vista', score: 80, grade: 'C', tags: [{ label: `${isNight ? 'Nocturne Meadow' : 'Meadow Vista'} +80` }, { label: 'Tip: Lock a wildlife or flower subject', warn: true }] };
+    return { key: isNight ? 'vista_night' : 'vista_day', title: isNight ? 'Nocturne Meadow' : 'Meadow Vista', score: 80, grade: 'C', tags: [{ label: `${isNight ? 'Nocturne Meadow' : 'Meadow Vista'} +80` }, { label: 'Tip: Lock a wildlife or flower subject', warn: true }] };
   }
 
   // ---- HARDWARE ID-BUFFER SUBJECT EVALUATION (100% VISIBLE PIXELS ONLY!) ----
@@ -685,13 +658,19 @@ export async function createMeadowLensGame(ctx) {
     const fy = snap ? snap.camFwd[1] : ctx.camFwd[1];
     const fz = snap ? snap.camFwd[2] : ctx.camFwd[2];
     const camPitch = snap ? snap.camPitch : ctx.cam[4];
-    const useUv = snap ? snap.uvOn : uvOn;
+    const useUv = snap ? snap.uvOn : uvLive();
     const sunDot = fx * SUN_DIR[0] + fy * SUN_DIR[1] + fz * SUN_DIR[2];
     const backlight = sunDot > 0.48 && camPitch > -0.22;
     const isNight = (snap ? snap.nightVal : ctx.nightVal()) > 0.55;
     const activeManualId = snap ? snap.manualTargetId : (manualTargetTimer > 0 ? manualTargetId : null);
     const activeStickyId = snap ? snap.stickyId : (liveMode ? liveStickyId : null);
     const candidates = [];
+    // The lens reads nothing from before a new roll or a new place (the readback is a frame or two behind).
+    if (liveMode && verifier.idTime < armTime) items = [];
+    // What is near the reticle and is no subject, and why: the readout says it instead of calling the frame a vista.
+    let miss = null, missW = 2.0;
+    const reject = (s2, why) => { if (s2.retW > missW) { missW = s2.retW; miss = { name: s2.name, why }; } };
+    const nowS = performance.now() * 0.001;
 
     const vpW = (snap ? snap.vpW : ctx.width) || 1440, vpH = (snap ? snap.vpH : ctx.height) || 900;
     const aspect = vpW / vpH;
@@ -702,19 +681,24 @@ export async function createMeadowLensGame(ctx) {
     for (let i = 0; i < items.length; i++) {
       const s = items[i];
       if (!s || s.visPx <= 0) continue;
-      const sx = s.sx, sy = s.sy, px = s.px, dist = s.dist;
+      const sx = s.sx, sy = s.sy, dist = s.dist;
+      // A tier holds for a moment: the size and the visible share I go by are the largest of the last third of a
+      // second (wings beat, a blade of grass sways), so the grade does not flicker, and the shutter gets what I see.
+      let px = s.px, vis = s.vis;
+      if (liveMode) {
+        const h = held.get(s.id), k = h ? Math.exp(-(nowS - h[2]) * 3) : 0;
+        if (h) { px = Math.max(px, h[0] * k); vis = Math.max(vis, h[1] - (1 - k) * 0.5); h[0] = px; h[1] = vis; h[2] = nowS; }
+        else held.set(s.id, [px, vis, nowS]);
+      }
 
       const minVis = s.kind === 'landmark' ? 0.22 : (s.kind === 'flower' || s.kind === 'moonbell') ? 0.42 : 0.34;
-      if (s.vis < minVis) continue;
+      if (vis < minVis) { reject(s, `mostly hidden (${Math.round(vis * 100)}% visible)`); continue; }
 
-      if (s.kind === 'butterfly' && (dist > 18.0 || px < 34)) continue;
-      if (s.kind === 'dragonfly' && (dist > 18.0 || px < 30)) continue;
-      if (s.kind === 'swallow' && (dist > 32.0 || px < 30)) continue;
-      if (s.kind === 'kite' && (dist > 220.0 || px < 32)) continue;
-      if (s.kind === 'bee' && (dist > 8.0 || px < 28)) continue;
-      if (s.kind === 'moonbell' && (dist > 11.0 || px < 38)) continue;
-      if (s.kind === 'flower' && (dist > 10.5 || px < 40)) continue;
-      if (s.kind === 'landmark' && (dist < 14.0 || dist > 95.0 || px < 140)) continue;
+      const maxD = s.kind === 'butterfly' || s.kind === 'dragonfly' ? 18 : s.kind === 'swallow' ? 32 : s.kind === 'bee' ? 8 : s.kind === 'moonbell' ? 11 : s.kind === 'flower' ? 10.5 : s.kind === 'landmark' ? 95 : 1e9;
+      const minPx = s.kind === 'butterfly' ? 34 : s.kind === 'dragonfly' || s.kind === 'swallow' ? 30 : s.kind === 'kite' ? 22 : s.kind === 'bee' ? 28 : s.kind === 'moonbell' ? 38 : s.kind === 'flower' ? 40 : 140;
+      if (dist > maxD) { reject(s, `too far for the lens (${dist.toFixed(0)}m): within ${maxD}m`); continue; }
+      if (px < minPx) { reject(s, s.kind === 'kite' || s.kind === 'swallow' ? 'too small: zoom in, or wait for a closer pass' : 'too small: move closer or zoom in'); continue; }
+      if (s.kind === 'landmark' && dist < 14.0) continue;
 
       const fxN = (sx - cropXPad) / cwNorm, fyN = (sy - cropYPad) / chNorm;
       const dc = Math.hypot(fxN - 0.5, fyN - 0.5);
@@ -731,16 +715,18 @@ export async function createMeadowLensGame(ctx) {
       const isFlora = s.kind === 'flower' || s.kind === 'moonbell';
       // Drop tiny flybys grazing an extreme corner (both edges!) and un-aimed corner/edge-clipped flowers
       if (edgeX < 0.08 && edgeY < 0.12 && px < 110 && s.id !== activeManualId) continue;
-      if (isFlora && (dc > 0.38 || (clipped && s.retW < 3.0)) && s.id !== activeManualId) continue;
+      if (isFlora && (dc > 0.38 || (clipped && s.retW < 3.0)) && s.id !== activeManualId) { if (dc <= 0.38) reject(s, 'cut off by the edge of the frame'); continue; }
 
       const isFullMacro = s.kind === 'landmark' ? false : isFlora ? px >= 240 : px >= 195;
       const isMacro = s.kind === 'landmark' ? px >= 270 : isFlora ? px >= 160 : px >= 115;
-      const isPortrait = !isMacro && (s.kind === 'landmark' ? px >= 185 : isFlora ? px >= 80 : px >= 68);
+      const isPortrait = !isMacro && (s.kind === 'landmark' ? px >= 170 : isFlora ? px >= 80 : px >= 68);
       const isMid = !isMacro && !isPortrait && (s.kind === 'landmark' ? px >= 140 : isFlora ? px >= 52 : px >= 42);
       const isDistant = !isMacro && !isPortrait && !isMid;
 
-      const perched = s.kind === 'butterfly' && s.state >= 1.25;
-      const sitRem = s.kind === 'butterfly' && s.state >= 1.0 ? Math.max(0, s.state - 1.0) : 0;
+      // Perched: from the moment it has settled until it has left the flower (one rule for the compass, the star, the
+      // assignments and the pay; the shader counts the seconds it will stay, from 1 upwards).
+      const perched = s.kind === 'butterfly' && s.state >= 1.0;
+      const sitRem = perched ? Math.max(0, s.state - 1.0) : 0;
       const startled = s.kind === 'butterfly' && s.state < -0.1;
       const prevSt = s.prevState ?? 0;
       const landing = s.kind === 'butterfly' && !perched && !startled && s.state > 0.22 && s.state < 1.0 && prevSt < 1.0 && s.state > prevSt;
@@ -757,14 +743,14 @@ export async function createMeadowLensGame(ctx) {
       // Sticky hysteresis only applies while subject remains genuinely near the reticle (prevents edge-hijack on fast swings!)
       const stickyBonus = ((liveMode || snap) && s.id === activeStickyId && s.retW >= 8.0 && dc <= 0.22) ? 1.35 : 1.0;
       const clipRank = clipped ? 0.65 : 1.0;
-      // Independent of activeManualId so lockable baseRank ordering stays 100% stable during T-cycling!
-      const dupRank = (isFlora && bestById.has(s.id)) ? 0.30 : 1.0;
-      const baseRank = (s.retW + 0.08 * Math.sqrt(s.visPx)) * kindBoost * (0.45 + 0.55 * s.vis) * clipRank * dupRank;
+      // What is on the roll already stands back, animal or flower: it takes the lock only when I aim at it, or with T.
+      const dupRank = bestById.has(s.id) ? 0.30 : 1.0;
+      const baseRank = (s.retW + 0.08 * Math.sqrt(s.visPx)) * kindBoost * (0.45 + 0.55 * vis) * clipRank * dupRank;
       const heroRank = baseRank * stickyBonus;
 
       candidates.push({
         ref: s.ref, id: s.id, name: s.name, kind: s.kind, speciesKey: s.speciesKey, uvReactive: s.uvReactive,
-        sx, sy, px, boxPx: s.boxPx || px, vis: s.vis, dist, dc, dThird, compThird, clipped, retW: s.retW,
+        sx, sy, px, boxPx: s.boxPx || px, vis, dist, dc, dThird, compThird, clipped, retW: s.retW,
         isFullMacro, isMacro, isPortrait, isMid, isDistant,
         perched, sitRem, landing, startled, baseRank, heroRank,
       });
@@ -772,19 +758,26 @@ export async function createMeadowLensGame(ctx) {
 
     candidates.sort((a, b) => b.heroRank - a.heroRank);
 
-    // Single shared lockability predicate & stable baseRank order so T cycles through ALL subjects near reticle without ping-pong!
+    // What T steps through: everything near the reticle, from left to right in the picture, so that the order stays
+    // the same through a round of presses (it used to follow the pixel count, which changes with every wingbeat).
     const canLockTarget = c => c.retW >= 2.0 && c.dc <= 0.32;
-    const lockable = candidates.filter(canLockTarget).sort((a, b) => b.baseRank - a.baseRank);
+    const lockable = candidates.filter(canLockTarget).sort((a, b) => a.sx - b.sx || (a.id < b.id ? -1 : 1));
 
-    let primary = candidates[0] || null;
-    if (activeManualId) {
+    // The lock is taken by what I aim at: the best candidate within the middle of the frame, not one off in a corner.
+    let primary = candidates.find(c => c.dc <= 0.42) || null;
+    // ... and it is kept: the subject I have stays mine while it is near the reticle, until another sits in the very
+    // middle while mine has drifted off (I have aimed at the other), or mine is on the roll and a fresh one is as near.
+    const mine = activeStickyId && candidates.find(c => c.id === activeStickyId);
+    if (mine && primary && primary.id !== mine.id && mine.retW >= 2.0 && mine.dc <= 0.34) {
+      const aimedAway = primary.dc < 0.07 && mine.dc > 0.14;
+      const staleMine = bestById.has(mine.id) && !bestById.has(primary.id) && primary.dc <= mine.dc + 0.05;
+      if (!aimedAway && !staleMine) primary = mine;
+    }
+    if (activeManualId) {       // T: my own choice stands for as long as it stays near the reticle
       const picked = lockable.find(c => c.id === activeManualId);
       if (picked) {
         primary = picked;
-      } else if (!snap) {
-        manualTargetId = null;
-        manualTargetTimer = 0;
-        if (toastPrio <= 1) clearToast();
+        if (!snap) manualTargetTimer = 0.8;
       }
     }
 
@@ -793,7 +786,11 @@ export async function createMeadowLensGame(ctx) {
       ? candidates.filter(x => x.id !== primary.id && x.kind !== 'landmark' && x.kind !== 'flower' && x.kind !== 'moonbell' && x.px >= 40 && x.vis >= 0.4)
       : [];
     const est = primary ? computeItemizedScore(primary, extras, backlight, isNight, snap) : null;
-    return { primary, extras, candidates: candidates.slice(0, 8), lockable: lockable.slice(0, 8), backlight, isNight, est };
+    if (liveMode) {
+      lastMiss = primary ? null : miss;
+      if (held.size > 400) for (const [k, h] of held) if (nowS - h[2] > 2) held.delete(k);
+    }
+    return { primary, extras, candidates: candidates.slice(0, 8), lockable: lockable.slice(0, 8), backlight, isNight, est, miss: primary ? null : miss };
   }
 
   function cycleTarget() {
@@ -804,29 +801,31 @@ export async function createMeadowLensGame(ctx) {
       showToast('No subjects near the reticle — pan or press R to ping wildlife', false, 1);
       return;
     }
-    if (pool.length === 1) {
-      showToast('Only one subject near the reticle — pan slightly or zoom out', false, 1);
+    const curId = evalRes.primary ? evalRes.primary.id : null;
+    if (pool.length === 1 && pool[0].id === curId) {
+      showToast(evalRes.miss ? `Only the ${pool[0].name} can be locked here — the ${evalRes.miss.name} is ${evalRes.miss.why}` : `Only the ${pool[0].name} is near the reticle — pan or zoom out for more`, false, 1);
       return;
     }
-    const curId = evalRes.primary ? evalRes.primary.id : null;
     const idx = pool.findIndex(c => c.id === curId);
     const next = pool[(idx + 1) % pool.length];
     manualTargetId = next.id;
-    manualTargetTimer = 4.5;
+    manualTargetTimer = 0.8;
     liveStickyId = next.id;
     lastHudEval = evaluateSubjects(verifier.liveItems, true);
     lastHudState = snapshotHudState();
     if (lastHudEval.primary && lastHudEval.primary.id === next.id) {
       foley.focusBeep();
-      showToast(`Target Locked: ${next.name} (${next.dist.toFixed(1)}m)`, false, 1);
+      showToast(`Locked: ${next.name} (${next.dist.toFixed(1)}m) — ${pool.length > 1 ? `${(idx + 1) % pool.length + 1} of ${pool.length} here, left to right` : 'the only one here'}`, false, 1);
     }
   }
 
+  // A photograph is kept at 1280 x 800 (it was 640 x 400: the lightbox and a saved file showed every pixel).
+  const PW = 1280, PH = 800, PS = PW / 640;
   const rawCanvas = document.createElement('canvas');
-  rawCanvas.width = 640; rawCanvas.height = 400;
+  rawCanvas.width = PW; rawCanvas.height = PH;
   const rawCtx = rawCanvas.getContext('2d');
   const pinCanvas = document.createElement('canvas');
-  pinCanvas.width = 640; pinCanvas.height = 400;
+  pinCanvas.width = PW; pinCanvas.height = PH;
   const pinCtx = pinCanvas.getContext('2d');
 
   function captureRawFrame(glCanvas) {
@@ -835,45 +834,46 @@ export async function createMeadowLensGame(ctx) {
     let cw = sw, ch = sh, ox = 0, oy = 0;
     if (sw / sh > targetAspect) { cw = sh * targetAspect; ox = (sw - cw) * 0.5; }
     else { ch = sw / targetAspect; oy = (sh - ch) * 0.5; }
-    rawCtx.clearRect(0, 0, 640, 400);
+    rawCtx.clearRect(0, 0, PW, PH);
     rawCtx.fillStyle = '#090c08';
-    rawCtx.fillRect(0, 0, 640, 400);
-    rawCtx.drawImage(glCanvas, ox, oy, cw, ch, 0, 0, 640, 400);
-    return { imgRaw: rawCanvas.toDataURL('image/jpeg', 0.88), sw, sh, cw, ch, ox, oy };
+    rawCtx.fillRect(0, 0, PW, PH);
+    rawCtx.imageSmoothingQuality = 'high';
+    rawCtx.drawImage(glCanvas, ox, oy, cw, ch, 0, 0, PW, PH);
+    return { imgRaw: rawCanvas.toDataURL('image/jpeg', 0.86), sw, sh, cw, ch, ox, oy };
   }
 
   function renderPinnedFromRaw(cap, primary) {
-    pinCtx.clearRect(0, 0, 640, 400);
+    pinCtx.clearRect(0, 0, PW, PH);
     pinCtx.drawImage(rawCanvas, 0, 0);
     if (primary) {
       const { sw, sh, cw, ch, ox, oy } = cap;
-      const pxX = ((primary.sx * sw - ox) / cw) * 640;
-      const pxY = ((primary.sy * sh - oy) / ch) * 400;
-      const rad = Math.max(18, Math.min(130, ((primary.boxPx || primary.px) / 900) * (sh / ch) * 400 * 0.56));
-      if (pxX > 8 && pxX < 632 && pxY > 8 && pxY < 392) {
+      const pxX = ((primary.sx * sw - ox) / cw) * PW;
+      const pxY = ((primary.sy * sh - oy) / ch) * PH;
+      const rad = Math.max(18 * PS, Math.min(130 * PS, ((primary.boxPx || primary.px) / 900) * (sh / ch) * PH * 0.56));
+      if (pxX > 8 && pxX < PW - 8 && pxY > 8 && pxY < PH - 8) {
         pinCtx.save();
         pinCtx.strokeStyle = 'rgba(0,0,0,0.58)';
-        pinCtx.lineWidth = 4.5;
+        pinCtx.lineWidth = 4.5 * PS;
         pinCtx.beginPath(); pinCtx.arc(pxX, pxY, rad, 0, Math.PI * 2); pinCtx.stroke();
         pinCtx.strokeStyle = primary.perched ? '#ffd966' : primary.kind === 'moonbell' ? '#66f4ff' : '#8ef5a8';
-        pinCtx.lineWidth = 2.2;
-        pinCtx.setLineDash([7, 4]);
+        pinCtx.lineWidth = 2.2 * PS;
+        pinCtx.setLineDash([7 * PS, 4 * PS]);
         pinCtx.beginPath(); pinCtx.arc(pxX, pxY, rad, 0, Math.PI * 2); pinCtx.stroke();
         pinCtx.setLineDash([]);
         const lbl = primary.name.toUpperCase();
-        pinCtx.font = '700 11px ui-monospace, monospace';
-        const tw = pinCtx.measureText(lbl).width + 12;
-        const ty = pxY - rad - 8 < 22 ? Math.min(392, pxY + rad + 18) : pxY - rad - 8;
-        const tx = Math.max(tw * 0.5 + 6, Math.min(634 - tw * 0.5, pxX));
+        pinCtx.font = `700 ${11 * PS}px ui-monospace, monospace`;
+        const tw = pinCtx.measureText(lbl).width + 12 * PS;
+        const ty = pxY - rad - 8 * PS < 22 * PS ? Math.min(PH - 8 * PS, pxY + rad + 18 * PS) : pxY - rad - 8 * PS;
+        const tx = Math.max(tw * 0.5 + 6 * PS, Math.min(PW - 6 * PS - tw * 0.5, pxX));
         pinCtx.fillStyle = 'rgba(10,14,11,0.84)';
-        pinCtx.fillRect(tx - tw * 0.5, ty - 14, tw, 17);
+        pinCtx.fillRect(tx - tw * 0.5, ty - 14 * PS, tw, 17 * PS);
         pinCtx.fillStyle = '#fff8e2';
         pinCtx.textAlign = 'center';
-        pinCtx.fillText(lbl, tx, ty - 2);
+        pinCtx.fillText(lbl, tx, ty - 2 * PS);
         pinCtx.restore();
       }
     }
-    return pinCanvas.toDataURL('image/jpeg', 0.88);
+    return pinCanvas.toDataURL('image/jpeg', 0.86);
   }
 
   function renderPolaroidPair(glCanvas, primary) {
@@ -883,8 +883,8 @@ export async function createMeadowLensGame(ctx) {
 
   function gradeShot(evalRes, imgRaw, imgPinned, frozen) {
     const { primary, backlight, isNight, est } = evalRes;
-    const useUv = frozen ? frozen.uvOn : uvOn;
-    const useCrouch = frozen ? frozen.crouch : crouch;
+    const useUv = frozen ? frozen.uvOn : uvLive();
+    const useCrouch = frozen ? frozen.crouch : lowCrouch();
     const useFocal = frozen ? frozen.focal : focal;
     const usePitch = frozen ? frozen.camPitch : ctx.cam[4];
     let tags = [];
@@ -908,13 +908,13 @@ export async function createMeadowLensGame(ctx) {
       } else {
         score = photoPts = 0;
         grade = 'DUP';
-        tags = [{ label: 'Repeat Vista (0 pts)', warn: true }, { label: 'Lock a butterfly, bird, or bloom for points' }];
+        tags = [{ label: 'Scenery Already on the Roll (0 pts)', warn: true }, { label: 'Lock a butterfly, bird, or bloom for points' }];
       }
     } else {
       title = primary.name;
       perched = primary.perched;
       steadyBreath = est.steadyBreath;
-      metaLine = `${Math.round(useFocal)}mm · ${primary.dist.toFixed(1)}m · ${Math.round(primary.px)}px · ${Math.round(primary.vis * 100)}% clear`;
+      metaLine = `${Math.round(useFocal)}mm · ${primary.dist.toFixed(1)}m · ${tierName(primary)} · ${Math.round(primary.vis * 100)}% visible`;
       score = est.finalScore;
       photoPts = est.photoPts;
       isUpgrade = est.status === 'upgrade';
@@ -924,13 +924,16 @@ export async function createMeadowLensGame(ctx) {
       if (est.status !== 'dup') {
         bestById.set(primary.id, est.intrinsicTotal);
         bestGradeById.set(primary.id, Math.max(bestGradeById.get(primary.id) || 0, est.gradeIdx));
-        if (!firstIndBySpecies.has(primary.speciesKey)) firstIndBySpecies.set(primary.speciesKey, primary.id);
-        if (est.isNewSp && !primary.isDistant) {
-          seenSpecies.add(primary.speciesKey);
-          if (ALL_SPECIES.includes(primary.speciesKey) && !save.guide.includes(primary.speciesKey)) {
-            save.guide.push(primary.speciesKey);
-          }
+        // Every animal and flower the lens could name counts as a species seen, a Distant one too (and is ticked in
+        // the Field Guide); the New Species bonus waits for a shot that is closer than Distant.
+        if (!multById.has(primary.id)) multById.set(primary.id, est.mult);
+        if (!primary.isDistant && !closeBySpecies.has('#' + primary.id)) {
+          closeBySpecies.set('#' + primary.id, 1);
+          closeBySpecies.set(primary.speciesKey, (closeBySpecies.get(primary.speciesKey) || 0) + 1);
+          paidSpecies.add(primary.speciesKey);
         }
+        seenSpecies.add(primary.speciesKey);
+        if (ALL_SPECIES.includes(primary.speciesKey) && !save.guide.includes(primary.speciesKey)) save.guide.push(primary.speciesKey);
       }
     }
 
@@ -973,7 +976,7 @@ export async function createMeadowLensGame(ctx) {
         false, 3
       );
     } else if (score === 0) {
-      showToast('Duplicate (0 pts) — stalk a new subject or improve your framing!', true, 2);
+      showToast(primary ? `The ${primary.name} is on the roll already (0 pts) — find a new subject, or beat that photograph` : 'That scenery is on the roll already (0 pts) — lock a butterfly, a bird or a bloom', true, 2);
     } else if (grade === 'S+' || grade === 'S') {
       foley.chime(false);
     }
@@ -1000,12 +1003,13 @@ export async function createMeadowLensGame(ctx) {
   }
 
   let snapInFlight = false;
+  const TR = new Float64Array(7); let trackId = null;      // the animal the bracket follows: where it was, how fast it goes, when
   function takePhoto() {
     if (!started || journalOpen || shutterCd > 0 || snapInFlight || verifier.isCaptureBusy()) return;
     if (shots.length >= FILM_SIZE) { openJournal(true); return; }
     shutterCd = 0.42;
     snapInFlight = true;
-    foley.shutter();
+    try { foley.shutter(shots.length === FILM_SIZE - 1); } catch (_) { /* a camera without sound still takes the picture */ }
     const fl = $('flash');
     fl.style.transition = 'none'; fl.style.opacity = '0.45';
     requestAnimationFrame(() => { fl.style.transition = 'opacity 180ms ease-out'; fl.style.opacity = '0'; });
@@ -1022,20 +1026,42 @@ export async function createMeadowLensGame(ctx) {
       est: hudEval.est ? { ...hudEval.est, finalTags: hudEval.est.finalTags.map(t => ({ ...t })) } : null,
     };
     const frozen = { ...hudState };
+    const jam = e => {            // whatever goes wrong, the shutter is free again and the frame is not used up
+      snapInFlight = false;
+      if (e) console.warn(e);
+      if (shotRoll === rollCounter && !(window.BG && window.BG.error)) showToast('The shutter jammed: that frame was not exposed. Shoot again.', true, 2);
+    };
     // Synchronized shutter-frame capture: canvas JPEG + capture-frame pin refinement (never changes frozen HUD verdict!)
     ctx.captureNext = (glCanvas) => {
-      const cap = captureRawFrame(glCanvas);
+      let cap, capSnap;
+      try {
+        cap = captureRawFrame(glCanvas);
+        capSnap = {
+          camFwd: [ctx.camFwd[0], ctx.camFwd[1], ctx.camFwd[2]], camPitch: ctx.cam[4], uvOn: frozen.uvOn, nightVal: frozen.nightVal,
+          manualTargetId: null, stickyId: null, vpW: ctx.width, vpH: ctx.height, crouch: frozen.crouch, focusing: frozen.focusing,
+        };
+      } catch (e) {
+        verifier.readCapture().catch(() => {});         // (the readback that was asked for is let go of)
+        jam(e); return;
+      }
       verifier.readCapture().then(exactSubjects => {
         snapInFlight = false;
         if (shotRoll !== rollCounter || (window.BG && window.BG.error)) return;
-        let pinTarget = frozenEval.primary;
-        if (pinTarget && exactSubjects && exactSubjects.length) {
-          const match = exactSubjects.find(s => s && s.id === pinTarget.id && s.visPx > 0);
+        let ev = frozenEval, pinTarget = frozenEval.primary;
+        if (pinTarget) {
+          const match = exactSubjects && exactSubjects.find(s => s && s.id === pinTarget.id && s.visPx > 0);
           if (match) pinTarget = { ...pinTarget, sx: match.sx, sy: match.sy, boxPx: match.boxPx || pinTarget.boxPx };
+          else {
+            // The subject left the frame between my press and the exposure (a fast pan, a bird): the photograph does
+            // not show it, so it is graded as what it does show, and never with a pin over empty sky.
+            ev = evaluateSubjects(exactSubjects || [], false, capSnap);
+            pinTarget = ev.primary;
+            showToast(`The ${frozenEval.primary.name} had left the frame — this photograph is scored as taken`, true, 2);
+          }
         }
         const imgPinned = renderPinnedFromRaw(cap, pinTarget);
-        gradeShot(frozenEval, cap.imgRaw, imgPinned, frozen);
-      }).catch(() => { snapInFlight = false; });
+        gradeShot(ev, cap.imgRaw, imgPinned, frozen);
+      }).catch(jam);
     };
   }
 
@@ -1129,14 +1155,35 @@ export async function createMeadowLensGame(ctx) {
 
     // Draw ONE unambiguous PRIMARY LOCK FRAME (grows cleanly up to 340px on true close-ups, label ALWAYS outside wings!)
     if (primary) {
-      const x = primary.sx * W, y = primary.sy * H;
+      // The pixels the lens read are a frame or two old.  For what flies, the bracket is drawn where the animal is
+      // now: its place in the world (a newer reading than the pixels), moved on by its own speed, seen through the
+      // camera as it stands this frame.  So the bracket stays on a bird I pan with, and does not trail it.
+      let x = primary.sx * W, y = primary.sy * H;
+      const o = primary.ref, flies = primary.kind !== 'landmark' && primary.kind !== 'flower' && primary.kind !== 'moonbell' && !primary.perched;
+      if (flies && o && o.x !== undefined) {
+        if (trackId !== primary.id) { trackId = primary.id; TR[6] = -1; TR[3] = TR[4] = TR[5] = 0; }
+        const ts = verifier.sampleTime;
+        if (TR[6] < 0) { TR[0] = o.x; TR[1] = o.y; TR[2] = o.z; TR[6] = ts; }
+        else if (ts > TR[6] + 1e-4) {
+          const k = 1 / (ts - TR[6]);
+          TR[3] = (o.x - TR[0]) * k; TR[4] = (o.y - TR[1]) * k; TR[5] = (o.z - TR[2]) * k;
+          TR[0] = o.x; TR[1] = o.y; TR[2] = o.z; TR[6] = ts;
+        }
+        const lag = Math.max(0, Math.min(0.12, ctx.time - TR[6]));
+        const wx = o.x + TR[3] * lag, wy = o.y + TR[4] * lag, wz = o.z + TR[5] * lag, VP = ctx.G;
+        const cw = VP[3] * wx + VP[7] * wy + VP[11] * wz + VP[15];
+        if (cw > 0.05) {
+          const nx = ((VP[0] * wx + VP[4] * wy + VP[8] * wz + VP[12]) / cw) * 0.5 + 0.5, ny = 0.5 - ((VP[1] * wx + VP[5] * wy + VP[9] * wz + VP[13]) / cw) * 0.5;
+          if (Math.abs(nx - primary.sx) < 0.25 && Math.abs(ny - primary.sy) < 0.25) { x = nx * W; y = ny * H; }
+        }
+      } else trackId = null;
       const box = Math.max(28, Math.min(340, ((primary.boxPx || primary.px) / 900) * H * 1.08));
       const half = box * 0.5;
       const est = evalRes.est;
       const isDup = est && est.status === 'dup';
       const isUp = est && est.status === 'upgrade';
       const isObs = est && est.obstructed;
-      const leavingSoon = primary.perched && primary.sitRem > 0 && primary.sitRem < 2.2;
+      const leavingSoon = primary.perched && primary.sitRem < 3.0;
       const col = isDup ? '#c8bca0'
         : primary.clipped ? '#ff8b78'
         : isObs ? '#f0b868'
@@ -1159,25 +1206,22 @@ export async function createMeadowLensGame(ctx) {
       v2.stroke();
 
       if (leavingSoon) {
-        const frac = Math.max(0, Math.min(1, primary.sitRem / 2.2));
+        const frac = Math.max(0, Math.min(1, primary.sitRem / 3.0));
         v2.fillStyle = 'rgba(255,165,68,0.88)';
         v2.fillRect(x - half, y + half + 3, box * frac, 2.5);
       }
 
       const isFlora = primary.kind === 'flower' || primary.kind === 'moonbell';
+      void isFlora;
       const tier = isDup ? 'ON ROLL (0 PTS)'
         : isUp ? `UPGRADE +${est.upgradeDelta}`
         : primary.clipped ? 'EDGE CLIPPED'
-        : isObs ? `PARTLY HIDDEN · ${Math.round(primary.vis * 100)}% CLEAR`
-        : leavingSoon ? `LEAVING ${Math.ceil(primary.sitRem)}s!`
-        : primary.kind === 'landmark' ? (primary.isMacro ? 'CANOPY' : 'OAK')
-        : primary.isMacro ? 'MACRO'
-        : primary.isPortrait ? (isFlora ? 'CLOSE-UP' : 'PORTRAIT')
-        : primary.isMid ? 'MID'
-        : 'DISTANT';
+        : isObs ? `PARTLY HIDDEN · ${Math.round(primary.vis * 100)}% VISIBLE`
+        : tierName(primary).toUpperCase();
       const gradeHint = (!isDup && est) ? ` · ${est.finalGrade}` : '';
       const altHint = evalRes.lockable.length >= 2 ? ' · [T]' : '';
-      const tag = `▶ ${primary.name.toUpperCase()} · ${tier}${gradeHint} · ${primary.dist.toFixed(1)}m${altHint}`;
+      // (that it is about to fly is said whatever else there is to say)
+      const tag = `▶ ${primary.name.toUpperCase()} · ${tier}${gradeHint} · ${primary.dist.toFixed(1)}m${leavingSoon ? ` · LEAVES IN ${Math.max(1, Math.ceil(primary.sitRem))}s` : ''}${altHint}`;
       v2.font = '600 11px ui-monospace, monospace';
       const tw = v2.measureText(tag).width + 12;
       const tx = Math.max(tw * 0.5 + 12, Math.min(W - tw * 0.5 - 12, x));
@@ -1211,8 +1255,8 @@ export async function createMeadowLensGame(ctx) {
           v2.fillStyle = maxAlert > 0.65 ? '#ff8a7d' : '#ffe085';
           v2.textAlign = 'center';
           const alertMsg = maxAlert > 0.65
-            ? (crouch ? 'TOO CLOSE — BACK UP!' : 'SPOOKING! CROUCH (C)')
-            : (crouch ? 'ALERT — KEEP 1.6m' : 'ALERT — SLOW DOWN');
+            ? (lowCrouch() ? 'TOO CLOSE — BACK UP!' : 'SPOOKING! CROUCH (C)')
+            : (lowCrouch() ? 'ALERT — KEEP 1.6m' : 'ALERT — SLOW DOWN');
           v2.fillText(alertMsg, ax, ay + ar + 26);
         }
       }
@@ -1232,34 +1276,35 @@ export async function createMeadowLensGame(ctx) {
       const est = evalRes.est;
       const isAerial = primary.kind === 'kite' || primary.kind === 'swallow';
       const isFlyingInsect = primary.kind === 'dragonfly' || primary.kind === 'bee' || (primary.kind === 'butterfly' && !primary.perched);
-      const isFlora = primary.kind === 'flower' || primary.kind === 'moonbell' || primary.kind === 'landmark';
+      const isOak = primary.kind === 'landmark', isFlora = primary.kind === 'flower' || primary.kind === 'moonbell';
       const atMaxZoom = focal >= FOCAL_MAX - 5;
-      let hint = est.finalGrade;
-      if (est.status === 'dup') hint = 'DUP (0 PTS)';
-      else if (est.status === 'upgrade') hint = `UPGRADE +${est.upgradeDelta} (${est.finalGrade})`;
-      else if (primary.clipped) hint = `${est.finalGrade} · CENTER TO AVOID CLIP`;
-      else if (est.obstructed) hint = `${est.finalGrade} · PARTLY HIDDEN (${Math.round(primary.vis * 100)}% CLEAR)`;
-      else if (primary.isDistant) {
-        hint = (isAerial && !atMaxZoom) ? `${est.finalGrade} · ZOOM IN` : `${est.finalGrade} · MOVE CLOSER`;
-      } else if (primary.isMid) {
-        if (isAerial) hint = atMaxZoom ? `${est.finalGrade} · WAIT FOR CLOSER PASS` : `${est.finalGrade} · ZOOM IN`;
-        else if (isFlyingInsect) hint = atMaxZoom ? `${est.finalGrade} · TRACK CLOSER` : `${est.finalGrade} · ZOOM OR TRACK CLOSER`;
-        else if (isFlora) hint = `${est.finalGrade} · CLOSER FOR MACRO`;
-        else hint = crouch ? `${est.finalGrade} · CREEP CLOSER FOR S` : `${est.finalGrade} · CROUCH CLOSER FOR S`;
-      } else {
-        const tl = primary.kind === 'landmark' ? 'CANOPY' : primary.isMacro ? 'MACRO' : isFlora ? 'CLOSE-UP' : 'PORTRAIT';
-        hint = `${est.finalGrade} · ${tl}${est.status === 'repeat_sp' ? ' (×0.7)' : ''}`;
-      }
+      const g = est.finalGrade, tn = tierName(primary).toUpperCase();
+      let hint = `${g} · ${tn}`;
+      if (est.status === 'dup') hint = 'ON THE ROLL ALREADY (0 PTS)';
+      else if (est.status === 'upgrade') hint = `UPGRADE +${est.upgradeDelta} (${g})`;
+      else if (primary.clipped) hint = `${g} · CENTER TO AVOID CLIP`;
+      else if (est.obstructed) hint = `${g} · PARTLY HIDDEN (${Math.round(primary.vis * 100)}% VISIBLE)`;
+      else if (isOak) hint = primary.isMacro ? `${g} · ${tn}` : primary.isPortrait ? `${g} · ${tn} · CLOSER FOR THE GRAND CANOPY` : `${g} · ${tn} · CLOSER OR ZOOM IN FOR THE FULL OAK`;
+      else if (primary.isDistant || primary.isMid) {
+        // what would make it a tier better: zoom while there is zoom left; then wait (a bird) or go closer (the rest)
+        const next = primary.isDistant ? 'A MID-SHOT' : isFlora ? 'A CLOSE-UP' : 'A PORTRAIT';
+        if (isAerial) hint = atMaxZoom ? `${g} · ${tn} · WAIT FOR A CLOSER PASS` : `${g} · ${tn} · ZOOM IN`;
+        else if (isFlyingInsect) hint = atMaxZoom ? `${g} · ${tn} · FOLLOW IT CLOSER` : `${g} · ${tn} · ZOOM IN OR FOLLOW IT`;
+        else if (isFlora) hint = `${g} · ${tn} · CLOSER FOR ${next}`;
+        else hint = `${g} · ${tn} · ${lowCrouch() ? 'CREEP' : 'CROUCH'} CLOSER FOR ${next}`;
+      } else if (est.status === 'repeat_sp') hint = `${g} · ${tn} (REPEAT SPECIES ×${est.mult})`;
       lockTxt = `${primary.name.toUpperCase()}${primary.perched ? ' ★' : ''}${evalRes.backlight && !evalRes.isNight ? ' ☀' : ''} · ${hint}`;
       lockCls = (est.status === 'dup' || primary.clipped || est.obstructed) ? 'warn' : (primary.isMacro || primary.isPortrait || est.status === 'upgrade') ? 'ok' : '';
     } else {
-      const vi = vistaInfo(evalRes.isNight, uvOn, evalRes.backlight, ctx.cam[4], lastHudState.nightVal);
-      if (bestById.has(vi.key)) {
-        lockTxt = 'REPEAT VISTA (0 PTS) — LOCK A SUBJECT';
+      // Nothing is locked.  Say why, if something is near the reticle; else what a shot of the scenery would be worth.
+      const vi = vistaInfo(evalRes.isNight, uvLive(), evalRes.backlight, ctx.cam[4], lastHudState.nightVal);
+      const worth = bestById.has(vi.key) ? 'SCENERY ALREADY ON THE ROLL (0 PTS)' : `SCENERY: ${vi.title.toUpperCase()} (${vi.score} PTS)`;
+      if (evalRes.miss) {
+        lockTxt = `NO LOCK · ${evalRes.miss.name.toUpperCase()}: ${evalRes.miss.why.toUpperCase()}`;
         lockCls = 'warn';
       } else {
-        lockTxt = `${vi.title.toUpperCase()}${evalRes.backlight && !evalRes.isNight ? ' ☀' : ''} · READY`;
-        lockCls = '';
+        lockTxt = `NO SUBJECT · ${worth}${evalRes.backlight && !evalRes.isNight ? ' ☀' : ''}`;
+        lockCls = bestById.has(vi.key) ? 'warn' : '';
       }
     }
     const lEl = $('lockState');
@@ -1285,7 +1330,8 @@ export async function createMeadowLensGame(ctx) {
         const pct = 50 + (sd / 85) * 47;
         ch += `<span style="position:absolute;left:${pct.toFixed(1)}%;top:50%;transform:translate(-50%,-50%);padding:1px 4px;border-radius:99px;background:${evalRes.isNight ? 'rgba(130,175,255,.22)' : 'rgba(255,148,54,.24)'};color:${evalRes.isNight ? '#b8d8ff' : '#ff9b42'};font-size:11px;line-height:1">${evalRes.isNight ? '☾' : '☀'}</span>`;
       }
-      let nearestPerched = 999, nearVertHint = '', nearDirHint = '';
+      let nearestPerched = 999, nearVertHint = '', nearDirHint = '', nearStay = 0, nearCost = 1e9;
+      const pace = lowCrouch() ? 3.5 : 5.2;
       for (let i = 0; i < 40; i++) {
         const b = verifier.subjects[i];
         const isP = b.state >= 1.0;
@@ -1295,8 +1341,11 @@ export async function createMeadowLensGame(ctx) {
         const d = rel(ang);
         const alreadyOnRoll = bestById.has(b.id);
         const isNeededSp = !seenSpecies.has(b.speciesKey);
-        if (isP && !alreadyOnRoll && dist < nearestPerched) {
-          nearestPerched = dist;
+        // the nearest worth going to: one that will still be there when I arrive, with a few seconds to frame it
+        // (one that will have flown counts as 30 m farther off)
+        const stay = isP ? Math.max(0, b.state - 1.0) : 0, cost = dist + (stay < dist / pace + 3 ? 30 : 0);
+        if (isP && !alreadyOnRoll && cost < nearCost) {
+          nearCost = cost; nearestPerched = dist; nearStay = stay;
           nearVertHint = '';
           nearDirHint = Math.abs(d) < 22 ? ' ↑' : d < 0 ? ' ←' : ' →';
           if (dist < 6.0 && Math.abs(d) < 48) {
@@ -1313,7 +1362,7 @@ export async function createMeadowLensGame(ctx) {
         const nearF = Math.max(0, 1 - dist / maxR);
         // Perched Blue Morphos keep electric blue fill with a gold halo so they're ALWAYS recognizable!
         const isMorpho = b.sp === 1;
-        const col = isMorpho ? '#58a6ff' : isP ? '#ffd866' : '#e6dcc2';
+        const col = isP && stay < 3 ? '#ff9d5c' : isMorpho ? '#58a6ff' : isP ? '#ffd866' : '#e6dcc2';      // (orange: about to fly)
         const sz = Math.round((isP ? 4.5 : 3.2) + nearF * (isP ? 4.5 : 2.8));
         const op = alreadyOnRoll ? '0.26' : (0.42 + nearF * 0.58).toFixed(2);
         const ring = (!alreadyOnRoll && isP && isMorpho) ? ';box-shadow:0 0 0 1.8px #ffd866'
@@ -1335,16 +1384,32 @@ export async function createMeadowLensGame(ctx) {
           ch += `<span style="position:absolute;left:${pct.toFixed(1)}%;top:50%;width:${sz}px;height:${sz}px;opacity:${(0.45 + nearF * 0.55).toFixed(2)};background:#4ef3ff;transform:translate(-50%,-50%) rotate(45deg)"></span>`;
         }
       }
+      if (pingTimer > 0) {      // a ping also shows what never perches: bees and hoverflies (green), dragonflies (teal)
+        for (let i = 40; i < 190; i++) {
+          if (i >= 48 && i < 70) continue;
+          const m = verifier.subjects[i];
+          const dx = m.x - ctx.cam[0], dz = m.z - ctx.cam[2], dist = Math.hypot(dx, dz), maxR = i < 48 ? 60 : 32;
+          if (dist > maxR) continue;
+          const d = rel((Math.atan2(dx, -dz) / DEG + 360) % 360);
+          if (Math.abs(d) > 85) continue;
+          const pct = 50 + (d / 85) * 47, nearF = Math.max(0, 1 - dist / maxR), need = !seenSpecies.has(m.speciesKey);
+          ch += i < 48
+            ? `<span style="position:absolute;left:${pct.toFixed(1)}%;top:50%;width:3px;height:${Math.round(6 + nearF * 5)}px;opacity:${(0.4 + nearF * 0.6).toFixed(2)};background:#5fe0d0;transform:translate(-50%,-50%)"></span>`
+            : `<span style="position:absolute;left:${pct.toFixed(1)}%;top:50%;width:${need ? 4 : 3}px;height:${need ? 4 : 3}px;opacity:${(0.25 + nearF * (need ? 0.75 : 0.4)).toFixed(2)};background:#a6ea6c;transform:translate(-50%,-50%)"></span>`;
+        }
+      }
       if (ch !== lastCompassHtml) { lastCompassHtml = ch; $('compass').innerHTML = ch; }
+      const stayTxt = nearStay < nearestPerched / pace + 3 ? ` · flies in ${Math.max(1, Math.round(nearStay))}s` : ` · stays ${Math.round(nearStay)}s`;
       const dTxt = pingTimer > 0
-        ? '<span style="color:#ffd866">●</span> Perched · <span style="color:#58a6ff">●</span> Morpho · <span style="color:#4ef3ff">◆</span> Moon-Bell'
-        : (nearestPerched < 60 ? `Nearest perched ${nearestPerched.toFixed(0)}m${nearDirHint}${nearVertHint}` : '');
+        ? '<span style="color:#ffd866">●</span> Perched · <span style="color:#58a6ff">●</span> Morpho · <span style="color:#4ef3ff">◆</span> Moon-Bell · <span style="color:#a6ea6c">▪</span> Bees · <span style="color:#5fe0d0">▮</span> Dragonfly'
+        : (nearestPerched < 60 ? `Nearest perched ${nearestPerched.toFixed(0)}m${nearDirHint}${stayTxt}${nearVertHint}` : '');
       if (dTxt !== lastDistTxt) { lastDistTxt = dTxt; const ndEl = $('compassDist'); if (ndEl) ndEl.innerHTML = dTxt; }
     }
   }
 
   // ---- STEALTH & MOVEMENT SIMULATION TICK ----
   function tick(dt) {
+    ctx.cam[3] -= swayYaw; ctx.cam[4] -= swayPitch; swayYaw = swayPitch = 0;      // the lens's sway of the last frame comes off the aim
     if (shutterCd > 0) shutterCd -= dt;
     if (pingTimer > 0) pingTimer -= dt;
     if (spookMsgTimer > 0) spookMsgTimer -= dt;
@@ -1365,6 +1430,8 @@ export async function createMeadowLensGame(ctx) {
     updatePills();
     focal += (targetFocal - focal) * (1 - Math.exp(-dt * 12));
     ctx.setFov(focalToFov(focal));
+    foley.zoom(started && !journalOpen ? Math.log2(focal / lastFocal) / Math.max(dt, 1e-3) : 0);       // the zoom ring's motor, while it turns
+    lastFocal = focal;
 
     const wantFocus = started && !journalOpen && focusing && breath > 0.04;
     if (wantFocus) {
@@ -1372,15 +1439,17 @@ export async function createMeadowLensGame(ctx) {
       ctx.timeScale = 0.22;
     } else {
       breath = Math.min(1, breath + dt / 6.0);
-      ctx.timeScale = 1.0;
+      // (while I read the journal the meadow all but stands still: no butterfly leaves behind my back)
+      ctx.timeScale = journalOpen ? 0.02 : 1.0;
       if (breath <= 0.04) focusing = false;
     }
+    if (wantFocus !== wasFocus) { wasFocus = wantFocus; if (started) foley.breath(wantFocus ? 1 : 0); }
 
     $('focalLbl').textContent = `${Math.round(focal)}mm`;
     $('zfill').style.width = `${(((focal - FOCAL_MIN) / (FOCAL_MAX - FOCAL_MIN)) * 100).toFixed(1)}%`;
     $('bfill').style.width = `${(breath * 100).toFixed(1)}%`;
     $('bfill').style.background = breath < 0.25 ? '#ff9d5c' : '#79e0c3';
-    $('stanceLbl').textContent = altOffset > 3.2 ? `AIR ${altOffset.toFixed(0)}m` : crouch ? 'CROUCH' : 'STAND';
+    $('stanceLbl').textContent = altOffset > 3.2 ? `AIR ${altOffset.toFixed(0)}m` : lowCrouch() ? 'CROUCH' : crouch ? `CROUCH +${(altOffset - 0.95).toFixed(1)}m` : Math.abs(trim) > 0.08 ? `STAND ${trim > 0 ? '+' : '−'}${Math.abs(trim).toFixed(1)}m` : 'STAND';
     $('hud').classList.toggle('focusing', wantFocus);
 
     // Only gently drift camera on title screen — NEVER drift framing while inspecting the Contact Sheet!
@@ -1391,8 +1460,8 @@ export async function createMeadowLensGame(ctx) {
     const arrowSpeed = 1.35 * lookScale;
     if (keys[9]) ctx.cam[3] -= arrowSpeed * dt;
     if (keys[10]) ctx.cam[3] += arrowSpeed * dt;
-    if (keys[7]) { crouchCompTimer = 0; ctx.cam[4] = Math.min(1.35, ctx.cam[4] + arrowSpeed * 0.8 * dt); }
-    if (keys[8]) { crouchCompTimer = 0; ctx.cam[4] = Math.max(-1.25, ctx.cam[4] - arrowSpeed * 0.8 * dt); }
+    if (keys[7]) { aimHold = 0; ctx.cam[4] = Math.min(1.35, ctx.cam[4] + arrowSpeed * 0.8 * dt); }
+    if (keys[8]) { aimHold = 0; ctx.cam[4] = Math.max(-1.25, ctx.cam[4] - arrowSpeed * 0.8 * dt); }
 
     const cy = Math.cos(ctx.cam[3]), sy = Math.sin(ctx.cam[3]);
     const fwd = keys[0] - keys[1], str = keys[3] - keys[2];
@@ -1401,52 +1470,76 @@ export async function createMeadowLensGame(ctx) {
     const sprinting = keys[6] === 1 && !crouch;
     const baseSpd = crouch ? 3.5 : sprinting ? 10.0 : 5.2;
     const spd = len > 1e-4 ? baseSpd / len : 0;
-    const k = 1 - Math.exp(-dt * 9);
+    // I come to a stop sooner than I get going, and each step is taken at the mean of the speed before and after it
+    // (so that how far I coast does not depend on the frame rate).
+    const k = 1 - Math.exp(-dt * (len > 1e-4 ? 9 : 16));
+    const vx0 = ctx.cam[5], vz0 = ctx.cam[7], x0 = ctx.cam[0], z0 = ctx.cam[2];
     ctx.cam[5] += (dx * spd - ctx.cam[5]) * k;
     ctx.cam[7] += (dz * spd - ctx.cam[7]) * k;
-    ctx.cam[0] += ctx.cam[5] * dt;
-    ctx.cam[2] += ctx.cam[7] * dt;
-    moveSpeed = Math.hypot(ctx.cam[5], ctx.cam[7]);
+    ctx.cam[0] += (vx0 + ctx.cam[5]) * 0.5 * dt;
+    ctx.cam[2] += (vz0 + ctx.cam[7]) * 0.5 * dt;
 
-    if (keys[4]) targetAlt = Math.min(26, targetAlt + dt * 5.5);
-    if (keys[5]) targetAlt = Math.max(0.55, targetAlt - dt * 5.5);
-    const goalAlt = keys[4] || keys[5] ? targetAlt : (crouch ? 0.95 : Math.max(1.52, targetAlt));
-    if (crouch && !keys[4]) targetAlt = 0.95;
-    const prevAlt = altOffset;
+    // Q lifts the eye and E lowers it, from where the stance puts it; the trim stays until I crouch or stand.
+    const air = trim > 1.5 ? 5.5 : 2.4;
+    if (keys[4]) trim = Math.min(26 - stanceH(), trim + dt * air);
+    if (keys[5]) trim = Math.max(0.55 - stanceH(), trim - dt * air);
+    const goalAlt = stanceH() + trim;
     altOffset += (goalAlt - altOffset) * (1 - Math.exp(-dt * 8));
-    if (crouchCompTimer > 0) {
-      crouchCompTimer -= dt;
-      const dAlt = altOffset - prevAlt;
-      if (Math.abs(dAlt) > 1e-5 && crouchCompDist > 0.8) {
-        ctx.cam[4] = Math.max(-1.25, Math.min(1.35, ctx.cam[4] - dAlt / Math.max(2.2, crouchCompDist)));
-      }
-    }
 
-    let x = ctx.cam[0], z = ctx.cam[2];
+    let x = ctx.cam[0], z = ctx.cam[2], hit = false;
     const r = Math.hypot(x, z);
-    if (r > WORLD.R - 4) { x *= (WORLD.R - 4) / r; z *= (WORLD.R - 4) / r; }
+    if (r > WORLD.R - 4) { x *= (WORLD.R - 4) / r; z *= (WORLD.R - 4) / r; hit = true; }
     if (r < WORLD.TRUNK_R + 0.3 && altOffset < 4.5) {
       const rr = Math.max(r, 0.01);
-      x *= (WORLD.TRUNK_R + 0.3) / rr; z *= (WORLD.TRUNK_R + 0.3) / rr;
+      x *= (WORLD.TRUNK_R + 0.3) / rr; z *= (WORLD.TRUNK_R + 0.3) / rr; hit = true;
     }
     for (let i = 0; i < ROCKS.length; i++) {
       const R = ROCKS[i], rx = x - R[0], rz = z - R[1], d = Math.hypot(rx, rz), minD = R[2] + 0.45;
-      if (d < minD && altOffset < R[2] + 0.5) { const s = minD / Math.max(d, 0.01); x = R[0] + rx * s; z = R[1] + rz * s; }
+      if (d < minD && altOffset < R[2] + 0.5) { const s = minD / Math.max(d, 0.01); x = R[0] + rx * s; z = R[1] + rz * s; hit = true; }
     }
     ctx.cam[0] = x; ctx.cam[2] = z;
+    // Against the trunk, a boulder or the meadow's edge I slide along it: my speed is what I really moved.
+    if (hit) { const q = 1 / Math.max(dt, 1e-3); ctx.cam[5] = (x - x0) * q; ctx.cam[7] = (z - z0) * q; }
+    moveSpeed = Math.hypot(ctx.cam[5], ctx.cam[7]);
 
-    const zoomSway = Math.max(0, (focal - 55) / 125);
-    const swayAmp = (wantFocus ? 0.0008 : crouch ? 0.0032 : 0.011) * (1 + zoomSway * 1.5);
+    // The eye rides over the ground's small bumps instead of following each one (and never comes nearer to it than 0.45 m).
     const gy = ctx.heightAt(x, z);
-    ctx.cam[1] = gy + altOffset + Math.sin(ctx.time * 1.8) * swayAmp;
-    if (!wantFocus && zoomSway > 0.2) {
-      ctx.cam[3] += Math.cos(ctx.time * 1.35) * swayAmp * 0.022 * dt * 60;
-      ctx.cam[4] += Math.sin(ctx.time * 1.75) * swayAmp * 0.016 * dt * 60;
+    if (groundSnap) { groundY = gy; groundSnap = false; } else groundY += (gy - groundY) * (1 - Math.exp(-dt * 10));
+    const eye = Math.max(groundY + altOffset, gy + 0.45);
+
+    // The hand-held sway: its strength eases from one state to the next, and it is drawn in pixels of the picture,
+    // so a long lens does not swing the frame about (it used to move the aim itself, by up to 150 pixels at 180 mm).
+    swayT += dt;
+    const swayWant = wantFocus ? 0 : (lowCrouch() ? 0.45 : 1) * (moveSpeed > 0.6 ? 1.6 : 1);
+    swayGain += (swayWant - swayGain) * (1 - Math.exp(-dt * 3));
+    const pxRad = 2 * Math.tan(ctx.fovY * 0.5) / Math.max(ctx.height, 1), amp = 1.5 * pxRad * swayGain;
+    swayYaw = (Math.sin(swayT * 0.83) + 0.5 * Math.sin(swayT * 1.37 + 1)) * amp * 0.67;
+    swayPitch = (Math.sin(swayT * 0.61 + 2) + 0.5 * Math.sin(swayT * 1.13)) * amp * 0.67;
+    ctx.cam[1] = eye + Math.sin(swayT * 1.1) * 0.0025 * swayGain;
+
+    // Crouching or standing with a subject locked: the lens stays on the point it was aimed at while the eye moves.
+    if (aimHold > 0) {
+      aimHold -= dt;
+      const hd = Math.hypot(aimPt[0] - x, aimPt[2] - z);
+      if (keys[4] || keys[5] || hd < 0.5 || Math.abs(goalAlt - altOffset) < 0.004) aimHold = 0;
+      else {
+        const want = Math.atan2(aimPt[1] - ctx.cam[1], hd);
+        ctx.cam[4] = Math.max(-1.25, Math.min(1.35, Math.max(aimPitch0 - 0.6, Math.min(aimPitch0 + 0.6, want))));
+      }
+    }
+    ctx.cam[3] += swayYaw; ctx.cam[4] += swayPitch;
+
+    // Steps through the grass, by the ground I cover.
+    if (altOffset < 2.2) {
+      stride += moveSpeed * dt;
+      const lenS = lowCrouch() ? 0.6 : sprinting ? 1.25 : 0.8;
+      if (stride >= lenS) { stride -= lenS; foley.step(lowCrouch(), sprinting); }
+      if (moveSpeed < 0.3) stride = Math.min(stride, lenS * 0.6);
     }
 
     // ---- REAL WILDLIFE STEALTH & SPOOKING (simulation-time spook window -> ZERO breath-hold teleport!) ----
     maxAlert = 0; alertTarget = null;
-    const dangerR = sprinting ? 7.8 : crouch ? 1.55 : 4.8;
+    const low = lowCrouch(), dangerR = sprinting ? 7.8 : low ? 1.55 : 4.8;
     let spookChanged = false;
     for (let i = 0; i < 40; i++) {
       if (ctx.spookData[i * 4 + 3] > 0.5) {
@@ -1461,7 +1554,7 @@ export async function createMeadowLensGame(ctx) {
       if (b.state < 0.45) { alertLvl[i] = Math.max(0, alertLvl[i] - dt * 1.2); continue; }
       const d = Math.hypot(b.x - x, b.y - ctx.cam[1], b.z - z);
       if (d < dangerR && (moveSpeed > 0.45 || d < dangerR * 0.72)) {
-        const rate = (1 - d / dangerR) * (sprinting ? 2.8 : crouch ? 0.85 : 1.75) * (0.50 + moveSpeed * 0.25);
+        const rate = (1 - d / dangerR) * (sprinting ? 2.8 : low ? 0.85 : 1.75) * (0.50 + moveSpeed * 0.25);
         alertLvl[i] = Math.min(1, alertLvl[i] + rate * dt);
         if (alertLvl[i] >= 1.0) {
           alertLvl[i] = 0;
@@ -1475,7 +1568,7 @@ export async function createMeadowLensGame(ctx) {
           foley.flutter();
           if (spookMsgTimer <= 0) {
             spookMsgTimer = 3.5;
-            if (crouch) {
+            if (low) {
               showToast(`Spooked ${b.name}! Too close (< 1.5m) even crouched — back up (S) and keep 1.6–3.5m.`, true, 2);
             } else {
               const cause = sprinting ? 'Sprinting scared it'
@@ -1497,7 +1590,14 @@ export async function createMeadowLensGame(ctx) {
   addEventListener('keydown', e => {
     if (window.BG && window.BG.error) return;
     // Always keep M mute synced with src/audio.js (even with modifiers or on the title screen)!
-    if (e.code === 'KeyM' && !e.repeat) { foley.setMuted(!foley.isMuted()); updatePills(); return; }
+    if (e.code === 'KeyM' && !e.repeat) { foley.setMuted(!foley.isMuted()); updatePills(); setTimeout(foley.applyVolume, 0); return; }
+    // , and . : softer, louder (the whole page: the camera and the meadow)
+    if ((e.code === 'Comma' || e.code === 'Period') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const v = foley.setVolume(e.code === 'Period' ? 1 : -1);
+      updatePills();
+      if (started && !journalOpen) showToast(foley.isMuted() ? `Sound is off (M turns it on) · level ${Math.round(v * 100)}%` : `Volume ${Math.round(v * 100)}%`, false, 1);
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!started) {
       if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) { e.preventDefault(); startGame(); }
@@ -1528,9 +1628,15 @@ export async function createMeadowLensGame(ctx) {
       case 'KeyC':
         if (!e.repeat) {
           crouch = !crouch;
-          if (!crouch && targetAlt < 1.45) targetAlt = 1.52;
+          if (Math.abs(trim) < 1.5) trim = 0;              // (a small trim belongs to the stance I leave; high in the air it stays)
+          foley.rustle(crouch);
+          // keep the lens on what it is aimed at: the point at the subject's distance, straight ahead
           const p = lastHudEval && lastHudEval.primary;
-          if (p && p.dist < 14) { crouchCompDist = p.dist; crouchCompTimer = 0.55; }
+          if (p && p.dist < 14 && p.dist > 0.8) {
+            const f = ctx.camFwd;
+            aimPt[0] = ctx.cam[0] + f[0] * p.dist; aimPt[1] = ctx.cam[1] + f[1] * p.dist; aimPt[2] = ctx.cam[2] + f[2] * p.dist;
+            aimHold = 1.2; aimPitch0 = ctx.cam[4];
+          }
         }
         break;
       case 'KeyF': case 'KeyV': if (!e.repeat) toggleUV(); break;
@@ -1579,8 +1685,8 @@ export async function createMeadowLensGame(ctx) {
   addEventListener('wheel', e => {
     if (!started || journalOpen) return;
     e.preventDefault();
-    // Smooth trackpad & mouse-wheel zoom proportional to deltaY
-    const d = Math.max(-120, Math.min(120, e.deltaY));
+    // Smooth trackpad & mouse-wheel zoom proportional to deltaY (a wheel that counts in lines or pages gives the same turn as one in pixels)
+    const d = Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 120 : 1)));
     setFocal(targetFocal * Math.pow(1.0016, -d));
   }, { passive: false });
 
@@ -1604,15 +1710,15 @@ export async function createMeadowLensGame(ctx) {
     if (!started || journalOpen) return;
     const sens = 0.0021 * (Math.tan(ctx.fovY * 0.5) / Math.tan(50 * DEG * 0.5));
     if (document.pointerLockElement === ctx.canvas || (!dragging && !e.isTrusted && (e.movementX || e.movementY))) {
-      crouchCompTimer = 0;
+      if (e.movementX || e.movementY) aimHold = 0;
       ctx.cam[3] += e.movementX * sens;
       ctx.cam[4] = Math.max(-1.25, Math.min(1.35, ctx.cam[4] - e.movementY * sens));
     } else if (dragging) {
-      crouchCompTimer = 0;
       const dx = e.clientX - lastMX, dy = e.clientY - lastMY;
-      // Compare total displacement from mousedown so slow smooth drags NEVER fire the shutter!
-      if (Math.hypot(e.clientX - downMX, e.clientY - downMY) > 5) dragMoved = true;
       lastMX = e.clientX; lastMY = e.clientY;
+      // A press that moves no more than 5 pixels is a click: it fires the shutter and does not nudge the aim.
+      if (!dragMoved) { if (Math.hypot(e.clientX - downMX, e.clientY - downMY) > 5) dragMoved = true; return; }
+      aimHold = 0;
       ctx.cam[3] += dx * sens * 1.65;
       ctx.cam[4] = Math.max(-1.25, Math.min(1.35, ctx.cam[4] - dy * sens * 1.65));
     }
@@ -1658,9 +1764,9 @@ export async function createMeadowLensGame(ctx) {
     a.remove();
     const btn = $('jSaveBtn');
     if (saveBtnTimer) clearTimeout(saveBtnTimer);
-    btn.textContent = 'Saved ✓';
+    btn.textContent = 'Download asked ✓';
     saveBtnTimer = setTimeout(() => { btn.textContent = 'Save Photo'; saveBtnTimer = 0; }, 1600);
-    showToast(`Saved ${fname}`, false, 2);
+    showToast(`Download asked for: ${fname}`, false, 2);
   });
 
   return {
@@ -1681,7 +1787,9 @@ export async function createMeadowLensGame(ctx) {
         $('zfill').style.width = `${(((focal - FOCAL_MIN) / (FOCAL_MAX - FOCAL_MIN)) * 100).toFixed(1)}%`;
       },
       setFocus(v) { focusing = !!v; },
-      setCrouch(v) { crouch = !!v; },
+      fov: () => ctx.fovY,
+      setCrouch(v) { crouch = !!v; trim = 0; },
+      foley, state: () => ({ shots: shots.length, score: totalScore, night: nightOn, uv: uvOn, altOffset, trim, crouch, low: lowCrouch(), swayGain, swayYaw, swayPitch, focal, seen: [...seenSpecies], paid: [...paidSpecies], manualTargetId, sticky: liveStickyId, miss: lastMiss }),
       setUV(v) { uvOn = !!v; ctx.setSenseTarget(uvOn ? 1 : 0); updatePills(); },
       setNight(v) { nightOn = !!v; ctx.setNightTarget(nightOn ? 1 : 0); updatePills(); },
       aimAt(filterFn, dist = 2.0, altBias = 0.16) {
@@ -1692,7 +1800,7 @@ export async function createMeadowLensGame(ctx) {
         const gy = ctx.heightAt(cx, cz);
         const cy = crouch ? gy + 0.95 : Math.max(gy + 1.52, t.y + altBias);
         ctx.cam[0] = cx; ctx.cam[1] = cy; ctx.cam[2] = cz;
-        altOffset = targetAlt = cy - gy;
+        altOffset = cy - gy; trim = altOffset - stanceH(); groundSnap = true; swayYaw = swayPitch = 0; aimHold = 0;
         const dx = t.x - cx, dy = t.y - cy, dz = t.z - cz;
         ctx.cam[3] = Math.atan2(dx, -dz);
         ctx.cam[4] = Math.atan2(dy, Math.hypot(dx, dz));

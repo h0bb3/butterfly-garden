@@ -6,12 +6,12 @@ const src = fs.readFileSync('games/glimmer/main.js', 'utf8');
 const a = src.indexOf('const Q = new URLSearchParams'), b = src.indexOf('const game = {');
 const body = src.slice(a, b);
 const { rng } = await import('data:text/javascript,' + encodeURIComponent(fs.readFileSync('games/glimmer/kit.js', 'utf8').match(/export function rng[\s\S]*?\n}/)[0]));
-let bad = 0, maxLen = 0, soft = 0, open = 0, sorted = 0; const hist = {};
+let bad = 0, maxLen = 0, soft = 0, open = 0, sorted = 0, ownOpen = 0, askOpen = 0, two = 0; const hist = {}, own5 = [0, 0, 0, 0, 0, 0];
 for (let seed = 1; seed <= 6000; seed++) {
   const night = seed > 3000 ? 2 : 0;                 // the second half as third nights: the green ones have a tongue too, the old one its own
-  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document', 'hush',
-    body + '; NIGHT[0] = ' + night + '; reset({ heightAt: () => 0 }); return { RULE, EX, CB, CL, ROLE, SPC, PLACES, rule, R2, NP, CALLER, LONELY, RULE_TEXT, elderCall, GS, newCall, reset, NIGHT, PREV };');
-  const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {}, () => {});
+  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document', 'hush', 'hum',
+    body + '; NIGHT[0] = ' + night + '; reset({ heightAt: () => 0 }); return { RULE, EX, CB, CL, ROLE, SPC, PLACES, rule, R2, NP, CALLER, LONELY, RULE_TEXT, elderCall, GS, newCall, reset, NIGHT, PREV, CAND, NC, OWN, apart, mutter, LOG, alike };');
+  const g = f({ search: '?seed=' + seed }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {}, () => {}, () => {});
   const ans = (k, bits, len) => { g.rule(k, bits, len); return g.R2[0] + ':' + g.R2[1]; };
   hist[g.RULE[1] + ',' + g.RULE[2]] = (hist[g.RULE[1] + ',' + g.RULE[2]] || 0) + 1;
   for (let i = 0; i < g.NP; i++) {
@@ -44,15 +44,38 @@ for (let seed = 1; seed <= 6000; seed++) {
       for (let k = 0; k < i; k++) if (g.ROLE[k] === g.LONELY && g.SPC[k] === sp && g.CB[k] === g.CB[i] && g.CL[k] === g.CL[i]) { bad++; if (bad < 8) console.log('seed', seed, 'two lonely with the same call'); }
     }
   }
-  { const k = g.RULE[3] - 10; if (g.RULE[4] !== 10 + (k & 7) * 8 + (k >> 3) || g.RULE[4] === g.RULE[3]) { bad++; if (bad < 8) console.log('seed', seed, 'the old one\'s own tongue is not the violet one turned round', g.RULE[3], g.RULE[4]); } }
-  for (let st = 0; st < (night ? 4 : 3); st++) { g.GS[4] = st; g.elderCall(g.NP - 1); if (st >= 2) { const k = g.RULE[3] - 10, sw = 10 + (k & 7) * 8 + (k >> 3); if (ans(g.RULE[3], g.CB[g.NP - 1], g.CL[g.NP - 1]) === ans(sw, g.CB[g.NP - 1], g.CL[g.NP - 1])) { bad++; if (bad < 8) console.log('seed', seed, 'the old one, call', st, ': both orders answer alike'); } } g.rule(g.RULE[g.SPC[g.NP - 1]], g.CB[g.NP - 1], g.CL[g.NP - 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] > 12) { bad++; console.log("elder answer too long", seed); } }
+  // the old one's own tongue: the violet one turned round; from the third night any two of the three plain tongues in a row, but
+  // not the violet one, no plain tongue in other words, and not the same in the other order
+  {
+    const k = g.RULE[3] - 10, own = g.RULE[4] - 10, x = own >> 3, y = own & 7, plainT = [g.RULE[1], g.RULE[2]].concat(night ? [g.RULE[0]] : []);
+    if (!night && g.RULE[4] !== 10 + (k & 7) * 8 + (k >> 3)) { bad++; if (bad < 8) console.log('seed', seed, 'the old one\'s own tongue is not the violet one turned round', g.RULE[3], g.RULE[4]); }
+    if (g.RULE[4] === g.RULE[3] || x === y || !plainT.includes(x) || !plainT.includes(y)) { bad++; if (bad < 8) console.log('seed', seed, 'the old one\'s own tongue is not two of tonight\'s in a row', g.RULE[4], plainT); }
+    for (let o = 0; o < 8; o++) if (g.alike(g.RULE[4], o)) { bad++; if (bad < 8) console.log('seed', seed, 'the old one\'s own tongue is the plain tongue', o); }
+    if (g.alike(g.RULE[4], g.RULE[3])) { bad++; if (bad < 8) console.log('seed', seed, 'the old one\'s own tongue is the violet one in other words'); }
+    if (night) own5[g.CAND.indexOf(g.RULE[4])]++;
+    // what it mutters tells its tongue from every other it could be; so does the call it then asks
+    g.LOG.length = 0;
+    const said = g.mutter(), ex = g.LOG.filter(e => e[0] === 4);
+    if (said < 1 || said !== ex.length) { bad++; console.log('seed', seed, 'the old one mutters', said, ex.length); }
+    if (said > 1) two++;
+    for (let q = 0; q < g.NC[0]; q++) if ((g.OWN[0] >> q) & 1 && ex.every(e => ans(g.CAND[q], e[1], e[2]) === e[3] + ':' + e[4])) { ownOpen++; if (ownOpen < 6) console.log('seed', seed, 'what the old one mutters also fits', g.CAND[q], 'its tongue is', g.RULE[4]); }
+    for (const e of ex) if (ans(g.RULE[4], e[1], e[2]) !== e[3] + ':' + e[4]) { bad++; console.log('seed', seed, 'the old one mutters a wrong answer'); }
+  }
+  for (let st = 0; st < (night ? 4 : 3); st++) {
+    g.GS[4] = st; g.elderCall(g.NP - 1);
+    const cb = g.CB[g.NP - 1], cl = g.CL[g.NP - 1];
+    if (st === 2) { const k = g.RULE[3] - 10, sw = 10 + (k & 7) * 8 + (k >> 3); if (ans(g.RULE[3], cb, cl) === ans(sw, cb, cl)) { bad++; if (bad < 8) console.log('seed', seed, 'the old one\'s violet call does not show the order'); } }
+    if (st === 3) for (let q = 0; q < g.NC[0]; q++) if ((g.OWN[0] >> q) & 1 && ans(g.CAND[q], cb, cl) === ans(g.RULE[4], cb, cl)) { askOpen++; if (askOpen < 6) console.log('seed', seed, 'the old one\'s last call is answered alike in', g.CAND[q], 'and its own', g.RULE[4]); break; }
+    g.rule(g.RULE[1 + st], cb, cl); maxLen = Math.max(maxLen, g.R2[1]);
+    if (g.R2[1] > 12 || g.R2[1] < 1) { bad++; console.log('the old one: answer length', g.R2[1], 'seed', seed); }
+  }
 }
 // night after night, as the game goes on (a new seed and one night more each time): none of the plain tongues of the night before
 for (let seed = 1; seed <= 601; seed++) {
   const first = seed === 601 ? 1248979 : seed;       // (a seed whose fourth night once repeated a tongue)
-  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document', 'hush',
+  const f = new Function('location', 'rng', 'ROCKS', 'el', 'show', 'text', 'html', 'clock', 'tone', 'performance', 'document', 'hush', 'hum',
     body + '; NIGHT[0] = 0; reset({ heightAt: () => 0 }); return { RULE, reset, NIGHT, SEED };');
-  const g = f({ search: '?seed=' + first }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {}, () => {});
+  const g = f({ search: '?seed=' + first }, rng, [], () => ({ style: {} }), () => {}, () => {}, () => {}, () => '', () => {}, { now: () => 0 }, {}, () => {}, () => {});
   for (let n = 1; n < 7; n++) {
     const before = [g.RULE[0], g.RULE[1], g.RULE[2]];
     g.SEED[0] = (Math.imul(g.SEED[0], 1664525) + 1013904223) >>> 0; g.NIGHT[0] = n; g.reset({ heightAt: () => 0 });
@@ -62,6 +85,7 @@ for (let seed = 1; seed <= 601; seed++) {
   }
 }
 console.log('violet pairs whose examples fit another two tongues:', open, ' examples that are sorted calls:', sorted);
-if (open > 60 || sorted > 60) bad++;       // (allowed for one night in a hundred: the choice gives way after 200 and 400 tries)
+console.log('the old one\'s own tongue on third nights, by which two in a row:', own5.join(' '), ' it mutters two calls:', two, ' what it mutters fits another tongue:', ownOpen, ' its last call does not tell them apart:', askOpen);
+if (open > 60 || sorted > 60 || ownOpen > 0 || askOpen > 60) bad++;       // (allowed for one night in a hundred: the choice gives way after 200 and 400 tries)
 console.log('nights 6000, problems', bad,  'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
 if (bad) process.exitCode = 1;

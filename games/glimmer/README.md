@@ -2,16 +2,18 @@
 
 A game in the night meadow: you are a firefly and learn the others' language of flashes. Pairs talk in a pool of
 light (one calls, the other answers); every colour answers in its own way, new every night. Watch a pair, work out
-how the answer follows from the call, then answer the ones that call alone and they fly with you. When no one calls
+how the answer follows from the call (or flash the pair a call of your own and see what comes back), then answer
+the ones that call alone and they fly with you. When no one calls
 alone any more, the old one under the oak wakes and asks in every tongue. Keyboard and mouse; a phone or a browser
 without WebGPU gets a message and a link back to the meadow.
 
     python tools/build.py --entry games/glimmer/main.js --shaders games/glimmer/shaders --html games/glimmer/page.html --out games/glimmer/index.html
-    python games/glimmer/check.py            # the logic of 6000 nights; three nights played from the title to dawn; no WebGPU; a phone
+    python games/glimmer/check.py            # the logic of 6000 nights; the sounds; three nights played from the title to dawn; no WebGPU; a phone
+    python games/glimmer/soundcheck.py       # every sound rendered offline and measured (--wav DIR to listen, --board FILE for a page of buttons)
     python games/glimmer/check.py --live     # the published page: the same bytes, and it plays
     python games/glimmer/alloc.py games/glimmer/index.html    # bytes allocated per frame by the game's own code (budget 8)
 
-`main.js` is the game, `kit.js` input, flight and tones, `glow.js` with `shaders/nk_glow.wgsl` the lights (additive
+`main.js` is the game, `kit.js` input, flight and sound, `glow.js` with `shaders/nk_glow.wgsl` the lights (additive
 sprites, and lights that brighten what the depth buffer shows), `page.html` the page around the canvas.
 
 ## Facts
@@ -43,3 +45,25 @@ sprites, and lights that brighten what the depth buffer shows), `page.html` the 
 - P pauses (so does losing the pointer lock): the night's clock stands still (`GT[10]` is how far it lags the
   engine's), the tones on their way are cut off (`hush`) and the rest of a call sounds on from where it stood.
 - `?seed=N` gives the same night again.
+- A call of my own: flashes given while no lone one listens and I read a pair are a question to that pair (`GS[23]`,
+  `ask()`). Its caller waits, the answerer answers by the pair's tongue (`ASK`, `PEND` = 4), and the notebook keeps it
+  as "you asked" (kind 3) if I watched. The pair stays dark for the very call a lone one of its colour waits with:
+  that answer is the player's to work out. One flash, or more than five, is no call.
+- From the third night the old one's own tongue is two of the night's three plain tongues in a row (`CAND`: five
+  to choose from once the violet one is taken out), no longer always the violet one turned round. It mutters a call
+  and its answer that no other candidate explains (`mutter()`, two if one does not do), and the call it then asks is
+  answered differently in every other candidate (`apart()`); `logic.test.mjs` checks both over 3000 third nights.
+- The plain tongues answered rightly are kept across nights and visits (`glimmer.tongues` in localStorage, bits 1 to
+  7) and shown on the title and at dawn: seven to learn.
+- The flight's floor is soft (`flyStep` in `kit.js`): the height I may not go under is the ground under me and a
+  little ahead, smoothed twice, plus 1.05 m; I sink toward it no faster than five times my height over it a second,
+  and what the floor rises is added to my height while I am within 0.7 m of it. Clamping the camera to the terrain
+  under it (as before) threw it up and down at every tussock: 327 m/s² at touchdown and 25 in a steady skim, measured
+  in a simulation of the flight over the real terrain; now 27 and 5, the same at 20 and at 144 frames a second.
+- The sound (`kit.js`): every flash is a struck bell in its colour's voice (a `PeriodicWave` each; violet is amber's
+  and blue's voices at once, the old one has an octave below), placed by where the firefly is (pan, duller and more in
+  the echo the farther off), through the meadow's own master gain. `sting(kind)` is what happens (a join, a wrong
+  answer, one that flies off, the old one waking, dawn), `hum()` the chord of those that fly with me. M is the meadow's
+  own switch; `-` and `+` set the level of the whole page (`glimmer.vol`). Nobody on the team can hear:
+  `soundcheck.py` plays each sound into an `OfflineAudioContext` and measures peak, loudness, clicks (what is left
+  above 10 kHz, where no note is), tails, and that two colours do not sound alike; `check.py` runs it.
