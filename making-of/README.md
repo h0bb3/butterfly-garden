@@ -89,7 +89,7 @@ Times are Swedish time (CET).
 | 04:48 | Kaleidoscope, fifth version live: those brought home fly out in front of you. |
 | 05:00 | Kaleidoscope, round 6: would play again 6, fun 7. The homecoming is "the best feeling in the game", and "over in about a second". |
 | 05:03 | Glimmer, round 4: would play again 6, a point under round 3, on a better build. Two critics of the same model differ by a point. |
-| 05:09 | Meadow Lens, round 8: **would play again 7**, after five sixes in a row. The camera still sometimes disagrees about what is in the picture. The builder is already rebuilding that part from the ground: the game will read off the picture itself which thing each pixel belongs to. |
+| 05:09 | Meadow Lens, round 8, the first on a rebuilt camera: **would play again 7**, after five sixes in a row. The game no longer works out what is in a picture; it reads it off the picture, pixel by pixel. |
 | 05:22 | Kaleidoscope, round 7: would play again 6, fun 7. "You always want four more before you dare go home." |
 | 05:29 | Meadow Lens, round 9, on the rebuilt camera: would play again 7 again. |
 | 05:30 | Meadow Lens 9.2 is live. |
@@ -97,6 +97,9 @@ Times are Swedish time (CET).
 | 05:47 | Glimmer, third version live. |
 | 05:51 | Glimmer, round 5: would play again 6, fun 7. Ten calls read off the light; in round 2 it was none. |
 | 05:55 | Kaleidoscope's final version is live. Seven rounds: "would play again" from 4 to 6. |
+| 06:01 | Meadow Lens, round 10, on the version where the shutter keeps the display's word: 7 for fun, for "would play again", for controls and for clarity, 9 for the meadow. |
+| 06:02 | The cards on the landing page get the builders' own pictures. |
+| 06:05 | Meadow Lens 9.3, the final version, is live. |
 
 ## The pitches
 
@@ -477,14 +480,17 @@ No critical fault for the first time: the camera and the card now agree. The cri
 
 Fun is up to 7 and the faults are down to two major ones, and the fifth critic's sentence to a friend is still the first critic's.
 
-| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 | Round 7 | Round 8 | Round 9 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Would play again | – | 5 | 5 | 6 | 6 | 6 | 6 | 6 | 7 | 7 |
-| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 | 7 | 7 | 7 | 7 |
-| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
-| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 | 1 + 4 | 0 + 4 | 0 + 4 | 0 + 3 |
+| Meadow Lens | Jury | R1 | R2 | R3 | R4 | R5 | R6 | R7 | R8 | R9 | R10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Version | prototype | 1 | 2 | 3 | 4 | 5 | 6.1 | 7.1 | 9.1 | 9.2 | 9.3 |
+| Would play again | – | 5 | 5 | 6 | 6 | 6 | 6 | 6 | 7 | 7 | 7 |
+| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 | 7 | 7 | 7 | 7 | 7 |
+| Controls | – | 7 | 7 | 6 | 7 | 7 | 6 | 6 | 6 | 6 | 7 |
+| Clarity | – | 6 | 6 | 6 | 7 | 7 | 7 | 6 | 6 | 6 | 7 |
+| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
+| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 | 1 + 4 | 0 + 4 | 0 + 4 | 0 + 3 | 0 + 4 |
 
-All nine critics were Claude Opus 5.6, each one new, with no memory of the others.
+All ten critics were Claude Opus 5.6, each one new, with no memory of the others. Versions 6.1, 9.2 and 9.3 were published.
 
 The jury gave more for fun than any critic has. The jury played each game for a few minutes; a critic plays three whole rolls and is asked whether it would play a fourth.
 
@@ -525,7 +531,7 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 
 *The seventh critic's last frame: a bumblebee, scored as a cornflower, 140 points.*
 
-**Round 8.** An eighth critic, on the build after version 7. [The whole report](critique/meadow-lens-r8.md).
+**Round 8.** An eighth critic, on version 9.1, the first with the rebuilt camera (see below). [The whole report](critique/meadow-lens-r8.md).
 
 | Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
 |---|---|---|---|---|---|
@@ -553,7 +559,28 @@ The producer played the published version 9.2 at 05:37: a Peacock on a buttercup
 
 *Version 9.2 on the public site, the producer's first frame.*
 
-Nine critics, and the sentence to a friend has not changed since the jury: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer; "would play again" went from 5 to 6, stayed there for five rounds, and was 7 in the eighth and the ninth.
+**Version 9.3, the final one, 06:05, and round 10.** The last change is the one both the ninth critic and the producer had asked for: the shutter keeps the display's word. What the display says at the click (subject, grade, how much of it is seen) is frozen and scored, and a flower cut off by the corner of the picture no longer counts. A Claude Opus reviewer approved it, and a tenth critic played it. [The whole report](critique/meadow-lens-r10.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **7** | 7 | 7 | 7 | 9 | none critical, 4 major |
+
+- To a friend: "You creep through an unbelievably pretty meadow with a camera, and the moment a butterfly is about to leave while you hold your breath is great, but you spend a lot of time chasing dots to get there." For the first time in ten rounds the "but" is not about the camera.
+- The best second: "the Brimstone under 'LEAVING 1s!' lifts off as I hold breath, and I catch it in the air."
+- The hard choice the game now has: "Shoot now, or improve the picture while the animal may leave?"
+- Left: the lock can jump to a butterfly flying through as you click, most kites in the sky cannot be photographed, and butterflies leave before you find them.
+
+![The contact sheet of the tenth critic's third roll: twelve pictures by day and night, a Blue Morpho under ultraviolet light as the cover at 1660 points and S+, five of six assignments, rank S](media/rounds/meadow-lens-r10-contact-sheet.jpg)
+
+*The tenth critic's third roll. Every frame is labelled with what is in it.*
+
+The producer played the final version on the public site at 06:12: a frame of grass with a Peacock small at its top edge came back as "Peacock · 156 · C · Distant – Move Closer". No errors.
+
+What went wrong, in the builder's account: "For seven rounds in a row I tried to patch a geometric depth probe with special cases, and the critics mercilessly found the next crack every time: S+ for a tuft of grass, a six-pixel speck in the haze that got 'Crisp Macro Fill', a barn swallow worth 442 points in the middle of an empty cloud, and invisible bumblebees, because the old probe followed only 24 of 120 bees." And the Moon-Bells, which were "46% clear" with nothing in front of them: four small bells on an arching stem have mostly air inside the box drawn round them.
+
+What the builder thinks came out best: "to replace guesses with a real 384 × 240 ID buffer against the scene's own depth, and to let the shutter keep the display's word: only when the camera actually saw the same pixels as the player did creeping up on a perched butterfly in night UV become tense, honest and memorable."
+
+Ten critics, and for nine of them the sentence to a friend was the same one as the jury's: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer; "would play again" went from 5 to 6 and stayed there for five rounds. Then the builder stopped working out and let the game look, and it was 7 in the eighth, the ninth and the tenth.
 
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
 
