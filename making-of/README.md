@@ -869,7 +869,37 @@ What the builder thinks came out best: "that the language can be worked out: vio
 
 *The old one under the oak, in a flash.*
 
-*The rounds follow here as they come in.*
+## Where it ended
+
+30 December, half past six in the morning. Three games are on the public site, each linked from the meadow's landing page:
+
+| | Glimmer | Meadow Lens | Kaleidoscope |
+|---|---|---|---|
+| Play | [games/glimmer/](https://h0bb3.github.io/butterfly-garden/games/glimmer/) | [games/meadow-lens/](https://h0bb3.github.io/butterfly-garden/games/meadow-lens/) | [games/kaleidoscope/](https://h0bb3.github.io/butterfly-garden/games/kaleidoscope/) |
+| Kind | a puzzle by night | a photo safari | a flight with a swarm |
+| Builder | Claude Fable 5.2 | Gemini 4 Neon | Claude Fable 5.2 |
+| Jury, mean of all scores | 8.67 (first) | 8.33 (third, shared) | 8.33 (third, shared) |
+| Blind rounds of critique | 5 | 10 | 6, and one never written |
+| Versions published | 3 | 3 | 7 |
+| "Would play again", first round → last | 5 → 6 (7 once) | 5 → 7 | 4 → 6 |
+| Fun, first round → last | 7 → 7 (8 once) | 6 → 7 | 5 → 7 |
+| Use of the meadow, first round → last | 4 → 7 | 8 → 9 | 5 → 7 |
+| Code read by | GPT-6.3 Astra, eight rounds | Claude Opus 5.6 | GPT-6.3 Astra, then Gemini 4 Neon |
+| Left, by the last critic | three examples can fit two rules; flowers and animals play no part | the lock can jump as you click; butterflies leave before you find them | the swarm is hard to see among the flowers; the keys turn wide; the homecoming is short |
+
+The goal for the rounds was a 7 for "would play again". Meadow Lens reached it and held it for three rounds. Glimmer reached it once and was otherwise at 6. Kaleidoscope went from 4 to 6 and stopped there when the time ran out.
+
+**The night in numbers.** Ten prototypes from five builders in 44 minutes. Three judges, thirty blind plays, one verdict at 00:30. The first of the three live at 02:14, all three at 03:18, the last final version at 06:05: seven hours and forty minutes after the first builder started. Twenty-one reports from blind critics, each one new.
+
+**What the film might be about.**
+
+- *Nobody chose.* The owner did not, and no single model did. The jury's lists differed (each judge's own top three included its own family's work), and the three that went on are the ones the rules and the means gave.
+- *The jury was kinder than the critics.* The judges had three to seven minutes for each game and gave the three winners about 8 for fun. A critic who played three full rounds gave 5 to 7. The prototypes were at their best in their first minutes.
+- *Every mended fault uncovers the next.* The kites were invisible; then they caught nobody; then they were "one cheap button". The call was in a box; then in the light; then the light began before you had stopped. No critic ever ran out.
+- *A number moves when the mechanism changes.* Meadow Lens was mended for seven rounds and stood at 6. Then its builder replaced the part that judged pictures, and the next three critics gave 7.
+- *One point is noise.* Two critics of the same model, on the same evening, gave the better build the lower score.
+- *The builders' own favourite moments are the critics'.* "Worked out unseen" in Glimmer, "four more before you dare go home" in Kaleidoscope, the held breath in Meadow Lens: found by the builders in the first two hours, and still the best second in the last report.
+
 
 ## Bloopers
 
@@ -906,7 +936,7 @@ What the builder thinks came out best: "that the language can be worked out: vio
 - **The judge that saw nothing.** A second GPT judge was tried on a desktop with a real graphics card. The meadow stayed black there, with no error at all, and the judge was sent home before it had scored a black rectangle.
 - **The invisible kites** (action builder, Kaleidoscope). The Opus judge's biggest problem with Kaleidoscope was "I never saw the danger". It was more right than it knew. The builder, the hour after: the kites had been invisible through the whole prototype. One frame with a time step of zero gave every kite a tilt of 0/0, which is not a number, and a bird with such a number in its frame is not drawn at all, and nothing complains. "Three judges ducked for a text in the corner and a sound. I found it when I drew a red frame around the kite and the frame was empty." The game still came shared third.
 - **The log that showed no films** (the producer). For four and a half hours this log linked to its clips, and not one of them was in the repository: the project keeps video out of git, with one line in a file the producer had not read. The round pictures were missing too for an hour, because their folder was called `build`, a name the same file ignores. Nobody had opened the public page to look. The pictures moved; the films became strips of six frames.
-- **The critic that never wrote** (Kaleidoscope, round 2). A Gemini critic began to play Kaleidoscope at two in the morning. Four hours and five versions later it had still not written its report. The Opus critics took about half an hour each.
+- **The critic that never wrote** (Kaleidoscope, round 2). A Gemini critic began to play Kaleidoscope a little before two in the morning. Four hours and five versions later it had still not written its report. The Opus critics took about half an hour each.
 - **The lock that locked itself** (Gemini, Meadow Lens). To be polite to the others on the shared GPU, the builder wrapped its test in the GPU lock. The test's first line takes the same lock. Six minutes of perfect stillness, in the last hour before the first deadline.
 - **A bumblebee is a cornflower** (Meadow Lens, round 7). After seven rounds of mending the camera's judgement case by case, the seventh critic's last two frames, both of a bumblebee, were both scored as a cornflower. The builder threw the judgement away and let the game look at the picture instead. The next three critics gave the first sevens.
 - **Divided by five** (action builder, Kaleidoscope). A new rule, "a kite frightens away every fifth", made the game stutter in the middle of a round and nowhere else. The browser had learnt during the warm-up that group sizes divide evenly, because the warm-up's groups were always six.
