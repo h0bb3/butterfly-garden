@@ -59,6 +59,7 @@ function alike(a, b) {              // do two tongues give the same answer to ev
 const RULE = new Int32Array(5);
 const NIGHT = new Int32Array(1);  // which night this is (0 the first): from the second the old one ends in a tongue of its own (the
                                  // violet way, the other way round), from the third the green ones change their tongue too
+const PAUSE = new Uint8Array(1);  // 1: the night waits (P, or the mouse was let go with Esc): I do not move and its clock stands still
 const PREV = new Int8Array(2);   // the two plain tongues of the night before: a new night has neither
 function tongues() {
   for (let n = 0; n < 500; n++) {
@@ -144,7 +145,7 @@ function reset(ctx) {
   tongues();
   { const a = (rand() * 3) | 0, b = (rand() * 2) | 0, pool = [1, 2, 3]; DEAL[1] = pool.splice(a, 1)[0]; DEAL[2] = pool.splice(b, 1)[0]; DEAL[3] = pool[0]; }
   const nights = GS[16];
-  GS.fill(0); GS[3] = -1; GS[10] = -1; GS[11] = -1; GS[17] = -1; GS[16] = nights; GS[14] = RULE[0] === 0 ? 1 : 0; GT.fill(0); GT[3] = -9; LOG.length = 0;
+  GS.fill(0); GS[3] = -1; GS[10] = -1; GS[11] = -1; GS[17] = -1; GS[16] = nights; GS[14] = RULE[0] === 0 ? 1 : 0; PAUSE[0] = 0; GT.fill(0); GT[3] = -9; LOG.length = 0;
   for (let i = 0; i < NP; i++) { CB[i] = 0; CL[i] = 0; SPC[i] = DEAL[PLACES[i][0]]; ROLE[i] = PLACES[i][1]; }
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < NP; i++) {
     const p = PLACES[i], sp = SPC[i];
@@ -217,6 +218,11 @@ function drawStat() {
 function hint(s) { text('top', s); GT[5] = GT[7]; GS[18] = 0; }
 function once(bit, s) { if (!(GS[15] & (1 << bit))) { GS[15] |= 1 << bit; hint(s); } }
 function menu(body) { html('menuin', body); show('menu', true); }
+function pause() {
+  if (!GS[0] || GS[5] || PAUSE[0]) return;
+  PAUSE[0] = 1; HELD.fill(0);
+  if (GS[9]) menu('<h1>Paused</h1><p>The night waits for you.</p><p class="go">Click, or press <kbd>Enter</kbd> or <kbd>P</kbd>, to go on</p>');
+}
 function toggleBook() { if (!GS[9]) return; const b = el('book'); b.style.display = b.style.display === 'none' ? '' : 'none'; }
 const BEST = { score: 0, stars: 0, time: 0 };
 try {
@@ -229,7 +235,7 @@ function title() {
   menu(`<h1>Glimmer</h1><p><i>the fireflies' language</i></p>
 <p>You are a firefly, and it is night. The others talk in flashes, short and long: one calls, another answers, and <b>every colour answers in its own way</b>.</p>
 <ol><li><b>Watch a pair</b> talk in its pool of light, and work out how the answer follows from the call.</li><li><b>Find one that calls alone</b>, under a thread of light, and flash it the answer its call asks for. It will fly with you.</li><li>When no one calls alone any more, <b>the old one under the oak</b> wakes and asks in every tongue.</li></ol>
-<table><tr><td>W A S D</td><td>fly &nbsp;·&nbsp; <kbd>Q</kbd> up &nbsp;<kbd>E</kbd> down &nbsp;·&nbsp; <kbd>Shift</kbd> faster</td></tr><tr><td>mouse or arrow keys</td><td>look around</td></tr><tr><td><kbd>J</kbd> or left button</td><td>a short flash</td></tr><tr><td><kbd>K</kbd> or right button</td><td>a long flash &nbsp;·&nbsp; wait a second and your answer is given</td></tr><tr><td><kbd>Tab</kbd> &nbsp;<kbd>M</kbd></td><td>notebook &nbsp;·&nbsp; sound</td></tr></table>
+<table><tr><td>W A S D</td><td>fly &nbsp;·&nbsp; <kbd>Q</kbd> up &nbsp;<kbd>E</kbd> down &nbsp;·&nbsp; <kbd>Shift</kbd> faster</td></tr><tr><td>mouse or arrow keys</td><td>look around</td></tr><tr><td><kbd>J</kbd> or left button</td><td>a short flash</td></tr><tr><td><kbd>K</kbd> or right button</td><td>a long flash &nbsp;·&nbsp; wait a second and your answer is given</td></tr><tr><td><kbd>Tab</kbd> &nbsp;<kbd>M</kbd> &nbsp;<kbd>P</kbd></td><td>notebook &nbsp;·&nbsp; sound &nbsp;·&nbsp; pause</td></tr></table>
 <p class="sm">Three wrong answers and a firefly flies off. Fewer mistakes and a swifter night score higher,<br>and so does a colour you answer right before you have watched its pair talk. Every night the tongues are new, and later nights ask more.</p>${bestLine()}
 <p class="go">Click, or press <kbd>Enter</kbd>, to begin</p>`);
 }
@@ -281,6 +287,7 @@ function rehearse(cam, ctx) {
     else { HQ[0] = 0; HQ[1] = 0; ground(); cam[0] = 0; cam[1] = HQ[2] + 60; cam[2] = 0; }
     if (ph === 3) { EVQ[EVN[0]++] = 4; EVQ[EVN[0]++] = 4; }
     if (ph === 20) EVQ[EVN[0]++] = 1;
+    if (ph === 90 || ph === 96) EVQ[EVN[0]++] = 5;     // a pause, and on again
   } else {                                          // beside the first one that waits
     if (ph === 0) {
       RH[3] = -1;
@@ -301,7 +308,8 @@ const game = {
   // every frame, and thousands of times in the engine's warm-up (GS[9] is 0 then: rehearse() plays, nothing is heard)
   control(cam, ctx) {
     const dt = ctx.dt, t = ctx.time, live = GS[9];
-    flyStep(cam, ctx, live && (!GS[0] || GS[5] === 2));
+    flyStep(cam, ctx, (live && (!GS[0] || GS[5] === 2)) || PAUSE[0]);
+    if (PAUSE[0]) GT[0] += dt;                       // the night's clock stands still
     GT[7] = t;
     if (!live) rehearse(cam, ctx);
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]);
@@ -311,6 +319,8 @@ const game = {
       const a = EVQ[e];
       if (!GS[0]) { if (a === 9 || a === 1) { GS[0] = 1; GT[0] = t; show('menu', false); hint('Two green lights blink at each other in a pool of light, straight ahead. Fly close and watch them talk.'); break; } continue; }
       if (GS[5]) { if ((a === 8 || a === 9) && GS[5] === 2) { again(cam, ctx); break; } continue; }
+      if (PAUSE[0]) { if (a === 9 || a === 1 || a === 5) { PAUSE[0] = 0; if (live) show('menu', false); break; } continue; }
+      if (a === 5) { pause(); break; }
       if ((a === 1 || a === 2) && GS[6] < MAXA) {             // a flash of my own: short, long
         if (GS[6] === 0) GS[17] = -4;
         GS[7] |= (a - 1) << GS[6]; GS[6]++; GT[1] = t; GT[3] = t; GT[4] = a === 2 ? LONG : SHORT; GS[8] |= 1;
@@ -475,7 +485,7 @@ const game = {
         const q = nl * 8, m = MATE[i] * 3, um = t - UT[MATE[i]], lit = (u0 >= 0 && u0 < 4) || (um >= 0 && um < 4) ? 1 : 0, w = 0.5 + 0.12 * Math.sin(t * 1.3 + PH[i]) + 0.5 * lit;
         LT[q] = (POS[j] + POS[m]) * 0.5; LT[q + 1] = (HOME[j + 1] + HOME[m + 1]) * 0.5 - 1; LT[q + 2] = (POS[j + 2] + POS[m + 2]) * 0.5; LT[q + 3] = 2.6;
         LT[q + 4] = c[0] * w * 4.5; LT[q + 5] = c[1] * w * 4.5; LT[q + 6] = c[2] * w * 4.5; LT[q + 7] = 0.4; nl++;
-        const o3 = ns * 8, e = 0.34 * w;              // and a glow over it, to be seen from down in the grass
+        const far = Math.sqrt(dd) * 0.09, e = 0.34 * w * Math.min(1, Math.max(0.3, far)), o3 = ns * 8;              // and a glow over it, to be seen from down in the grass
         SP[o3] = LT[q]; SP[o3 + 1] = LT[q + 1] + 1.6; SP[o3 + 2] = LT[q + 2]; SP[o3 + 3] = 3.4; SP[o3 + 4] = c[0] * e; SP[o3 + 5] = c[1] * e; SP[o3 + 6] = c[2] * e; SP[o3 + 7] = 0; ns++;
       }
       if (awake && nl < 21) {                        // the old one, awake, stands in a wide ring of its own under the oak (a thread would be cut by the leaves)
@@ -524,14 +534,14 @@ const game = {
     EVN[0] = 0; HELD.fill(0); GS[9] = 1; GS[8] = 3;
     window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, now: () => GT[7], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
     el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(); text('clk', '0:00');
-    html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>M</b> sound');
+    html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>P</b> pause &nbsp; <b>M</b> sound');
     title();
   },
 };
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) {      // a phone: say so, and do not wake the meadow
   el('m').innerHTML = 'Glimmer is played with a keyboard and a mouse.<br><a href="../../" style="color:#f3cf7a;pointer-events:auto">Back to the meadow</a>';
 } else {
-  setupInput(el('c'), { KeyJ: 1, KeyK: 2, Tab: 4, KeyR: 8, Enter: 9 }, [1, 2]);
+  setupInput(el('c'), { KeyJ: 1, KeyK: 2, Tab: 4, KeyP: 5, KeyR: 8, Enter: 9 }, [1, 2], locked => { if (!locked && GS[9]) pause(); });
   el('menu').addEventListener('click', () => { if (EVN[0] < 64) EVQ[EVN[0]++] = 9; el('c').requestPointerLock(); });
   addEventListener('keydown', e => { if (e.code === 'Enter' && !document.pointerLockElement) el('c').requestPointerLock(); });
   QUIET[0] = 1;
