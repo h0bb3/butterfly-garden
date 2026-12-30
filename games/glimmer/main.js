@@ -464,7 +464,7 @@ const game = {
     ctx.NS[0] = ctx.NS[1] = 1; ctx.sense = 0.14;
     place(cam);
     EVN[0] = 0; HELD.fill(0); GS[9] = 1; GS[8] = 3;
-    window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
+    window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, now: () => GT[7], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
     el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(); text('clk', '0:00');
     html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>M</b> sound');
     title();
