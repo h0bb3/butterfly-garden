@@ -60,16 +60,18 @@ const RULE = new Int32Array(5);
 const NIGHT = new Int32Array(1);  // which night this is (0 the first): from the second the old one ends in a tongue of its own (the
                                  // violet way, the other way round), from the third the green ones change their tongue too
 const PAUSE = new Uint8Array(1);  // 1: the night waits (P, or the mouse was let go with Esc): I do not move and its clock stands still
-const PREV = new Int8Array(2);   // the two plain tongues of the night before: a new night has neither
+const PREV = new Int8Array(3);   // the plain tongues of the night before (amber, blue, green): a new night has none of them
 function tongues() {
   for (let n = 0; n < 500; n++) {
     const a = 1 + ((rand() * 7) | 0), b = 1 + ((rand() * 7) | 0), ab = rand() < 0.5 ? 10 + a * 8 + b : 10 + b * 8 + a, g = 1 + ((rand() * 7) | 0);
     RULE[0] = NIGHT[0] >= 2 ? g : 0; RULE[1] = a; RULE[2] = b; RULE[3] = ab; RULE[4] = ab === 10 + a * 8 + b ? 10 + b * 8 + a : 10 + a * 8 + b;
-    let ok = a !== b && g !== a && g !== b && a !== PREV[0] && a !== PREV[1] && b !== PREV[0] && b !== PREV[1] && !alike(10 + a * 8 + b, 10 + b * 8 + a);
+    let ok = a !== b && g !== a && g !== b && !alike(10 + a * 8 + b, 10 + b * 8 + a);
+    for (let q = 0; q < 3 && ok; q++) if (a === PREV[q] || b === PREV[q] || (RULE[0] && g === PREV[q])) ok = false;
     for (let o = 0; o < 8 && ok; o++) if (alike(ab, o)) ok = false;
     if (ok) break;
+    if (n === 499) { RULE[0] = NIGHT[0] >= 2 ? 3 : 0; RULE[1] = 1; RULE[2] = 6; RULE[3] = 10 + 1 * 8 + 6; RULE[4] = 10 + 6 * 8 + 1; }   // (never seen: a set that holds)
   }
-  PREV[0] = RULE[1]; PREV[1] = RULE[2];
+  PREV[0] = RULE[1]; PREV[1] = RULE[2]; PREV[2] = RULE[0];
 }
 
 // ---- the fireflies ----
@@ -82,6 +84,7 @@ const SPECIES = [
 ];
 const OLD = 4;
 const NF = 20, CALLER = 0, ANSWERER = 1, LONELY = 2, FOLLOWER = 3, ELDER = 4, GONE = 5;
+const WT = new Float64Array(NF), XS = new Float64Array(NF), XE = new Float64Array(NF);   // a caller: seconds of its exchange I watched, when it began, when its answer's last flash ends
 const PEND = new Uint8Array(NF);                 // an answerer: 1 + the example it is flashing the answer of
 const READ = new Uint8Array(NF);                 // a caller: I read its pair now (within 12 m of the two, and looking at them)
 const UE = new Float64Array(NF);                // when the flashes a firefly is in the middle of end
@@ -150,7 +153,7 @@ function reset(ctx) {
   for (let pass = 0; pass < 2; pass++) for (let i = 0; i < NP; i++) {
     const p = PLACES[i], sp = SPC[i];
     if ((p[1] === LONELY) !== (pass === 1)) continue;
-    MOOD[i] = 0; WRONG[i] = 0; NEAR[i] = 0; PEND[i] = 0; READ[i] = 0; UE[i] = -9; UT[i] = -9; MT[i] = -9; UL[i] = 0; PH[i] = rand() * 6.283; EXI[i] = 0;
+    MOOD[i] = 0; WRONG[i] = 0; NEAR[i] = 0; PEND[i] = 0; READ[i] = 0; WT[i] = 0; XS[i] = 0; XE[i] = -9; UE[i] = -9; UT[i] = -9; MT[i] = -9; UL[i] = 0; PH[i] = rand() * 6.283; EXI[i] = 0;
     HOME[i * 3] = p[2]; HOME[i * 3 + 1] = ctx.heightAt(p[2], p[4]) + p[3]; HOME[i * 3 + 2] = p[4];
     POS[i * 3] = HOME[i * 3]; POS[i * 3 + 1] = HOME[i * 3 + 1]; POS[i * 3 + 2] = HOME[i * 3 + 2];
     NEXT[i] = 1e9;
@@ -313,7 +316,8 @@ const game = {
     GT[7] = t;
     if (!live) rehearse(cam, ctx);
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]);
-    const rx = Math.cos(cam[3]), rz = Math.sin(cam[3]);
+    const rx = Math.cos(cam[3]), rz = Math.sin(cam[3]), ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;      // right, up
+    const th = 0.65, ta = th * ctx.width / ctx.height;     // the picture's half height and half width at one metre (62 degrees, and a little more: a glow is wide)
     // ---- what was pressed ----
     for (let e = 0; e < EVN[0]; e++) {
       const a = EVQ[e];
@@ -341,7 +345,8 @@ const game = {
     let behind = 0;
     if (tg >= 0) {                                    // ... and that I look at: it answers the light it sees
       const dx = POS[tg * 3] - cam[0], dy = POS[tg * 3 + 1] - cam[1], dz = POS[tg * 3 + 2] - cam[2];
-      if (dx * fx + dy * fy + dz * fz < 0.5 * Math.sqrt(dx * dx + dy * dy + dz * dz)) { tg = -1; behind = 1; }
+      const zc = dx * fx + dy * fy + dz * fz;
+      if (!(zc > 0.1 && Math.abs(dx * rx + dz * rz) < zc * ta && Math.abs(dx * ux + dy * uy + dz * uz) < zc * th)) { tg = -1; behind = 1; }
     }
     GS[20] = behind;
     if (GS[17] === -4) GS[17] = tg >= 0 ? tg : -3;     // an answer begun in this frame is for the one that listens now
@@ -361,12 +366,12 @@ const game = {
     // ---- my answer is given when I have been dark for a second ----
     if (GS[6] > 0 && t - GT[1] > 1.0) {
       if (GS[17] === -2) hint('You flew off before your answer was done: it did not see the end of it.');
-      else if (GS[17] === -3) hint(tg >= 0 ? 'It did not see the beginning of that. Flash your answer again, from the start.' : GS[20] ? 'It did not see that: you had your back to it. Turn to it, then flash your answer.' : GS[10] >= 0 ? `No one that waits is near enough to see that. The nearest is ${GT[6] | 0} m away.` : 'No one is left to see that.');
+      else if (GS[17] === -3) hint(tg >= 0 ? 'It did not see the beginning of that. Flash your answer again, from the start.' : GS[20] ? 'It did not see that: it was out of your sight. Turn to it, then flash your answer.' : GS[10] >= 0 ? `No one that waits is near enough to see that. The nearest is ${GT[6] | 0} m away.` : 'No one is left to see that.');
       else {
         const sp = SPC[tg]; rule(RULE[sp], CB[tg], CL[tg]);
         const right = R2[0] === GS[7] && R2[1] === GS[6];
         note(sp, CB[tg], CL[tg], GS[7], GS[6], right ? 1 : 2);
-        MOOD[tg] = right ? 2 : 1; MT[tg] = t; NEXT[tg] = t + (right ? 1.6 : 2.8);
+        MOOD[tg] = right ? 2 : 1; MT[tg] = t; NEXT[tg] = t + (right ? 1.6 : 2.8); UT[tg] = -9;
         if (right) {
           for (let k = 0; k < 4; k++) tone(SPECIES[sp].hz * STEP[k], 0.25, 0.14, 'sine', 0.1 + k * 0.09, 0);
           if (ROLE[tg] === ELDER) {
@@ -421,24 +426,27 @@ const game = {
         if (near && !NEAR[i]) { if (NEXT[i] < 1e8 && NEXT[i] > t + 0.7 && NEXT[MATE[i]] > 1e8) NEXT[i] = Math.max(t + 0.7, Math.max(UE[i], UE[MATE[i]]) + 0.5); if (GS[0] && !(GS[14] & (1 << sp))) once(8 + sp, `Two ${SPECIES[sp].name} ones talk here. Come within ten metres and look at them, and your notebook can read them.`); }
         NEAR[i] = near;
         const m = MATE[i] * 3, mx = (POS[j] + POS[m]) * 0.5 - cam[0], my = (POS[j + 1] + POS[m + 1]) * 0.5 - cam[1], mz = (POS[j + 2] + POS[m + 2]) * 0.5 - cam[2], d3 = mx * mx + my * my + mz * mz;
-        READ[i] = d3 < 144 && mx * fx + my * fy + mz * fz > 0.5 * Math.sqrt(d3) ? 1 : 0;
-        if (near) ws = 5 + sp - 4 * READ[i];
+        const zc = mx * fx + my * fy + mz * fz;
+        READ[i] = d3 < 144 && zc > 0.1 && Math.abs(mx * rx + mz * rz) < zc * ta && Math.abs(mx * ux + my * uy + mz * uz) < zc * th ? 1 : 0;
+        if (t < XE[i]) WT[i] += READ[i] * dt;         // how long of this exchange I have watched
+        if (near && (ws === 0 || READ[i])) ws = 5 + sp - 4 * READ[i];
       }
       if (t >= NEXT[i]) {
         if (role === CALLER) {
           const k = EXI[i] % 3, b = EX[i * 6 + k * 2], l = EX[i * 6 + k * 2 + 1], m = MATE[i];
           say(i, b, l, ctx); rule(RULE[sp], b, l);
           durOf(b, l); NEXT[m] = t + DUR[0] + 0.45; durOf(R2[0], R2[1]); NEXT[i] = NEXT[m] + DUR[0] + 1.1; EXI[i] = (k + 1) % 3;
+          XS[i] = t; XE[i] = NEXT[m] + DUR[0] - GAP; WT[i] = 0;
         } else if (role === ANSWERER) {
           const c = i - 1, k = (EXI[c] + 2) % 3, b = EX[c * 6 + k * 2], l = EX[c * 6 + k * 2 + 1];
           rule(RULE[sp], b, l); say(i, R2[0], R2[1], ctx); NEXT[i] = 1e9;
           PEND[i] = 1 + k;
         }
       }
-      if (PEND[i] && t >= UE[i]) {                    // the answer has been flashed: if I read the pair, it is in the notebook now
+      if (PEND[i] && t >= UE[i] - GAP) {              // the answer's last flash is over: if I watched most of the exchange, it is in the notebook now
         const c = i - 1, k = PEND[i] - 1, b = EX[c * 6 + k * 2], l = EX[c * 6 + k * 2 + 1];
         PEND[i] = 0;
-        if (GS[0] && READ[c]) {
+        if (GS[0] && WT[c] > 0.6 * (XE[c] - XS[c])) {
           rule(RULE[sp], b, l); note(sp, b, l, R2[0], R2[1], 0); GS[14] |= 1 << sp;
             if (sp === 0) once(0, 'One calls, the other answers, and your notebook keeps it. Now find a green one that calls alone, under a thread of light, and give it its answer: J short, K long.');
             else once(4 + sp, `Your notebook has ${sp === 1 ? 'an' : 'a'} ${SPECIES[sp].name} call and its answer. Watch a few, find how the one follows from the other, then answer ${sp === 1 ? 'an' : 'a'} ${SPECIES[sp].name} one that calls alone.`);
@@ -521,7 +529,7 @@ const game = {
     if (GS[0] && !GS[5] && sec !== GS[11]) {
       GS[11] = sec; text('clk', clock(sec));
       if (GT[5] >= 0 && t - GT[5] > 14) { GT[5] = -1; GS[18] = 1; }
-      if (GS[18]) { text('top', GS[3] >= 0 ? '' : GS[20] ? 'One that waits is right beside you. Turn to it, so that it sees your light.' : GS[10] >= 0 ? `The nearest ${ROLE[GS[10]] === ELDER ? 'light' : 'one'} that waits is ${GT[6] | 0} m away, under its thread of light.` : ''); }
+      if (GS[18]) { text('top', GS[3] >= 0 ? '' : GS[20] ? 'One that waits is right beside you. Turn to it, so that it sees your light.' : GS[10] < 0 ? '' : ROLE[GS[10]] === ELDER ? `The old one waits under the oak, in its ring of light, ${GT[6] | 0} m away.` : `The nearest one that waits is ${GT[6] | 0} m away, under its thread of light.`); }
     }
     GS[8] = 0;
     if (GS[5] === 1 && t - GT[2] > 5) { GS[5] = 2; endScreen(); }
@@ -532,7 +540,7 @@ const game = {
     ctx.NS[0] = ctx.NS[1] = 1; ctx.sense = 0.14;
     place(cam);
     EVN[0] = 0; HELD.fill(0); GS[9] = 1; GS[8] = 3;
-    window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, now: () => GT[7], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
+    window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, rule, R2, now: () => GT[7], answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
     el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(); text('clk', '0:00');
     html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>P</b> pause &nbsp; <b>M</b> sound');
     title();
