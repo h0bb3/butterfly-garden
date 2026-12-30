@@ -33,3 +33,4 @@ for (let seed = 1; seed <= 3000; seed++) {
   for (let st = 0; st < 3; st++) { g.GS[4] = st; g.elderCall(g.NP - 1); g.rule(g.RULE[g.SPC[g.NP - 1]], g.CB[g.NP - 1], g.CL[g.NP - 1]); maxLen = Math.max(maxLen, g.R2[1]); if (g.R2[1] > 12) { bad++; console.log("elder answer too long", seed); } }
 }
 console.log('seeds 3000, problems', bad, 'longest answer', maxLen, 'rule pairs', Object.keys(hist).length);
+if (bad) process.exitCode = 1;

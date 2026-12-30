@@ -21,14 +21,13 @@ export function setupInput(canvas, actions, mouse, lockChanged) {
     if (a !== undefined) { if (!e.repeat && EVN[0] < 64) EVQ[EVN[0]++] = a; e.preventDefault(); }
   });
   addEventListener('keyup', e => { const m = MOVE[e.code]; if (m !== undefined) HELD[m] = 0; });
-  addEventListener('blur', () => HELD.fill(0));
+  addEventListener('blur', () => { HELD.fill(0); EVN[0] = 0; MOUSE[0] = MOUSE[1] = 0; });
   addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('mousedown', e => {
     if (!locked) { if (e.button === 0) canvas.requestPointerLock(); return; }
-    const a = mouse[e.button === 2 ? 1 : 0];
-    if (e.button !== 1 && EVN[0] < 64) EVQ[EVN[0]++] = a;
+    if ((e.button === 0 || e.button === 2) && EVN[0] < 64) EVQ[EVN[0]++] = mouse[e.button === 2 ? 1 : 0];
   });
-  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; onLock(locked); });
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; MOUSE[0] = MOUSE[1] = 0; onLock(locked); });
   document.addEventListener('mousemove', e => { if (locked) { MOUSE[0] += e.movementX; MOUSE[1] += e.movementY; } });
 }
 
