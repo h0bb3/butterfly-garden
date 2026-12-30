@@ -305,54 +305,58 @@ function place(cam) {
   cam.fill(0); cam[0] = x; cam[2] = z; HQ[0] = x; HQ[1] = z; ground(); cam[1] = HQ[2] + 1.3; cam[3] = Math.atan2(-x, z) + 0.12 * TURN[2]; cam[4] = 0.04;
 }
 
-// The engine's warm-up calls control() thousands of times before the player comes.  Then this plays whole nights by a
-// script, in rounds of eight parts: three parts it watches a pair talk, one it flashes where nobody sees it, and four
-// it answers the first one that waits: wrongly once (in the first round three times, so that one flies off; every other
-// night the old one gets nothing but wrong answers), then rightly, until dawn has come.  Every branch of control() has
-// to be taken here: the first time V8 meets one it has not seen it throws the optimized code away, and until it has
-// optimized again (some twenty seconds) every number is boxed: kilobytes of garbage a frame.
+// The engine's warm-up calls control() five thousand times before the player comes (every third of its steps, so
+// that the clock runs three times as fast as the calls: about 59 ms a call).  Then this plays nights by a script, in
+// rounds of eight parts of 75 calls: three parts it watches a pair talk, one it does what a player should not (leaves in
+// the middle of an answer, arrives in one, looks away from the one beside it), and four it answers the first one that
+// waits.  The first night is a first night and the old one gets wrong answers; the second is a later night, played
+// to the old one's own tongue and to dawn.  Every branch of control() that calls something or computes has to be
+// taken here: the first time V8 meets one it has not seen it throws the optimized code away, and until it has
+// optimized again every number is boxed.  `python games/glimmer/check.py --cover` lists what a play ran and this did not.
 function rehearse(cam, ctx) {
-  const n = RH[0]++, ph = n % 150, slot = (n / 150) | 0, part = slot % 8, round = (slot / 8) | 0;
-  if (n === 0 || (GS[5] === 2 && ph === 0)) { SEED[0] = (SEED[0] + 1) >>> 0; NIGHT[0] = RH[4] % 3; reset(ctx); RH[4]++; RH[5] = round; }
+  const n = RH[0]++, ph = n % 75, slot = (n / 75) | 0, part = slot % 8, round = (slot / 8) | 0;
+  if (n === 0 || (GS[5] === 2 && ph === 0)) { SEED[0] = (SEED[0] + 1) >>> 0; NIGHT[0] = (3 - RH[4] % 3) % 3; reset(ctx); RH[4]++; RH[5] = round; }
   if (!GS[0]) EVQ[EVN[0]++] = 9;
+  if (GS[5] === 2 || (GS[5] === 1 && ph % 25 === 5)) EVQ[EVN[0]++] = 8;       // Enter at the result (again() does nothing in a rehearsal), and too early
   if (part < 3) {                                   // watch a pair: first from too far to read it, then from three metres
-    let c = -1, k = round % 4;
+    let c = -1, k = RH[4] & 1 ? round % 4 : 0;       // (the first night each pair in turn, the second the green pair until the notebook has all it says)
     for (let i = 0; i < NP; i++) if (ROLE[i] === CALLER && k-- === 0) c = i;
-    if (c >= 0) { const j = (c + 1) * 3; cam[0] = HOME[j]; cam[1] = HOME[j + 1]; cam[2] = HOME[j + 2] + (part === 0 && ph < 40 ? 16 : 3); cam[3] = part === 1 && ph < 50 ? 3.1 : 0; cam[4] = 0; }
-  } else if (part === 3) {                          // high over the oak nobody sees a flash; or I leave in the middle of an answer; or arrive in it
+    if (c >= 0) { const j = (c + 1) * 3; cam[0] = HOME[j]; cam[1] = HOME[j + 1]; cam[2] = HOME[j + 2] + (part === 0 && ph < 20 ? 16 : 3); cam[3] = part === 1 && ph < 25 ? 3.1 : 0; cam[4] = 0; }
+  } else if (part === 3) {                          // I leave in the middle of an answer; or arrive in it; or am beside one and look everywhere else; or am high over the oak
     let w = -1;
     for (let i = NP - 1; i >= 0; i--) if (ROLE[i] === LONELY) w = i;
-    const near = w >= 0 && (round % 4 === 1 ? ph < 30 : round % 4 === 2 ? ph >= 30 : round % 4 === 3);
-    if (near) { cam[0] = HOME[w * 3] + 1.5; cam[1] = HOME[w * 3 + 1] + 0.2; cam[2] = HOME[w * 3 + 2]; cam[3] = round % 4 !== 3 ? -1.57 : ph < 30 ? 1.57 : ph < 60 ? 0 : ph < 90 ? 3.14 : -1.57; cam[4] = round % 4 !== 3 || ph < 90 ? 0 : ph < 120 ? 1.4 : -1.4; }
-    else if (w >= 0 && ph >= 100) { cam[0] = HOME[w * 3] + 13; cam[1] = HOME[w * 3 + 1] + 0.2; cam[2] = HOME[w * 3 + 2]; cam[3] = -1.57; cam[4] = 0; }   // close by, not near enough
+    const v = (round + 1) % 4, near = w >= 0 && (v === 1 ? ph < 15 : v === 2 ? ph >= 15 : v === 3);
+    if (near) {
+      cam[0] = HOME[w * 3] + 1.5; cam[1] = HOME[w * 3 + 1] + 0.2; cam[2] = HOME[w * 3 + 2];
+      cam[3] = v !== 3 ? -1.57 : ph < 12 ? 1.57 : ph < 24 ? 0 : ph < 36 ? 3.14 : -1.57; cam[4] = v !== 3 || ph < 48 ? 0 : ph < 60 ? 1.4 : -1.4;
+    } else if (w >= 0 && ph >= 50) { cam[0] = HOME[w * 3] + 13; cam[1] = HOME[w * 3 + 1] + 0.2; cam[2] = HOME[w * 3 + 2]; cam[3] = -1.57; cam[4] = 0; }   // close by, not near enough
     else { HQ[0] = 0; HQ[1] = 0; ground(); cam[0] = 0; cam[1] = HQ[2] + 60; cam[2] = 0; }
     if (ph === 3) { EVQ[EVN[0]++] = 4; EVQ[EVN[0]++] = 4; }
-    if (ph === 20) EVQ[EVN[0]++] = 1;
-    if (ph === 90 || ph === 96) EVQ[EVN[0]++] = 5;     // a pause, and on again
+    if (ph === 10) EVQ[EVN[0]++] = 1;
+    if (ph === 40 || ph === 43) EVQ[EVN[0]++] = 5;     // a pause, and on again
   } else {                                          // beside the first one that waits
     if (ph === 0) {
       RH[3] = -1;
       for (let i = NP - 1; i >= 0; i--) if (ROLE[i] === LONELY || (ROLE[i] === ELDER && GS[10] === i)) RH[3] = i;
     }
     const i = RH[3];
-    if (i >= 0) {
-      const j = i * 3, wrong = part === 4 || (round === RH[5] && part < 7) || ((RH[4] & 1) === 0 && ROLE[i] === ELDER);
+    if (i >= 0) {       // wrong: once a round, thrice in a night's first round (so that one flies off); the old one gets nothing but wrong answers the first night
+      const j = i * 3, wrong = ROLE[i] === ELDER ? RH[4] & 1 : part === 4 || (round === RH[5] && part < 7);
       cam[0] = HOME[j] + 1.5; cam[1] = HOME[j + 1] + 0.2; cam[2] = HOME[j + 2]; cam[3] = -1.57; cam[4] = 0;
-      if (ph === 20) { rule(RULE[SPC[i]], CB[i], CL[i]); RH[1] = wrong ? R2[0] ^ 1 : R2[0]; RH[2] = R2[1]; }
-      if (ph >= 20 && ph % 6 === 2 && (ph - 20) / 6 < RH[2]) EVQ[EVN[0]++] = 1 + ((RH[1] >> (((ph - 20) / 6) | 0)) & 1);
+      if (ph === 10) { rule(RULE[SPC[i]], CB[i], CL[i]); RH[1] = wrong ? R2[0] ^ 1 : R2[0]; RH[2] = R2[1]; }
+      if (ph >= 10 && ph % 2 === 0 && (ph - 10) >> 1 < RH[2]) EVQ[EVN[0]++] = 1 + ((RH[1] >> ((ph - 10) >> 1)) & 1);
     }
   }
-  if (GS[5] && ph === 5) EVQ[EVN[0]++] = 8;
 }
 
 const game = {
   // every frame, and thousands of times in the engine's warm-up (GS[9] is 0 then: rehearse() plays, nothing is heard)
   control(cam, ctx) {
-    const dt = ctx.dt, live = GS[9];
+    const live = GS[9];
     TICK[0] = ctx.time;
     if (PAUSE[0]) {                                   // the night waits: its clock stands still (GT[10] is how long it has waited), nothing moves
       if (!live) rehearse(cam, ctx);
-      GT[10] += dt; hold(cam);
+      GT[10] = ctx.time - GT[7]; hold(cam);
       for (let e = 0; e < EVN[0]; e++) if (EVQ[e] === 9 || EVQ[e] === 1 || EVQ[e] === 5) {
         PAUSE[0] = 0; hush(0); if (live) show('menu', false);
         for (let i = 0; i < NP; i++) if (UT[i] > 0 && GT[7] < UE[i]) voice(i, ctx, GT[7] - UT[i]);     // what was being flashed sounds on from where it stood
@@ -361,10 +365,11 @@ const game = {
       EVN[0] = 0;
       return;
     }
-    const t = ctx.time - GT[10];
+    // the night's clock, and its step: ctx.dt in play; in the warm-up control() is called every third step only, and the clock runs on between
+    const t = ctx.time - GT[10], dt = t - GT[7] > 0.1 ? 0.1 : t - GT[7];
     // (the flight step comes before the rehearsal: in the warm-up the engine has just put the camera into the trunk, a boulder or
     // beyond the edge, and flyStep() has to meet each of them there, or it is thrown away the first time the player bumps into one)
-    flyStep(cam, ctx, live && (!GS[0] || GS[5] === 2));
+    flyStep(cam, ctx, (!GS[0] || GS[5] === 2) && live);
     GT[7] = t;
     if (!live) rehearse(cam, ctx);
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]);
@@ -597,7 +602,8 @@ const game = {
       SP[o] = cam[0] + fx * 0.9; SP[o + 1] = cam[1] + fy * 0.9 - 0.32; SP[o + 2] = cam[2] + fz * 0.9; SP[o + 3] = 0.2; SP[o + 4] = 9; SP[o + 5] = 7.5; SP[o + 6] = 4; SP[o + 7] = 1; ns++;
     }
     if (ws !== GS[19]) { GS[19] = ws; GS[8] |= 2; }
-    if (GS[0] && live) { N[0] = ns; N[1] = nl; } else { N[0] = 0; N[1] = 0; }
+    const lit = GS[0] && live ? 1 : 0;                 // (no branch around the stores: the warm-up never is live)
+    N[0] = ns * lit; N[1] = nl * lit;
     // ---- the page ----
     if (GS[8] & 1) drawTalk();
     if (GS[8] & 2) drawBook();
