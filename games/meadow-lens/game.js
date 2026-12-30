@@ -184,7 +184,17 @@ export async function createMeadowLensGame(ctx) {
   let uvOn = false, nightOn = false, helpOpen = false;
   let shutterCd = 0, polaroidTimer = 0, focusAfterShot = false, toastTimer = 0, toastPrio = 0, spookMsgTimer = 0;
   let lastLockId = null, liveStickyId = null, manualTargetId = null, manualTargetTimer = 0;
-  let lastHudEval = null, journalTimer = 0, saveBtnTimer = 0, lightboxOpen = false;
+  let lastHudEval = null, lastHudState = null, journalTimer = 0, saveBtnTimer = 0, lightboxOpen = false;
+  function snapshotHudState() {
+    return {
+      focusing: focusing && breath > 0.04,
+      crouch,
+      uvOn,
+      nightVal: ctx.nightVal(),
+      focal,
+      camPitch: ctx.cam[4],
+    };
+  }
   let lastCompassT = -1, lastCompassHtml = '', lastDistTxt = '';
   const prevPerched = new Uint8Array(40);
   let vigCacheW = 0, vigCacheH = 0, vigCacheA = -1, vigGrad = null;
@@ -402,7 +412,7 @@ export async function createMeadowLensGame(ctx) {
     ctx.markSpookDirty();
     crouch = false; focusing = false; breath = 1; crouchCompTimer = 0;
     uvOn = false; ctx.setSenseTarget(0); updatePills();
-    manualTargetId = null; manualTargetTimer = 0; liveStickyId = null; lastHudEval = null;
+    manualTargetId = null; manualTargetTimer = 0; liveStickyId = null; lastHudEval = null; lastHudState = null;
     prevPerched.fill(0);
     polaroidTimer = 0;
     $('polaroid').classList.remove('show');
@@ -715,13 +725,15 @@ export async function createMeadowLensGame(ctx) {
       const margin = Math.min(edgeX, edgeY);
       const clipped = s.edgeTouch || margin < 0.065;
 
-      // Drop tiny flybys grazing an extreme corner (both edges!)
+      const isFlora = s.kind === 'flower' || s.kind === 'moonbell';
+      // Drop tiny flybys grazing an extreme corner (both edges!) and un-aimed corner/edge-clipped flowers
       if (edgeX < 0.08 && edgeY < 0.12 && px < 110 && s.id !== activeManualId) continue;
+      if (isFlora && (dc > 0.38 || (clipped && s.retW < 3.0)) && s.id !== activeManualId) continue;
 
-      const isFullMacro = s.kind === 'landmark' ? false : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 240 : px >= 195;
-      const isMacro = s.kind === 'landmark' ? px >= 270 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 160 : px >= 115;
-      const isPortrait = !isMacro && (s.kind === 'landmark' ? px >= 185 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 80 : px >= 68);
-      const isMid = !isMacro && !isPortrait && (s.kind === 'landmark' ? px >= 140 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 52 : px >= 42);
+      const isFullMacro = s.kind === 'landmark' ? false : isFlora ? px >= 240 : px >= 195;
+      const isMacro = s.kind === 'landmark' ? px >= 270 : isFlora ? px >= 160 : px >= 115;
+      const isPortrait = !isMacro && (s.kind === 'landmark' ? px >= 185 : isFlora ? px >= 80 : px >= 68);
+      const isMid = !isMacro && !isPortrait && (s.kind === 'landmark' ? px >= 140 : isFlora ? px >= 52 : px >= 42);
       const isDistant = !isMacro && !isPortrait && !isMid;
 
       const perched = s.kind === 'butterfly' && s.state >= 1.25;
@@ -731,7 +743,6 @@ export async function createMeadowLensGame(ctx) {
       const landing = s.kind === 'butterfly' && !perched && !startled && s.state > 0.22 && s.state < 1.0 && prevSt < 1.0 && s.state > prevSt;
 
       // Pixel-true ranking: reticle-weighted visible pixels (retW), living wildlife strongly prioritized over flowers, fresh over DUP 0!
-      const isFlora = s.kind === 'flower' || s.kind === 'moonbell';
       let kindBoost = 1.0;
       if (!isFlora && s.kind !== 'landmark') {
         kindBoost = isNight ? 14.0 : 28.0;
@@ -801,6 +812,7 @@ export async function createMeadowLensGame(ctx) {
     manualTargetTimer = 4.5;
     liveStickyId = next.id;
     lastHudEval = evaluateSubjects(verifier.liveItems, true);
+    lastHudState = snapshotHudState();
     if (lastHudEval.primary && lastHudEval.primary.id === next.id) {
       foley.focusBeep();
       showToast(`Target Locked: ${next.name} (${next.dist.toFixed(1)}m)`, false, 1);
@@ -934,6 +946,10 @@ export async function createMeadowLensGame(ctx) {
     syncTitleBest();
     updateStats();
 
+    // Invalidate cached HUD eval immediately after roll state mutates so next shot never reuses stale pre-shot scores
+    lastHudEval = null;
+    lastHudState = null;
+
     if (score > 0) clearToast();
 
     const newlyDone = [];
@@ -991,32 +1007,31 @@ export async function createMeadowLensGame(ctx) {
     fl.style.transition = 'none'; fl.style.opacity = '0.45';
     requestAnimationFrame(() => { fl.style.transition = 'opacity 180ms ease-out'; fl.style.opacity = '0'; });
 
-    const reqManualId = manualTargetTimer > 0 ? manualTargetId : null;
-    const reqStickyId = liveStickyId;
     const shotRoll = rollCounter;
-    // Synchronized shutter-frame capture: canvas copy + GPU csVerify BOTH execute on the EXACT SAME rendered frame!
+    // Freeze the EXACT subject, grade, score, visibility, and tags displayed by the HUD at the moment of click!
+    const hudEval = lastHudEval || evaluateSubjects(verifier.liveItems, true);
+    const hudState = lastHudState || snapshotHudState();
+    const frozenEval = {
+      primary: hudEval.primary ? { ...hudEval.primary } : null,
+      extras: hudEval.extras,
+      backlight: hudEval.backlight,
+      isNight: hudEval.isNight,
+      est: hudEval.est ? { ...hudEval.est, finalTags: hudEval.est.finalTags.map(t => ({ ...t })) } : null,
+    };
+    const frozen = { ...hudState };
+    // Synchronized shutter-frame capture: canvas JPEG + capture-frame pin refinement (never changes frozen HUD verdict!)
     ctx.captureNext = (glCanvas) => {
       const cap = captureRawFrame(glCanvas);
-      const frozen = {
-        focusing: focusing && breath > 0.04,
-        crouch,
-        uvOn,
-        nightVal: ctx.nightVal(),
-        focal,
-        camPitch: ctx.cam[4],
-        cam: [ctx.cam[0], ctx.cam[1], ctx.cam[2]],
-        camFwd: [ctx.camFwd[0], ctx.camFwd[1], ctx.camFwd[2]],
-        vpW: glCanvas.width,
-        vpH: glCanvas.height,
-        manualTargetId: reqManualId,
-        stickyId: reqStickyId,
-      };
       verifier.readCapture().then(exactSubjects => {
         snapInFlight = false;
         if (shotRoll !== rollCounter || (window.BG && window.BG.error)) return;
-        const exactEval = evaluateSubjects(exactSubjects, false, frozen);
-        const imgPinned = renderPinnedFromRaw(cap, exactEval.primary);
-        gradeShot(exactEval, cap.imgRaw, imgPinned, frozen);
+        let pinTarget = frozenEval.primary;
+        if (pinTarget && exactSubjects && exactSubjects.length) {
+          const match = exactSubjects.find(s => s && s.id === pinTarget.id && s.visPx > 0);
+          if (match) pinTarget = { ...pinTarget, sx: match.sx, sy: match.sy, boxPx: match.boxPx || pinTarget.boxPx };
+        }
+        const imgPinned = renderPinnedFromRaw(cap, pinTarget);
+        gradeShot(frozenEval, cap.imgRaw, imgPinned, frozen);
       }).catch(() => { snapInFlight = false; });
     };
   }
@@ -1033,6 +1048,7 @@ export async function createMeadowLensGame(ctx) {
 
     const evalRes = evaluateSubjects(verifier.liveItems, true);
     lastHudEval = evalRes;
+    lastHudState = snapshotHudState();
     const primary = evalRes.primary;
     const zoomFrac = (focal - FOCAL_MIN) / (FOCAL_MAX - FOCAL_MIN);
 
@@ -1234,7 +1250,7 @@ export async function createMeadowLensGame(ctx) {
       lockTxt = `${primary.name.toUpperCase()}${primary.perched ? ' ★' : ''}${evalRes.backlight && !evalRes.isNight ? ' ☀' : ''} · ${hint}`;
       lockCls = (est.status === 'dup' || primary.clipped || est.obstructed) ? 'warn' : (primary.isMacro || primary.isPortrait || est.status === 'upgrade') ? 'ok' : '';
     } else {
-      const vi = vistaInfo(evalRes.isNight, uvOn, evalRes.backlight, ctx.cam[4]);
+      const vi = vistaInfo(evalRes.isNight, uvOn, evalRes.backlight, ctx.cam[4], lastHudState.nightVal);
       if (bestById.has(vi.key)) {
         lockTxt = 'REPEAT VISTA (0 PTS) — LOCK A SUBJECT';
         lockCls = 'warn';
