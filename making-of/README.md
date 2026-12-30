@@ -66,6 +66,8 @@ Times are Swedish time (CET).
 | 01:40 | Kaleidoscope's code review (GPT-6.3 Astra): "15 of 17 dives ended after one frame." The kites, visible at last, could still almost never catch anyone. |
 | 01:41 | Meadow Lens, round 2, a new Opus critic on version 2.0: 5 of 10 again, for new reasons. A patch of empty grass got S+; the critic stalked the sun on the compass, taking it for a butterfly. Version 3.0 follows, and a third critic. |
 | 02:02 | Glimmer, round 1: the Gemini critic plays three nights, solves every language, works out by itself that violet is amber and then blue, and would play again at 5 of 10. It looked at the notebook three quarters of the time, and answered the old firefly from inside the hollow oak. |
+| 02:08 | Meadow Lens, round 3, a third new Opus critic on version 3.0: 6 of 10, and the meadow back at 9. One critical fault: a Blue Morpho locked at S+, the shutter pressed, a moon-bell scored. |
+| 02:14 | **Kaleidoscope is live**, the first of the three, 1 hour 44 minutes after the verdict. |
 
 ## The pitches
 
@@ -385,6 +387,25 @@ The same score as round 1, for new reasons. Everything the first critic found wa
 
 **Version 3.0, after round 2.** The photo is judged at the instant of the click, with exactly what the viewfinder showed; the grid of pretend flowers is gone and the camera now finds the real flower heads around the player; only living animals can reach the two highest grades, so the oak and the flowers give a good picture and no more; the kites in the sky can be photographed; the sun on the compass looks like a sun.
 
+**Round 3.** Critic: a third Claude Opus 5.6, as new to the game as the two before. [The whole report](critique/meadow-lens-r3.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow |
+|---|---|---|---|---|
+| **6** | 6 | 6 | 6 | 9 |
+
+One step up, and the meadow is back at 9. The stalking now pays ("both S+ shots needed it") and "Tiny subjects: handled well". What is left is one fault, and the critic called it critical:
+
+- "The HUD read 'BLUE MORPHO · LEAVING! · S+ · 1.7m'. I pressed the shutter and got 'Moon-Bell · C · 165' from about 5 m away. The Morpho was still large in the frame."
+- To a friend: "It's a gorgeous butterfly-stalking photo safari where creeping up on a Morpho feels brilliant, as long as the camera agrees about what you photographed."
+- "The arithmetic is honest. […] Subject detection is not."
+- The best moment: "the crouched Blue Morpho S+."
+
+![A meadow of poppies with a brown butterfly large in the lower left corner. The lock sits on a small blue flower in the middle, and the Polaroid says "Moon-Bell · 165 · C"](media/build/meadow-lens-r3-scored-as-moon-bell.jpg)
+
+*The third critic's picture, the frame after the click: the lock has jumped from the butterfly to a moon-bell, and the Polaroid says so.*
+
+Three critics in a row have now written the same sentence in their own words: the first, "it gives top marks for specks"; the second, "the camera often doesn't see what you see"; the third, "as long as the camera agrees about what you photographed". Each time the builder mended what the critic had found, and each new critic found the next layer of the same problem.
+
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
 
 **The first whole build, 27 minutes after the verdict.** The kites can be seen at last (see Bloopers: they never could). A kite now comes round to the front, hangs there and cries for about three seconds before it dives, and gives up if you hide; it casts a shadow on the grass; home, kite and sleepers have a sign each on the screen; sleepers lie in clusters of four, the first one straight ahead; a wingbeat always carries above the grass; a faint glow shows your own butterfly and the last follower when they are down in it. The goal has a name: twenty home is "a swarm".
@@ -395,6 +416,12 @@ The same score as round 1, for new reasons. Everything the first critic found wa
 - The warm-up warmed nothing. The game runs its rules five thousand times before the first frame so that the browser has optimised them before anyone plays; the first line of `reset()` switched the warm-up off, so all five thousand rounds went to the title screen's camera. Measured: 8.4 kB of garbage per frame in the game's rules, and afterwards none.
 
 **What the Gemini judge saw.** In the jury, the Gemini judge described a kite's miss: "looking up through the stems to see twin white wingtip trails arc past as 'it missed' appeared." The game has never drawn trails behind a kite, and that evening it drew no kite. The builder's best guess, from the code and not from the judge's picture: the meadow's own scent ribbons drifted by in the grass just as the text came. The judge filled in the bird.
+
+**First published, 02:14.** Kaleidoscope is the first of the three on the public site, after two code reviews and before any critic has reported: the two Gemini critics are still playing. The producer flew the live page for twelve seconds and had four butterflies following.
+
+![Kaleidoscope, live: a blue butterfly low over the grass, a swallowtail following, three columns of light over the next sleepers, and the gold ring that points home](media/build/kaleidoscope-first-live.jpg)
+
+*The first published version, played from the public site. The columns of light are sleepers; the gold ring at the left edge points home.*
 
 ### Glimmer (Claude Fable 5.2, the night builder)
 
