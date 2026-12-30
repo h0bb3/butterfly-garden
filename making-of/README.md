@@ -826,6 +826,20 @@ And a find of another kind, in the builder's words the most important of the nig
 | Use of the meadow | 8, 9, 9 | 4 | 7 | 8 | 8 | 7 |
 | Calls read off the light, as the game counted them | – | – | 0 | 3 the first night | 2 | 10 |
 
+Three GPT reviewers read the code in eight rounds in all; every finding is closed but one, which is about the warm-up and never about play.
+
+The builder's own account of where it ended: "would play again" reached 7 once, in round 3, and was otherwise 6. What round 4 called major is mended in the published version, and round 5 no longer names it. Round 5's own major fault, that three examples can fit two rules, is being mended in a small last version, to be published only if everything is green in time.
+
+What the builder thinks came out best: "that the language can be worked out: violet is the other two's rules one after the other, so whoever has understood that can answer a colour they have never heard, and that moment ('worked out unseen') is what all five critics call the best in the game."
+
+![Night: a thread of blue light stands over a firefly among cornflowers and poppies, the oak behind; the line at the top says "Read off its light. It flies with you, and you never watched the blue ones talk: worked out unseen."](media/rounds/glimmer-final-worked-out-unseen.jpg)
+
+*The published version, the builder's picture: the sentence every critic called the best moment.*
+
+![Under the oak at night the old firefly flashes, a ring of light flaring round it](media/rounds/glimmer-final-the-old-one.jpg)
+
+*The old one under the oak, in a flash.*
+
 *The rounds follow here as they come in.*
 
 ## Bloopers
