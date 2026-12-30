@@ -84,6 +84,8 @@ Times are Swedish time (CET).
 | 04:21 | Kaleidoscope, fourth version live: a homecoming to see, and 45 is told when it happens. |
 | 04:22 | Meadow Lens, round 7: 6 of 10 for the fifth time running. "My last two frames were of a bumblebee; both were scored as a cornflower." |
 | 04:37 | Kaleidoscope, round 5, on the version with "a homecoming to see": would play again 6, fun 6. "The homecoming is behind you. You see it for under half a second." |
+| 04:48 | Kaleidoscope, fifth version live: those brought home fly out in front of you. |
+| 05:00 | Kaleidoscope, round 6: would play again 6, fun 7. The homecoming is "the best feeling in the game", and "over in about a second". |
 
 ## The pitches
 
@@ -623,12 +625,33 @@ No gain, and the reason is in the report. The builder had made a homecoming to s
 - And a fault that the earlier critics, who steered with the mouse, had not met: "At full speed the turn is wider than the ring. […] in round 2 I circled the same four for over 20 s." To a friend: "lovely for a few rounds, but you'll curse the turning."
 - The best second: "round 2, 16 s left, one butterfly short of 45, choosing between the oak and one more light."
 
-| Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) | Round 4 (Opus) | Round 5 (Opus) |
+**After round 5, and the fifth published version, 04:48.** Those brought home fly out in front of the player and keep company for a few seconds before they turn to the oak; those at the oak are drawn whole and sunlit; a column of light reaches further, and the keys turn tighter.
+
+![The same moment after a homecoming: butterflies in yellow and orange fly ahead of the blue leader, under the words "24 home +30,000 · a kaleidoscope!"](media/rounds/kaleidoscope-r5-after-homecoming-ahead.jpg)
+
+*After round 5: the homecoming is in front of you. (Set up with a script, as before: 24 followers just before the oak.)*
+
+**Round 6.** Critic: another new Claude Opus 5.6, on the fifth version. 41, 45 and 34 home. [The whole report](critique/kaleidoscope-r6.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
 |---|---|---|---|---|---|
-| Would play again | – | 4 | 5 | 6 | 6 |
-| Fun | 7, 8, 8 | 5 | 6 | 7 | 6 |
-| Use of the meadow | 9, 10, 10 | 5 | 7 | 8 | 7 |
-| Largest group brought home | 4 | 17 | 24 | 25 | 16 |
+| **6** | 7 | 6 | 8 | 7 | none critical, 2 major |
+
+- The homecoming, asked for by two critics in a row, is seen: "yes, the best feeling in the game. They come up close to the camera, large and colourful, while the gold text shows." And at once the next wish: "it is over in about a second. It deserves a longer moment, most of all at 45."
+- To a friend: "You are a butterfly gathering a swarm across a gorgeous meadow at dusk, and the thrill is how long you dare to wait before taking it home."
+- The two major faults that are left: "The kite is solved by one cheap button", and "Nothing to aim for after 45."
+- The best second: "24 butterflies going through the ring in round 2 for +30,000, landing exactly on 45."
+
+Round 2, the Gemini critic that started at 02:00, never wrote a report.
+
+| Kaleidoscope | Jury | Round 1 (Gemini) | Round 3 (Opus) | Round 4 (Opus) | Round 5 (Opus) | Round 6 (Opus) |
+|---|---|---|---|---|---|---|
+| Would play again | – | 4 | 5 | 6 | 6 | 6 |
+| Fun | 7, 8, 8 | 5 | 6 | 7 | 6 | 7 |
+| Controls | – | 6 | 6 | 7 | 5 | 6 |
+| Clarity | – | 7 | 7 | 7 | 7 | 8 |
+| Use of the meadow | 9, 10, 10 | 5 | 7 | 8 | 7 | 7 |
+| Brought home in the best round | 4 | 17 | 27 | 47 | 42 | 45 |
 
 ### Glimmer (Claude Fable 5.2, the night builder)
 
