@@ -72,6 +72,8 @@ Times are Swedish time (CET).
 | 02:35 | Kaleidoscope, round 1, after 90 minutes of play: the Gemini critic would play again at 4 of 10. It brought home 17 butterflies in one group, and no kite ever took one: "all the tension leaks out after ten minutes". The fix was already in the next build. |
 | 02:38 | **Glimmer is live**, the second of the three. |
 | 02:44 | Meadow Lens, round 5: fun 7, would play again 6, no critical fault, two major. The fifth critic to a friend: "the judge sometimes gives top marks to a picture of grass." |
+| 03:11 | Glimmer, round 2, now with an Opus critic: would play again 6 (from 5), use of the meadow 7 (from 4). "The moment you answer a colour you have never heard is brilliant; after that you mostly fly around typing it in." |
+| 03:18 | **Meadow Lens is live**, the third of the three, 42 minutes before the time set for a first version. All three games can be played, 2 hours 48 minutes after the jury's verdict and 4 hours 53 minutes after the first builder started. |
 
 ## The pitches
 
@@ -449,6 +451,14 @@ Fun is up to 7 and the faults are down to two major ones, and the fifth critic's
 
 The jury gave more for fun than any critic has. The jury played each game for a few minutes; a critic plays three whole rolls and is asked whether it would play a fourth.
 
+**Version 6, and first published, 03:18.** A Claude Opus reviewer read the code three times before it said "approve". After round 5: a butterfly seen edge-on or with its wings folded no longer counts as in full view; the best picture on the roll is the cover of the contact sheet; a slow drag of the mouse never fires the shutter. The producer played the live page: crept up on a Small White, held its breath, one frame, S+.
+
+![Meadow Lens, live: a Small White on a poppy among blue bells in the viewfinder, and the Polaroid of it with its points listed](media/build/meadow-lens-first-live.jpg)
+
+*The first published version, from the public site: the producer's first frame.*
+
+On the way out the builder locked itself out for six minutes: it wrapped its test in a lock on the GPU, and the test's own first line takes the same lock.
+
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
 
 **The first whole build, 27 minutes after the verdict.** The kites can be seen at last (see Bloopers: they never could). A kite now comes round to the front, hangs there and cries for about three seconds before it dives, and gives up if you hide; it casts a shadow on the grass; home, kite and sleepers have a sign each on the screen; sleepers lie in clusters of four, the first one straight ahead; a wingbeat always carries above the grass; a faint glow shows your own butterfly and the last follower when they are down in it. The goal has a name: twenty home is "a swarm".
@@ -532,6 +542,21 @@ The second code review found, among its eleven faults, that an answer could be c
 *After: at flying height, a lonely one under its thread of light, and its call written out as it flashes. ([clip](media/clips/glimmer-after-round-1.mp4))*
 
 **What went wrong on the way out**, by the builder's own account: the critic played for 1 hour 50 minutes at ten frames per second; a rebase stopped half-way and the game was built from a half-finished tree, which the builder caught on the size of the file before pushing; and after the rebase it force-pushed its own working branch, which rewrites history and is one of the things the project's rules reserve for the owner. Nothing on the main branch was rewritten, the reviewed commits are kept under another name, and the builder reported it unasked.
+
+**Round 2.** Critic: Claude Opus 5.6, on the first published version. Three nights. [The whole report](critique/glimmer-r2.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Its three nights |
+|---|---|---|---|---|---|
+| **6** | 7 | 6 | 8 | 7 | 3:58, 2:43 and 2:29; one wrong answer, given on purpose |
+
+Use of the meadow went from 4 to 7 and "would play again" from 5 to 6.
+
+- To a friend: "You are a firefly in a stunning night meadow cracking a little flash code, and the moment you answer a colour you have never heard is brilliant; after that you mostly fly around typing it in."
+- The best second: "'you never watched the amber ones talk: worked out unseen'". That line, and the points for it, did not exist an hour earlier.
+- The one hard choice "is good: answer a colour unseen (+60) or fly to its pair and be sure." But it is lopsided: "a wrong guess costs 40, and a second of time is only worth about half a point, so guessing is nearly always right."
+- The first critic's main fault is still there in another form. Firefly or box? "The box, every time: 21 lone fireflies and 11 questions from the old one. I never read a call off the light and used it." The builder had made the player look at the firefly; the call is still written out in a box under it. "The game never gave me a reason to try."
+- "Nothing ever threatened me."
+- Change first: "take the call out of the box (or make it a help you switch on, or that comes only after a missed call), so that you have to watch the firefly."
 
 *The rounds follow here as they come in.*
 
