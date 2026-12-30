@@ -10,7 +10,7 @@
 #m.no{padding:0 24px}.nx{display:flex;gap:4px 28px;padding:14px 24px 0;pointer-events:auto}.nx a{color:#f3cf7a}
 #h{position:fixed;left:10px;bottom:8px;color:#fffd;font:12px/1.45 monospace;white-space:pre;pointer-events:none;text-shadow:0 0 4px #000}
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff8e6;font:300 15px/1.3 Georgia,serif;letter-spacing:.06em;text-shadow:0 1px 3px #000,0 0 10px #000c;opacity:0;visibility:hidden;transition:opacity .4s}
-#hud .tl{position:absolute;left:26px;top:20px}#hud .tr{position:absolute;right:26px;top:20px;text-align:right}#hud .n{font-size:34px;font-style:italic;display:block;line-height:1.05}
+#hud .tl{position:absolute;left:26px;top:20px}#hud .tr{position:absolute;right:26px;top:20px;text-align:right}#wish{display:block;margin-top:9px;max-width:270px;font-size:14px;color:#ffe2a0}#hud .n{font-size:34px;font-style:italic;display:block;line-height:1.05}
 #bar{position:absolute;left:50%;top:26px;width:min(460px,44vw);height:9px;margin-left:calc(min(460px,44vw)/-2);border-radius:5px;background:#0007;box-shadow:0 0 0 1px #fff3}
 #bar div{height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#7a5cff,#ffb347 45%,#ffe9a8);transform-origin:left}
 #barl{position:absolute;left:0;right:0;top:40px;text-align:center;font-size:12px;opacity:.85}
@@ -18,8 +18,11 @@
 #o .lg{display:flex;flex-direction:column;gap:3px;margin:10px auto 0;max-width:640px;text-align:left;font-size:14px;line-height:1.45}#o .lg span{display:flex;align-items:center;gap:12px}#o .lg svg{flex:none;width:26px;height:26px;filter:drop-shadow(0 0 4px #000)}
 #keys{transition:opacity 1.5s;position:absolute;left:50%;transform:translateX(-50%);bottom:14px;white-space:nowrap;font-size:12.5px;background:#0009;padding:5px 16px;border-radius:14px;text-shadow:none}#keys b{color:#f3cf7a;font-weight:400}
 #dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-3px;border-radius:50%;background:#fff9;box-shadow:0 0 4px #000}
+#vol{position:fixed;right:14px;bottom:10px;z-index:3;display:flex;align-items:center;gap:4px;color:#fff8e6;opacity:.45;transition:opacity .3s}#vol:hover,#vol:focus-within,#vol.lit,#o:not([style*="hidden"])~#vol{opacity:1}
+#mu{width:40px;height:40px;padding:8px;border:0;border-radius:50%;background:#0007;color:inherit;cursor:pointer}#mu svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#mu:focus-visible,#vr:focus-visible{outline:2px solid #f3cf7a}
+#vol[hidden],#vol .x,#vol.off .w{display:none}#vol.off .x{display:inline}#vr{width:96px;height:24px;margin:0;accent-color:#f3cf7a;cursor:pointer;order:-1}
 </style></head>
 <body><canvas id="c" tabindex="0"></canvas>
 <div id="hud"><div class="tl" id="hl"></div><div class="tr" id="hr"></div><div id="bar"><div id="barf"></div></div><div id="barl"></div><div id="nec">nectar: you fly faster</div><div id="warn"></div><div id="flash"></div><div id="dot"></div><div id="keys"></div></div>
-<div id="o"><b id="nm"></b><span id="m">waking the meadow&hellip;</span><div id="x"></div></div><div id="h"></div>
+<div id="o"><b id="nm"></b><span id="m">waking the meadow&hellip;</span><div id="x"></div></div><div id="vol" hidden><button id="mu" type="button" aria-label="Mute the sound" title="Sound on or off (M)"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="x" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg></button><input id="vr" type="range" min="0" max="100" aria-label="Volume" title="Volume (- and +)"></div><div id="h"></div>
 <script>__JS__</script></body></html>
