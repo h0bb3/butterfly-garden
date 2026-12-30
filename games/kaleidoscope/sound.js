@@ -161,7 +161,7 @@ export function createSoundscape() {
   const rung = k => { const n = LADDER.length, o = Math.floor(k / n); return hz(LADDER[((k % n) + n) % n] + 12 * o); };
 
   // ---- the mix, 15 times a second: where everything is, and how loud ----
-  const T = new Float64Array(20);                 // 0 time of the last mix | 1 threat, eased | 2 hidden, eased | 3 the next heartbeat | 4 the next brush of a stem | 5 the next bee | 6 the next hopper | 7 the next far kite | 8 the next call of a sleeper | 9 the next cricket | 10 brightness after a homecoming | 11 the daylight at the last mix | 12 in the grass at the last mix | 13 the kite's distance at the last mix | 14 speed at the last mix | 15 until when a loss is mourned: nothing glad before then | 16 the next stroke of the wings overhead | 17 when a kite last called | 18 how often one was woken of late
+  const T = new Float64Array(24);                 // 0 time of the last mix | 1 threat, eased | 2 hidden, eased | 3 the next heartbeat | 4 the next brush of a stem | 5 the next bee | 6 the next hopper | 7 the next far kite | 8 the next call of a sleeper | 9 the next cricket | 10 brightness after a homecoming | 11 the daylight at the last mix | 12 in the grass at the last mix | 13 the kite's distance at the last mix | 14 speed at the last mix | 15 until when a loss is mourned: nothing glad before then | 16 the next stroke of the wings overhead | 17 when a kite last called | 18 how many were woken of late | 19 when the last was | 20 when the next may sound
   const NEXT = SINGERS.map(s => rnd(0.5, s[5] * 0.8));
   let phrase = PHRASES[0], step = 9, lastWake = -99, base = 0, timbre = 'kalimba', songs = 0;
   const HEAR = { pan: 0, dist: 0, back: 0 };
@@ -262,6 +262,7 @@ export function createSoundscape() {
     if (code === 1) {                             // one more follows: the next note of a phrase, higher the more they are
       if (t - lastWake > 5 || step > 3) { let p = PHRASES[Math.random() * PHRASES.length | 0]; if (p === phrase) p = PHRASES[(PHRASES.indexOf(p) + 1) % PHRASES.length]; phrase = p; step = 0; const m = ['kalimba', 'harp', 'glass'].filter(x => x !== timbre); timbre = m[Math.random() * m.length | 0]; }
       lastWake = t; base = Math.min(4, a / 5 | 0);
+      if (t < T[20]) t = T[20]; T[20] = t + 0.09;      // (a whole cluster wakes in one frame: one note after the other)
       T[18] = t - T[19] < 0.6 ? Math.min(6, T[18] + 1) : 0; T[19] = t;         // (many at once: each softer, and the high ones rounder)
       const many = 1 / Math.sqrt(1 + 0.5 * T[18]), lp = a > 8 ? 5200 : 9000; duck(N.worldD, 0.7, t, 0.3);
       const r = rung(phrase[step] + base), low = timbre === 'harp' ? 2 : 1, p = rnd(-0.45, 0.45);
@@ -323,18 +324,18 @@ export function createSoundscape() {
   }
 
   const save = () => { try { localStorage.setItem('bm-sound', on ? '1' : '0'); localStorage.setItem('bm-volume', volume.toFixed(2)); } catch (e) {} if (ac) N.master.gain.setTargetAtTime(level(), ac.currentTime, 0.05); };
-  let woke = 0;
+  let waking = false;
   const E = new Float64Array(2), rec = { on: false, track: [], hits: [] };
   return {
     prepare,
     // (no sound is no reason not to fly: a browser that gives none, or not yet, throws or refuses here. Safari has a third state, 'interrupted')
     wake() {
       if (!ready || !window.AudioContext || document.hidden) return;
-      try { if (!ac) { woke = performance.now(); build(); T[0] = 0; } if (ac.state !== 'running') ac.resume().catch(() => {}); } catch (e) { ac = null; ready = false; }
+      try { if (!ac) { build(); T[0] = 0; } if (ac.state !== 'running') { waking = true; ac.resume().then(() => { waking = false; }, () => { waking = false; }); } } catch (e) { if (ac) ac.close().catch(() => {}); ac = null; ready = false; }
     },
     sleep(v) { if (ac) (v ? ac.suspend() : ac.resume()).catch(() => {}); },
     // (Firefox and Safari need a moment to start: what is asked for in that moment is played when they have)
-    hit(code, a) { if (rec.on) rec.hits.push([rec.track.length, code, a]); if (ac && (ac.state === 'running' || performance.now() - woke < 600)) hit(code, a, ac.currentTime + 0.01); },
+    hit(code, a) { if (rec.on) rec.hits.push([rec.track.length, code, a]); if (ac && (ac.state === 'running' || waking)) hit(code, a, ac.currentTime + 0.01); },
     due(c) { E[0] += c.dt; if (E[0] < 0.066) return false; E[0] = E[0] < 0.132 ? E[0] - 0.066 : 0; return true; },
     tick() { if (rec.on) rec.track.push(Array.from(I)); if (ac && ac.state === 'running') tick(ac.currentTime); },
     get on() { return on; }, get volume() { return volume; },

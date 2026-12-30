@@ -15,7 +15,7 @@ import { createParticles } from '../../src/particles.js';
 import { shader } from '../../src/core/gpu.js';
 import { rings, hunt } from '@shaders';
 import { createSoundscape, I } from './sound.js';
-import { P, IN, BF, CNT, GQ, ground, initFlight, placePlayer, flightStep, warmFlight, createFlock, bindInput } from './flight.js';
+import { P, IN, BF, CNT, GQ, CM, ground, initFlight, placePlayer, flightStep, warmFlight, createFlock, bindInput } from './flight.js';
 
 const $ = id => document.getElementById(id);
 const AHEAD = 24, ABOVE = 7;                      // where a kite hangs before it stoops: in front of the group and over it (m)
@@ -102,7 +102,7 @@ function wish() {
   let from = no | MASK, n = 0;
   for (let i = 0; i < 10; i++) if (!(from >> i & 1)) n++;
   if (n === 0) { from = no; for (let i = 0; i < 10; i++) if (!(from >> i & 1)) n++; }
-  W[2] = W[3] = 0; W.fill(-99, 8, 16);            // what was done before it was asked for does not count
+  W[1] = W[2] = W[3] = 0; W.fill(-99, 8, 16);            // what was done before it was asked for does not count
   W[0] = -1;
   let k = rnd() * n | 0;
   for (let i = 0; i < 10; i++) if (!(from >> i & 1)) { if (k === 0) W[0] = i; k--; }
@@ -152,10 +152,11 @@ function bindVolume() {
   // a click here is not a click to fly, and the keys a control uses are its own while it has the focus; all other keys work as ever
   vol.addEventListener('mousedown', e => e.stopPropagation());
   const own = e => { if (e.target.id === 'vr' ? /^(Arrow|Home|End|Page)/.test(e.code) : e.code === 'Space' || e.code === 'Enter') e.stopPropagation(); };
-  vol.addEventListener('keydown', own); vol.addEventListener('keyup', own);
-  $('mu').addEventListener('click', e => { snd.wake(); snd.mute(); showVolume(1); if (e.detail) e.currentTarget.blur(); });
+  vol.addEventListener('keydown', e => { if (e.target.id === 'vr' && (e.code === 'Escape' || e.code === 'Enter')) { e.target.blur(); e.stopPropagation(); } else own(e); });       // (a key let go is told to the flight in any case: held when the focus came here, it would stick)
+  $('mu').addEventListener('click', e => { snd.mute(); snd.wake(); showVolume(1); if (e.detail) e.currentTarget.blur(); });
   $('vr').addEventListener('input', e => { snd.wake(); snd.turn(e.target.value / 100); showVolume(1); });
-  $('vr').addEventListener('pointerup', e => e.target.blur());     // (by the mouse only: from the keys the slider keeps the focus)
+  $('vr').addEventListener('pointerdown', e => e.target.setPointerCapture(e.pointerId));
+  $('vr').addEventListener('lostpointercapture', e => e.target.blur());     // (wherever the mouse is let go; by the mouse only: from the keys the slider keeps the focus)
   document.addEventListener('visibilitychange', () => snd.sleep(document.hidden));
   showVolume(0);
 }
@@ -190,13 +191,14 @@ function rules(ctx) {
   if (S[1] <= 0) ev(9, 0);
   drawStep(ctx);
 }
+const ALL = () => (W[16] | MASK) === 1023;
 function wishStep() {
   const dt = S[23], nf = S[3] | 0, n = EV[0];
   let home = 0;
-  if (W[5] > 0) { W[5] -= dt; if (W[5] <= 0) wish(); else return; }
+  if (W[5] > 0) { W[5] -= dt; if (W[5] <= 0) wish(); return; }          // (what was done before it was asked for does not count, not in this frame either)
   const w = W[0] | 0;
-  if (w < 0) return;
-  if (w === 9 && S[7] > 0) { W[5] = 0.001; return; }          // one is lost: it wishes for something else
+  if (w < 0) { if (nf === 0 && (W[16] | (S[7] > 0 || S[4] >= 25 ? 512 : 0)) !== 1023) wish(); return; }      // (what the group in the air had already can be asked for when it is home)
+  if (w === 9 && S[7] > 0) { wish(); return; }          // one is lost: it wishes for something else
   for (let j = 0; j < n; j++) {
     const c = EV[1 + j];
     if (c === 1) { const k = 8 + (W[6] | 0); W[k] = S[11]; W[6] = k === 15 ? 0 : k - 7; }
@@ -301,7 +303,7 @@ function kiteStep(ctx) {
     let px = HK[o], py = HK[o + 1], pz = HK[o + 2], dx = HK[o + 3], dy = HK[o + 4], dz = HK[o + 5], st = HK[o + 6], sp = HK[o + 8];
     const f = (nf - 1) * 8, gx = nf > 0 ? FL[f] : x, gy = nf > 0 ? FL[f + 1] : y, gz = nf > 0 ? FL[f + 2] : z;
     let wx = 0, wy = 0, wz = 0, turn = 1.2;
-    HK[o + 12] += dt;
+    if (st !== 3 || S[12] < 1) HK[o + 12] += dt;      // (over a group gone to ground its patience is HK[14]: counted here too, it dived at once when they rose)
     if (st === 0) {                               // circling over the meadow, low enough to be seen
       HK[o + 11] += dt * 0.22;
       const a = HK[o + 11], cr = 30 + 6 * i;
@@ -482,8 +484,15 @@ function sign(slot, kind, G, onIt) {
     MU[o] = PJ[0]; MU[o + 1] = PJ[1]; MU[o + 2] = AR[4]; MU[o + 3] = onIt > 0 ? kind : 0; MU[o + 4] = 0; MU[o + 5] = AR[3]; MU[o + 6] = 0;
     return;
   }
+  if (PJ[0] > 0.93 || PJ[0] < -0.93) {            // beside or behind: the farther round it is, the lower it stands at the side, and straight behind it is at the foot (it told which side, but not how far to turn)
+    const dx = AR[0] - P[17], dz = AR[2] - P[19], c = Math.cos(P[7]), n = Math.sin(P[7]), e = Math.atan2(dx * c + dz * n, dx * n - dz * c), a = e < 0 ? -e : e;
+    const u = a < 0.6 ? 0 : (a - 0.6) * 0.3935, w = u > 0.72 ? 1 - (u - 0.72) * 2.6 : 1;
+    MU[o] = (PJ[0] < 0 ? -0.88 : 0.88) * w; MU[o + 1] = 0.22 - 0.94 * (u > 0.8 ? 0.8 : u) * 1.05; MU[o + 2] = kind === 2 ? 0.105 : 0.095; MU[o + 3] = kind;
+    MU[o + 4] = (PJ[0] < 0 ? 1.5708 : -1.5708) * (1 + (u > 0.35 ? (u - 0.35) * 1.4 : 0)); MU[o + 5] = AR[3]; MU[o + 6] = 1;
+    return;
+  }
   const ax = PJ[0] < 0 ? -PJ[0] : PJ[0], ay = PJ[1] < 0 ? -PJ[1] : PJ[1], sx = 0.88 / (ax + 1e-6), sy = (PJ[1] > 0 ? 0.66 : 0.76) / (ay + 1e-6), k = sx < sy ? sx : sy;
-  MU[o] = PJ[0] * k; MU[o + 1] = PJ[1] * k; MU[o + 2] = kind === 2 ? 0.1 : 0.075; MU[o + 3] = kind;
+  MU[o] = PJ[0] * k; MU[o + 1] = PJ[1] * k; MU[o + 2] = kind === 2 ? 0.105 : 0.095; MU[o + 3] = kind;
   MU[o + 4] = Math.atan2(-PJ[0] * G[124] * G[127], PJ[1]); MU[o + 5] = AR[3]; MU[o + 6] = 1;
 }
 function signs(G) {
@@ -563,7 +572,7 @@ function over() {
   if (document.pointerLockElement) document.exitPointerLock();
   hud.style.opacity = 0; hud.style.visibility = 'hidden'; C.sense = 1;
   const name = rank(home), known = WISHES.filter((_, i) => MASK >> i & 1).length;
-  msg.innerHTML = `Night has fallen. ${S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : home >= GOAL ? (S[7] > 0 ? 'The swarm is home.' : 'They are home, every one.') : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${goal(home) ? ' (' + goal(home) + ' make ' + rank(goal(home)) + ')' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group brought home ${S[5]} &middot; ${S[7]} taken or scared off by the kites<br>${GRANTED.length ? 'the oak was granted: ' + GRANTED.join(', ') : 'the oak ' + (W[0] < 0 ? 'has all it wished for' : 'still wishes for ' + WISHES[W[0]][1])} &middot; ${known} of its ${WISHES.length} wishes granted so far`;
+  msg.innerHTML = `Night has fallen. ${S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : home >= GOAL ? (S[7] > 0 ? 'The swarm is home.' : 'They are home, every one.') : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${goal(home) ? ' (' + goal(home) + ' make ' + rank(goal(home)) + ')' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group brought home ${S[5]} &middot; ${S[7]} taken or scared off by the kites<br>${GRANTED.length ? 'the oak was granted: ' + GRANTED.join(', ') : 'the oak ' + (W[0] < 0 ? (ALL() ? 'has all it wished for' : 'asked for no more') : 'still wishes for ' + WISHES[W[0]][1])} &middot; ${known} of its ${WISHES.length} wishes granted so far`;
   extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div><div style="font-size:13px;opacity:.8">next time the sleepers lie somewhere else</div>';
   ov.style.opacity = 1; ov.style.visibility = '';
   if (DEMO) again = setTimeout(go, 6000);
@@ -581,15 +590,15 @@ function orbit(cam, ctx) {
 }
 
 function showHud(ctx) {
-  const sc = Math.round(S[2]), bar = Math.round(Math.max(0, S[1]) / DAY * 300), nf = S[3], low = P[25] > 0 ? 1 : 0, st = S[13] > 0 && !low && S[32] > 0 ? 7 : S[13] > 1 ? 3 : S[13] > 0 ? (S[12] ? 5 : S[32] > 0 ? 6 : 2) : low && S[12] ? 1 : low && S[32] > 0 ? 4 : 0;       // (7: under the oak, on the wing: it was told to stay down)
+  const sc = Math.round(S[2]), bar = Math.round(Math.max(0, S[1]) / DAY * 300), nf = S[3], low = P[25] > 0 ? 1 : 0, st = S[13] > 0 && !low && S[12] ? 7 : S[13] > 1 ? 3 : S[13] > 0 ? (S[12] ? 5 : S[32] > 0 ? 6 : 2) : low && S[12] ? 1 : low && S[32] > 0 ? 4 : 0;       // (7: under the oak, on the wing, and out of its sight)
   if (sc !== SHOWN[0] || S[4] !== SHOWN[2]) { SHOWN[0] = sc; SHOWN[2] = S[4]; $('sc').textContent = S[4] + (goal(S[4]) ? ' / ' + goal(S[4]) : ''); $('scl').textContent = (S[4] >= GOAL ? 'home, ' + rank(S[4]) + '  ·  ' : 'home  ·  ') + sc.toLocaleString('en') + ' points' + (sc > BEST ? '  ·  a new best!' : BESTS); }
   if (nf * 8 + st !== SHOWN[1]) {
     // what decides whether butterflies are lost is said in the middle of the screen too, not only under the count
     const was = SHOWN[1] & 7;
     if (nf > 0) {                                 // (not on the frame a group comes home under a kite: nobody is left to hide)
-      if (st === 5 && was !== 5) { say('hidden: stay down till it goes', '#bfe6a8', 1); S[20] = 8; }
+      if (st === 5 && was !== 5) { say('hidden: stay down till it goes', '#bfe6a8', 1); S[20] = 10; }
       else if (st === 6 && was !== 6) say('your group is getting down…', '#ffc08a', 1);
-      else if (st === 2 && (was === 5 || was === 6)) say('it sees you again!', '#ffc08a', 1);
+      else if (st === 2 && (was === 5 || was === 6 || was === 7)) say('it sees you again!', '#ffc08a', 1);
       else if (st === 7 && was !== 7) say('the oak hides you: into the ring!', '#bfe6a8', 1);
     }
     SHOWN[1] = nf * 8 + st; $('ch').textContent = nf;
@@ -599,7 +608,7 @@ function showHud(ctx) {
   const wn = W[0] | 0, wp = W[5] > 0 ? 62 : wn < 0 ? 63 : W[1] < 61 ? W[1] | 0 : 61;
   if (wn * 64 + wp !== SHOWN[6]) {
     SHOWN[6] = wn * 64 + wp;
-    $('wish').textContent = wp === 62 ? 'the oak has its wish' : wp === 63 ? 'the oak has all it wished for' : 'the oak wishes: ' + WISHES[wn][1] + (NEED[wn] > 1 && wp > 0 ? '  (' + Math.min(wp, NEED[wn]) + ' of ' + NEED[wn] + ')' : '');
+    $('wish').textContent = wp === 62 ? 'the oak has its wish' : wp === 63 ? (ALL() ? 'the oak has all it wished for' : 'the oak asks for no more') : 'the oak wishes: ' + WISHES[wn][1] + (NEED[wn] > 1 && wp > 0 ? '  (' + Math.min(wp, NEED[wn]) + ' of ' + NEED[wn] + ')' : '');
     $('wish').style.color = wp > 61 ? '#d8f0a8' : '';
   }
   if (bar !== SHOWN[3]) { SHOWN[3] = bar; $('barf').style.transform = 'scaleX(' + bar / 300 + ')'; $('barl').textContent = S[1] < 32 ? 'night is coming' : 'daylight'; }
@@ -647,12 +656,13 @@ function stage(j) {
   const c = j % 15, f = 5 * 8;
   if (c & 1) { warmFlight(j >> 1); return; }      // every other one is the flight's own
   if (c === 0) { S[19] = S[20] = 0.05; let o = 0; for (let i = 0; i < NS; i++) if (SL[i * 5 + 4] > 0) o = i * 5; placePlayer(SL[o], 0.5, SL[o + 2], j, 6); }          // onto a sleeper
-  else if (c === 2) { placePlayer(HOME[0], HOME[1], HOME[2], j, 6); herd(5 + j % 9); }                                                            // home with a group
+  else if (c === 2) { placePlayer(HOME[0], HOME[1], HOME[2], j, 6); herd(5 + j % 9); S[4] = [15, 40, 70, 105, 115, 3][(j / 15 | 0) % 6]; S[27] = 1; HK[6] = 3; }                                                            // home with a group
   else if (c === 4) { placePlayer(j & 16 ? 40 : 17, 3, j & 16 ? 40 : 3, j, 6); herd(6); HK[6] = HK[22] = HK[38] = 0; HK[7] = 0; S[26] = S[27] = 0; S[11] = 20; }                                                              // a kite marks
   else if (c === 6) { const g = (2 + j % 17) * 8; placePlayer(40, 3, 40, j, 6); herd(3 + j % 17); HK[6] = 1; HK[0] = FL[g]; HK[1] = FL[g + 1] + 0.3; HK[2] = FL[g + 2]; HK[3] = 0; HK[4] = -1; HK[5] = 0; }     // it takes one
   else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); S[32] = 1; HK[6] = j & 16 ? 1 : 3; HK[14] = 6; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
   else if (c === 10) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = P[0] + 5; HK[1] = P[1] + 1; HK[2] = P[2]; HK[3] = 1; HK[4] = 0; HK[5] = 0; }                // it overshoots
   else if (c === 12) { placePlayer(40, 3, 40, j, 6); herd(j & 16 ? NF : 6); HK[6] = 3; HK[12] = HK[14] = HK[15] = 0; HK[13] = j & 32 ? 1.09 : 0.45; HK[0] = P[0] + P[3] * AHEAD; HK[1] = P[1] + ABOVE; HK[2] = P[2] + P[5] * AHEAD; }  // it hangs, then stoops; and a full group
+  else if (j & 16) { placePlayer(-7.6, 2, -4, j, 6); herd(6); S[32] = 2; HK[6] = 3; HK[14] = 0; HK[0] = -7.6; HK[1] = 12; HK[2] = 8; }          // under the oak, a kite about
   else { S[1] = 0.001; SL[4] = SL[9] = SL[14] = 0; SL[19] = 1; placePlayer(SL[15], 0.5, SL[17], j, 6); S[3] = 0; }                                // night falls; the last of a cluster wakes
 }
 function warmView(n) {                            // a view from behind the player that turns: what is on the screen, off it and behind it
@@ -668,14 +678,14 @@ function warm(cam, ctx) {
   const n = S[21]++;
   if ((n >> 8) & 1) { IN[2] = (n >> 4) & 1; IN[3] = (n >> 6) & 1; IN[4] = (n >> 5) & 1; IN[8] = (n >> 7) & 1; IN[6] = (n >> 9) & 1; IN[7] = (n >> 10) & 1; IN[0] = (n % 13) - 6; IN[1] = (n % 7) - 3; IN[9] = (n % 11) / 5 - 1; IN[10] = (n % 9) / 4 - 1; }
   else { IN[4] = IN[8] = IN[6] = IN[7] = IN[0] = IN[1] = IN[9] = IN[10] = 0; bot(ctx); }
-  if (n % 53 === 0) { P[8] = n & 64 ? 1.5 : -1.5; P[6] = 30; P[16] = n & 128 ? 5 : -5; }       // the limits: pitch, speed, bank
+  if (n % 53 === 0) { P[8] = n & 64 ? 1.5 : -1.5; P[6] = n & 32 ? 30 : 0.5; P[16] = n & 128 ? 5 : -5; if (n & 1) CM[4] = CM[8] = n & 64 ? -0.4 : 0.4; }       // the limits: pitch, speed, bank
   if (n % 59 === 0) P[31] = 2;                    // the nose left alone (stage() puts the player anew before a second has passed)
   if (n % 7 === 3) ctx.dt = 0.08;                 // and a slow frame, flown in two steps
   if (n % 61 === 0) S[22] = 2;                    // and a round's first frames
   if (n % 67 === 0) { S[29] = 6; for (let k = 0; k < 6; k++) HM[k * 5] = S[11] + 1 - k * 1.3; }      // and some at home: one yet to set off, some on their way, some there
   if (n % 71 === 0) { S[4] = n & 1 ? 46 : 3; BEST = n & 2 ? 1 : 1000000000; }         // and the swarm at the oak in bloom, and not
   if (n % 41 === 40) stage(n / 41 | 0);
-  W[0] = n % 11 - 1; if (n % 41 > 38) W[5] = n & 64 ? 0 : 0.01; if (n % 73 === 0) W[16] = 0;       // each wish in turn, granted, and a new one
+  W[0] = n % 41 === 40 && n & 1 ? 1 : n % 11 - 1; if (n % 41 > 38) W[5] = n & 64 ? 0 : 0.01; if (n % 73 === 0) W[16] = 0; MASK = n & 128 ? 1023 : 0; ROUNDS = n >> 8 & 3; if (n % 83 === 0) { S[4] = 0; S[11] = 30; }      // each wish in turn, granted, and a new one
   warmView(n);
   if (S[1] <= 0) S[1] = DAY;
   if (n > 1200 && n < 2600) S[1] = DUSK * (n & 64 ? 0.8 : 0.2);         // and a long dusk: the light between day and night
@@ -702,7 +712,7 @@ const game = {
     else orbit(cam, ctx);
   },
   begin(cam, ctx) {
-    S[6] = 0; IN.fill(0); EV[0] = 0; ctx.NS[0] = ctx.NS[1] = 0;
+    S[6] = 0; MASK = ROUNDS = 0; IN.fill(0); EV[0] = 0; ctx.NS[0] = ctx.NS[1] = 0;
     reset(); S[0] = 0; CNT[0] = 0; flash.style.opacity = 0; flash.textContent = ''; warn.style.opacity = 0; warn.textContent = ''; ctx.sense = 1;
     showHud(ctx); hud.style.visibility = 'hidden';          // (the warm-up's numbers are not on the page, not even unseen)
     $('nm').textContent = 'Kaleidoscope';
@@ -758,8 +768,8 @@ async function createGame(ctx) {
   bindVolume();
   bindInput(canvas, (code, key) => {
     if (S[6] || !window.BG.ready) return;
+    if (code === 'KeyM') { snd.mute(); snd.wake(); showVolume(1); return; }
     snd.wake();
-    if (code === 'KeyM') { snd.mute(); showVolume(1); return; }
     if (key === '-' || key === '+' || key === '=') { snd.turn(snd.volume + (key === '-' ? -0.1 : 0.1)); showVolume(1); return; }
     if (code === 'Mouse0' || code === 'Enter' || (code === 'Space' && S[0] !== 1)) { if (S[0] !== 1) go(); }
     else if (code === 'KeyP' && S[0] === 1) { S[0] = 3; if (document.pointerLockElement) document.exitPointerLock(); pause(); }

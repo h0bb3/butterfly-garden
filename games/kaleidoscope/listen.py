@@ -24,7 +24,7 @@ RUN = r"""
   const ctx = { dt: 1 / 60, time: 0, NS: new Float64Array(2), G, sunDir: sun, sense: 0.4 };
   const herd = n => { for (let i = S[3] | 0; i < n; i++) { const f = i * 8; FL[f] = P[0]; FL[f + 1] = P[1]; FL[f + 2] = P[2]; FL[f + 3] = P[3]; FL[f + 5] = P[5]; FL[f + 6] = i; FL[f + 7] = [0, 2, 3, 4][i & 3]; } S[3] = n; };
   const home = () => { P[0] = GAME.HOME[0] - 14; P[2] = GAME.HOME[2] + 9; P[1] = GAME.homeY + 1; P[7] = Math.atan2(14, 9); };
-  const ACT = staged ? [[12, () => { herd(9); }], [16, home], [24, () => herd(22)], [27, home], [36, () => { S[4] = 44; herd(16); }], [39, home], [52, () => { S[1] = 34; }], [57, () => { S[1] = 11; }]] : [];
+  const ACT = staged ? [[12, () => { herd(9); }], [16, home], [24, () => herd(22)], [27, home], [36, () => { S[4] = 44; herd(16); }], [39, home], [52, () => { S[1] = 34; }], [57, () => { S[3] = 0; S[1] = 9; }]] : [];
   GAME.go(); snd.rec.on = true; snd.rec.track.length = snd.rec.hits.length = 0; snd.hit(20, 0);
   let k = 0;
   for (let i = 0; i < seconds * 60 && S[0] === 1; i++) {
@@ -58,7 +58,7 @@ def main():
         with gpu_lock():                          # (after loading it draws nothing: ?capture)
             page.goto((ROOT / a.page).as_uri() + f"?capture&demo&seed={a.seed}" + ("&brave" if a.brave else ""))
             page.wait_for_function("window.BG && (BG.ready || BG.error)", timeout=45000, polling=200)
-        r = page.evaluate(RUN, {"seconds": 69 if a.staged else a.seconds, "staged": a.staged})
+        r = page.evaluate(RUN, {"seconds": 72 if a.staged else a.seconds, "staged": a.staged})
         w = page.evaluate("async step => BG.soundRender(GAME.snd.rec.track, GAME.snd.rec.hits, step)", r["step"])
     with wave.open(str(out / "round.wav"), "wb") as f:
         f.setnchannels(2); f.setsampwidth(2); f.setframerate(w["rate"]); f.writeframes(base64.b64decode(w["pcm"]))

@@ -74,7 +74,7 @@ function lowest() {
   const ix = fx | 0, iz = fz | 0, ux = fx - ix, uz = fz - iz, i = iz * HN + ix, a = eye[i], b = eye[i + 1], c = eye[i + HN], d = eye[i + HN + 1];
   T[5] = a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz + 0.28;
 }
-export { T as GQ };
+export { T as GQ, CM };
 
 // Put the player at x, z, `up` metres over the ground, heading yaw (0 = toward -z), at speed s.
 export function placePlayer(x, up, z, yaw, s) {
