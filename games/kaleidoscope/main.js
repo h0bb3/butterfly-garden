@@ -376,7 +376,7 @@ function over() {
   if (document.pointerLockElement) document.exitPointerLock();
   hud.style.opacity = 0; C.sense = 1;
   const name = home >= 45 ? 'a kaleidoscope' : home >= GOAL ? 'a swarm' : home >= 8 ? 'a flutter' : 'a few';
-  msg.innerHTML = `Night has fallen. ${home >= GOAL ? 'They are home.' : S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${home < GOAL ? ' (' + GOAL + ' make a swarm)' : home < 45 ? ' (45 make a kaleidoscope)' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group ${S[5]} &middot; ${S[7]} lost to the kites`;
+  msg.innerHTML = `Night has fallen. ${home >= GOAL ? 'They are home.' : S[3] > 0 ? 'The ' + S[3] + ' still with you are lost in the dark.' : ''}<br><i style="font-size:30px">${home}</i> ${home === 1 ? 'butterfly' : 'butterflies'} brought home${home > 0 ? ': ' + name : ''}${home < GOAL ? ' (' + GOAL + ' make a swarm)' : home < 45 ? ' (45 make a kaleidoscope)' : ''}<br>${pts.toLocaleString('en')} points${pts > was && was > 0 && !DEMO ? ', a new best' : ' &middot; best ' + best.toLocaleString('en')} &middot; biggest group ${S[5]} &middot; ${S[7]} lost to the kites`;
   extra.innerHTML = '<div class="go">click, or press Enter, to fly again</div>';
   ov.style.opacity = 1; ov.style.visibility = '';
   if (DEMO) again = setTimeout(go, 6000);
@@ -442,7 +442,7 @@ function stage(j) {
   else if (c === 6) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = FL[f]; HK[1] = FL[f + 1] + 0.3; HK[2] = FL[f + 2]; HK[3] = 0; HK[4] = -1; HK[5] = 0; }     // it takes one
   else if (c === 8) { placePlayer(40, 0.1, 40, j, 2); herd(6); HK[6] = j & 16 ? 1 : 3; HK[14] = 0.79; HK[0] = P[0] + 4; HK[1] = P[1] + 2; HK[2] = P[2]; }                    // it loses a group gone to ground
   else if (c === 10) { placePlayer(40, 3, 40, j, 6); herd(6); HK[6] = 1; HK[0] = P[0] + 5; HK[1] = P[1] + 1; HK[2] = P[2]; HK[3] = 1; HK[4] = 0; HK[5] = 0; }                // it overshoots
-  else if (c === 12) { placePlayer(40, 3, 40, j, 6); herd(j & 16 ? NF : 6); HK[6] = 3; HK[13] = 0.79; HK[0] = P[0] + P[3] * 19; HK[1] = P[1] + 5.5; HK[2] = P[2] + P[5] * 19; }  // it hangs, then stoops; and a full group
+  else if (c === 12) { placePlayer(40, 3, 40, j, 6); herd(j & 16 ? NF : 6); HK[6] = 3; HK[13] = j & 32 ? 0.79 : 0.45; HK[0] = P[0] + P[3] * 19; HK[1] = P[1] + 5.5; HK[2] = P[2] + P[5] * 19; }  // it hangs, then stoops; and a full group
   else { S[1] = 0.001; SL[4] = SL[9] = SL[14] = 0; SL[19] = 1; placePlayer(SL[15], 0.5, SL[17], j, 6); S[3] = 0; }                                // night falls; the last of a cluster wakes
 }
 function warmView(n) {                            // a view from behind the player that turns: what is on the screen, off it and behind it
@@ -456,11 +456,13 @@ function warmView(n) {                            // a view from behind the play
 // The warm-up's part of a frame: the bot flies, now and then chance does, and stage() sets up what is rare.
 function warm(cam, ctx) {
   const n = S[21]++;
-  if ((n >> 8) & 1) { IN[2] = (n >> 4) & 1; IN[3] = (n >> 6) & 1; IN[4] = (n >> 5) & 1; IN[8] = (n >> 7) & 1; IN[0] = (n % 13) - 6; IN[1] = (n % 7) - 3; IN[9] = (n % 11) / 5 - 1; }
-  else { IN[4] = IN[8] = IN[0] = IN[1] = IN[9] = 0; bot(ctx); }
+  if ((n >> 8) & 1) { IN[2] = (n >> 4) & 1; IN[3] = (n >> 6) & 1; IN[4] = (n >> 5) & 1; IN[8] = (n >> 7) & 1; IN[0] = (n % 13) - 6; IN[1] = (n % 7) - 3; IN[9] = (n % 11) / 5 - 1; IN[10] = (n % 9) / 4 - 1; }
+  else { IN[4] = IN[8] = IN[0] = IN[1] = IN[9] = IN[10] = 0; bot(ctx); }
+  if (n % 53 === 0) { P[8] = n & 64 ? 1.5 : -1.5; P[6] = 30; P[16] = n & 128 ? 5 : -5; }       // the limits: pitch, speed, bank
   if (n % 41 === 40) stage(n / 41 | 0);
   warmView(n);
   if (S[1] <= 0) S[1] = DAY;
+  if (n > 1200 && n < 2600) S[1] = DUSK * (n & 64 ? 0.8 : 0.2);         // and a long dusk: the light between day and night
   S[0] = n % 97 === 0 ? 0 : n % 97 === 1 ? 3 : 1;                       // the title's camera and the pause, once in a while
 }
 function hold(cam) { cam[0] = P[17]; cam[1] = P[18]; cam[2] = P[19]; cam[3] = P[7]; cam[4] = P[30]; IN[0] = IN[1] = 0; }
@@ -470,7 +472,7 @@ const game = {
     S[10] += ctx.dt;
     if (S[6]) warm(cam, ctx);
     const st = S[0];
-    if (st === 1 && (!STEP || IN[12] > 0)) { if (DEMO) bot(ctx); flightStep(cam, ctx, 1); rules(ctx); events(); showHud(ctx); }
+    if (st === 1 && (!STEP || IN[12] > 0 || S[6])) { if (DEMO) bot(ctx); flightStep(cam, ctx, 1); rules(ctx); events(); showHud(ctx); }
     else if (st === 1 || st === 3) hold(cam);     // paused, or ?step with no key held: time stands still
     else orbit(cam, ctx);
   },
@@ -498,12 +500,13 @@ function go() {
   if (S[0] === 0 || S[0] === 2) {
     if (S[0] === 2 && S[10] < 1.2) return;
     reset(); C.NS[0] = C.NS[1] = 0; flash.style.opacity = 0;     // a new day: not the night and the last words of the round before
+    drawStep(C); showHud(C);                      // what is drawn and written is the new round's from its first frame
   }
   clearTimeout(again);
   S[0] = 1; S[10] = 0;
   $('keys').innerHTML = (STEP ? 'step mode: time moves only while a key is held (hold G to let it pass) &nbsp;·&nbsp; ' : DEMO ? 'demo: the game is flying itself &nbsp;·&nbsp; ' : '') + '<b>Space</b> beat wings &nbsp;·&nbsp; <b>let go</b> glide &nbsp;·&nbsp; <b>Shift</b> dive into the grass &nbsp;·&nbsp; <b>mouse, A D, arrows</b> steer &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> sound';
   ov.style.opacity = 0; ov.style.visibility = 'hidden'; hud.style.opacity = 1; C.sense = 0.4;
-  sound();
+  if (!DEMO) sound();                             // (go() by the demo's timer is no gesture: the first key or click makes the sound)
   const p = canvas.requestPointerLock && canvas.requestPointerLock();
   if (p && p.catch) p.catch(() => {});
 }
