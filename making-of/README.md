@@ -26,6 +26,8 @@ Times are Swedish time (CET).
 | Builder | Gemini 4 Neon | Meadow Lens and Zephyr Shepherd |
 | Builder | GPT-6.3 Astra (Codex) | Silk Stakes and Dewdrop Open, started 24 minutes late (see Bloopers) |
 | Judges | Claude Opus 5.6 · Gemini 4 Neon · GPT-6.3 Astra | The blind jury |
+| Critics | Claude Opus 5.6 (18 reports) · Gemini 4 Neon (2 reports, and one that never came) | The blind rounds on the three winners: each critic new, with a link and the play tool, and no memory of the others |
+| Code reviewers | GPT-6.3 Astra · Claude Opus 5.6 · Gemini 4 Neon | Each game's code was read by another model family than its builder's: Glimmer by GPT, Kaleidoscope by GPT and then Gemini, Meadow Lens by Claude Opus; the play tool and the landing page by Claude Opus |
 
 ## Timeline
 
