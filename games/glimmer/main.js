@@ -37,7 +37,8 @@ function rule(k, bits, len) {
   R2[0] = o; R2[1] = n;
 }
 const RULE_TEXT = ['the same back', 'the call backwards', 'short for long and long for short', 'every flash twice', 'the short flashes first, then the long', 'the first flash moved to the end', 'the call and one long flash more', 'the call without its first flash'];
-const durOf = (bits, len) => { let d = 0; for (let i = 0; i < len; i++) d += ((bits >> i) & 1 ? LONG : SHORT) + GAP; return d; };
+const DUR = new Float64Array(1);                 // out of durOf(): how long a pattern takes (a number returned from a call would be boxed)
+function durOf(bits, len) { let d = 0; for (let i = 0; i < len; i++) d += ((bits >> i) & 1 ? LONG : SHORT) + GAP; DUR[0] = d; }
 function pattern(len, k) {          // a random call that the rule k changes, and that is not one flash over and over
   for (;;) {
     const b = (rand() * (1 << len)) | 0;
@@ -153,8 +154,8 @@ function reset(ctx) {
 
 // ---- the page ----
 const glyphs = (bits, len) => { let s = ''; for (let i = 0; i < len; i++) s += (bits >> i) & 1 ? '<u class="l"></u>' : '<u class="s"></u>'; return s; };
-function say(i, bits, len, t, ctx) {         // firefly i begins to flash a pattern, and is heard
-  UB[i] = bits; UL[i] = len; UT[i] = t;
+function say(i, bits, len, ctx) {            // firefly i begins to flash a pattern, and is heard
+  UB[i] = bits; UL[i] = len; UT[i] = GT[7];
   const dx = POS[i * 3] - ctx.camPos[0], dy = POS[i * 3 + 1] - ctx.camPos[1], dz = POS[i * 3 + 2] - ctx.camPos[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (d > 45) return;
   const pan = Math.max(-1, Math.min(1, (dx * ctx.camRight[0] + dz * ctx.camRight[2]) / (d + 2))), g = 0.2 / (1 + d * d / 60), hz = SPECIES[ROLE[i] === ELDER ? OLD : SPC[i]].hz;
@@ -183,10 +184,10 @@ function drawTalk() {
   if (tg >= 0) { const sp = SPC[tg]; el('gcall').style.color = SPECIES[sp].css; html('gcall', glyphs(CB[tg], CL[tg])); text('lcall', ROLE[tg] === ELDER ? 'the old one, in ' + SPECIES[sp].name : 'it calls'); }
   if (GS[6] > 0) html('gans', glyphs(GS[7], GS[6]));
 }
-function drawStat(t) {
+function drawStat() {
   let s = '';
   for (let i = 0; i < NP; i++) if (PLACES[i][1] === LONELY) s += `<b style="color:${ROLE[i] === GONE ? '#555c6b' : SPECIES[SPC[i]].css}">${ROLE[i] === FOLLOWER ? '●' : ROLE[i] === GONE ? '×' : '○'}</b>`;
-  html('stat', `<span class="dots">${s}</span>with you  ${GS[1]} / ${TOTAL}\nwrong answers  ${GS[2]}\n${clock(t - GT[0])}`);
+  html('stat', `<span class="dots">${s}</span>with you  ${GS[1]} / ${TOTAL}\nwrong answers  ${GS[2]}`);
 }
 function hint(s) { text('top', s); GT[5] = GT[7]; }
 function once(bit, s) { if (!(GS[15] & (1 << bit))) { GS[15] |= 1 << bit; hint(s); } }
@@ -268,7 +269,7 @@ const game = {
   // every frame, and thousands of times in the engine's warm-up (GS[9] is 0 then: rehearse() plays, nothing is heard)
   control(cam, ctx) {
     const dt = ctx.dt, t = ctx.time, live = GS[9];
-    flyStep(cam, dt, live && (!GS[0] || GS[5] === 2));
+    flyStep(cam, ctx, live && (!GS[0] || GS[5] === 2));
     GT[7] = t;
     if (!live) rehearse(cam, ctx);
     const cp = Math.cos(cam[4]), fx = cp * Math.sin(cam[3]), fy = Math.sin(cam[4]), fz = -cp * Math.cos(cam[3]);
@@ -355,11 +356,11 @@ const game = {
       if (t >= NEXT[i]) {
         if (role === CALLER) {
           const k = EXI[i] % 3, b = EX[i * 6 + k * 2], l = EX[i * 6 + k * 2 + 1], m = MATE[i];
-          say(i, b, l, t, ctx); rule(RULE[sp], b, l);
-          NEXT[m] = t + durOf(b, l) + 0.45; NEXT[i] = NEXT[m] + durOf(R2[0], R2[1]) + 1.5; EXI[i]++;
+          say(i, b, l, ctx); rule(RULE[sp], b, l);
+          durOf(b, l); NEXT[m] = t + DUR[0] + 0.45; durOf(R2[0], R2[1]); NEXT[i] = NEXT[m] + DUR[0] + 1.5; EXI[i]++;
         } else if (role === ANSWERER) {
           const c = i - 1, k = (EXI[c] + 2) % 3, b = EX[c * 6 + k * 2], l = EX[c * 6 + k * 2 + 1];
-          rule(RULE[sp], b, l); say(i, R2[0], R2[1], t, ctx); NEXT[i] = 1e9;
+          rule(RULE[sp], b, l); say(i, R2[0], R2[1], ctx); NEXT[i] = 1e9;
           if (GS[0] && dd < 100 && dx * fx + dz * fz > 0.5 * Math.sqrt(dd)) {
             note(sp, b, l, R2[0], R2[1], 0); GS[14] |= 1 << sp;
             if (sp === 0) once(0, 'One calls, the other answers, and your notebook keeps it. Now find a green one that calls alone, under a thread of light, and give it its answer: J short, K long.');
@@ -367,7 +368,7 @@ const game = {
           }
         } else if (role === LONELY || (role === ELDER && GS[10] === i)) {
           if (i === GS[3] && GS[6] > 0) NEXT[i] = t + 0.5;            // it lets me finish
-          else { MOOD[i] = 0; say(i, CB[i], CL[i], t, ctx); NEXT[i] = t + durOf(CB[i], CL[i]) + (i === GS[3] ? 4.5 : 3.2); }
+          else { MOOD[i] = 0; say(i, CB[i], CL[i], ctx); durOf(CB[i], CL[i]); NEXT[i] = t + DUR[0] + (i === GS[3] ? 4.5 : 3.2); }
         }
       }
       // how bright it is now: the flash it is in the middle of
@@ -404,7 +405,7 @@ const game = {
       if (role === CALLER && nl < 20) {              // a pair talks inside a ring of light on the grass, brighter while one of them flashes
         const q = nl * 8, m = MATE[i] * 3, um = t - UT[MATE[i]], lit = (u0 >= 0 && u0 < 4) || (um >= 0 && um < 4) ? 1 : 0, w = 0.5 + 0.12 * Math.sin(t * 1.3 + PH[i]) + 0.5 * lit;
         LT[q] = (POS[j] + POS[m]) * 0.5; LT[q + 1] = (HOME[j + 1] + HOME[m + 1]) * 0.5 - 1; LT[q + 2] = (POS[j + 2] + POS[m + 2]) * 0.5; LT[q + 3] = 2.6;
-        LT[q + 4] = c[0] * w * 3; LT[q + 5] = c[1] * w * 3; LT[q + 6] = c[2] * w * 3; LT[q + 7] = 0.4; nl++;
+        LT[q + 4] = c[0] * w * 4.5; LT[q + 5] = c[1] * w * 4.5; LT[q + 6] = c[2] * w * 4.5; LT[q + 7] = 0.4; nl++;
       }
       if (b > 0.12 && nl < 22) {
         const q = nl * 8, w = 11 * b * big;
@@ -429,8 +430,9 @@ const game = {
     if (GS[8] & 1) drawTalk();
     if (GS[8] & 2) drawBook();
     const sec = (t - GT[0]) | 0;                    // the clock is written when its second changes, not every frame
-    if (GS[0] && !GS[5] && (GS[8] || sec !== GS[11])) {
-      GS[11] = sec; drawStat(t);
+    if (GS[8]) drawStat();
+    if (GS[0] && !GS[5] && sec !== GS[11]) {
+      GS[11] = sec; text('clk', clock(sec));
       if (GT[5] >= 0 && t - GT[5] > 10) { GT[5] = -1; text('top', GS[3] >= 0 ? '' : GS[10] >= 0 ? `The nearest ${ROLE[GS[10]] === ELDER ? 'light' : 'one'} that waits is ${GT[6] | 0} m away${GT[6] < 16 ? ': fly down to it' : ', under a thread of light'}.` : ''); }
     }
     GS[8] = 0;
@@ -443,7 +445,7 @@ const game = {
     place(cam);
     EVN[0] = 0; HELD.fill(0); GS[9] = 1; GS[8] = 3;
     window.BG.game = { GS, GT, ROLE, SPC, POS, CB, CL, RULE, LOG, SEED, answer(i) { rule(RULE[SPC[i]], CB[i], CL[i]); return [R2[0], R2[1]]; } };      // for tooling
-    el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(0);
+    el('o').style.display = 'none'; show('book', true); show('keys', true); drawStat(); text('clk', '0:00');
     html('keys', '<b>W A S D</b> fly &nbsp; <b>arrows / mouse</b> look &nbsp; <b>Q E</b> up, down &nbsp; <b>Shift</b> fast<br><b>J</b> short flash &nbsp; <b>K</b> long flash &nbsp; (then wait a second) &nbsp; <b>Tab</b> notebook &nbsp; <b>M</b> sound');
     title();
   },

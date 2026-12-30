@@ -4,7 +4,9 @@
   python games/glimmer/alloc.py games/glimmer/index.html --keys KeyJ,KeyK
   python games/glimmer/alloc.py games/glimmer/index.html --keys KeyJ,KeyK
 
-The game is started (Enter), W is held and the keys are pressed in turn, one every 40 frames, while V8's sampling heap
+The game is started (Enter), W is held and the keys are pressed in turn, one every 40 frames (a flash, an answer and a
+line on the page each allocate a little: that is by the event, not by the frame; without --keys nothing is pressed and
+the page's own figure has to be 0), while V8's sampling heap
 profiler runs: first the page as it is, then with the per-frame WebGPU calls replaced by stubs (what is left is the
 page's own code), then a control with one object per frame, which the profiler has to see.  Exit code 1 above --budget.
 """
@@ -24,7 +26,8 @@ def main():
     ap.add_argument("--query", default="seed=5")
     ap.add_argument("--keys", default="", help="key codes pressed in turn while it is measured")
     ap.add_argument("--frames", type=int, default=600)
-    ap.add_argument("--budget", type=float, default=4)
+    ap.add_argument("--budget", type=float, default=8, help="own bytes per frame allowed: a firefly that begins to flash and the clock cost about 5")
+    ap.add_argument("--sound", action="store_true", help="leave the sound running")
     ap.add_argument("--settle", type=float, default=20, help="seconds of play before the measurement")
     a = ap.parse_args()
     keys = [k for k in a.keys.split(",") if k]
@@ -43,6 +46,8 @@ def main():
         # the keys are pressed by the page itself, from a timer set up before the measurement: no script of ours runs in it
         page.evaluate("""keys => { let n = 0; window.allocKeys = () => { if (!keys.length) return; const code = keys[n++ % keys.length];
             for (const t of ['keydown', 'keyup']) document.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })); }; }""", keys)
+        if not a.sound:      # the meadow's music makes its notes as it goes (tools/alloccheck.py --sound measures that)
+            page.evaluate("BG.audio && BG.audio().ac && BG.audio().ac.suspend()")
         time.sleep(a.settle)   # V8 throws optimized code away at the first key press (the browser sets up its audio classes) and needs a while
         cdp.send("HeapProfiler.enable")
 
