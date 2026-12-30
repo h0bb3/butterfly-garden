@@ -362,11 +362,11 @@ What the jury asked each game to fix first:
 
 So the jury's fault was half mended: the judge in the camera no longer rewards what is hidden, but it still rewards what is too small to see.
 
-![A hazy treeline. The Polaroid in the corner says "Barn Swallow · 486 · B"](media/build/meadow-lens-r1-swallow-at-44-m.jpg)
+![A hazy treeline. The Polaroid in the corner says "Barn Swallow · 486 · B"](media/rounds/meadow-lens-r1-swallow-at-44-m.jpg)
 
 *The critic's picture of a barn swallow, 44 metres away. The swallow is inside the small frame at the lower left, the critic was told. Grade B.*
 
-![A Blue Morpho against the light, with the viewfinder's grid](media/build/meadow-lens-r1-backlit-morpho.jpg)
+![A Blue Morpho against the light, with the viewfinder's grid](media/rounds/meadow-lens-r1-backlit-morpho.jpg)
 
 *And the critic's best moment, the same roll.*
 
@@ -387,7 +387,7 @@ The same score as round 1, for new reasons. Everything the first critic found wa
 - And from the list of things still unclear: "That the sun icon on the compass isn't a gold 'perched' marker. I walked towards it." The critic stalked the sun.
 - The best moment: "the Brimstone stalk, with breath held, S+, and the butterfly lifting off right after the shutter."
 
-![Night, ultraviolet: a large glowing buttercup in the middle of the picture with "NO LOCK" under it, and beside it a Polaroid of grass graded S+, 1135](media/build/meadow-lens-r2-s-plus-for-grass.jpg)
+![Night, ultraviolet: a large glowing buttercup in the middle of the picture with "NO LOCK" under it, and beside it a Polaroid of grass graded S+, 1135](media/rounds/meadow-lens-r2-s-plus-for-grass.jpg)
 
 *The second critic's picture. In the viewfinder: a buttercup the camera cannot see ("NO LOCK"). In the Polaroid: the picture before, of grass, graded S+.*
 
@@ -406,7 +406,7 @@ One step up, and the meadow is back at 9. The stalking now pays ("both S+ shots 
 - "The arithmetic is honest. […] Subject detection is not."
 - The best moment: "the crouched Blue Morpho S+."
 
-![A meadow of poppies with a brown butterfly large in the lower left corner. The lock sits on a small blue flower in the middle, and the Polaroid says "Moon-Bell · 165 · C"](media/build/meadow-lens-r3-scored-as-moon-bell.jpg)
+![A meadow of poppies with a brown butterfly large in the lower left corner. The lock sits on a small blue flower in the middle, and the Polaroid says "Moon-Bell · 165 · C"](media/rounds/meadow-lens-r3-scored-as-moon-bell.jpg)
 
 *The third critic's picture, the frame after the click: the lock has jumped from the butterfly to a moon-bell, and the Polaroid says so.*
 
@@ -424,7 +424,7 @@ No critical fault for the first time: the camera and the card now agree. The cri
 
 - The best moment: "creeping up to a Monarch on a buttercup beneath the oak."
 
-![A Blue Morpho filling the frame, and a Polaroid that says duplicate, 0 points](media/build/meadow-lens-r4-best-photo-scores-zero.jpg)
+![A Blue Morpho filling the frame, and a Polaroid that says duplicate, 0 points](media/rounds/meadow-lens-r4-best-photo-scores-zero.jpg)
 
 *The fourth critic's best picture of the evening, scored 0.*
 
@@ -453,7 +453,7 @@ The jury gave more for fun than any critic has. The jury played each game for a 
 
 **Version 6, and first published, 03:18.** A Claude Opus reviewer read the code three times before it said "approve". After round 5: a butterfly seen edge-on or with its wings folded no longer counts as in full view; the best picture on the roll is the cover of the contact sheet; a slow drag of the mouse never fires the shutter. The producer played the live page: crept up on a Small White, held its breath, one frame, S+.
 
-![Meadow Lens, live: a Small White on a poppy among blue bells in the viewfinder, and the Polaroid of it with its points listed](media/build/meadow-lens-first-live.jpg)
+![Meadow Lens, live: a Small White on a poppy among blue bells in the viewfinder, and the Polaroid of it with its points listed](media/rounds/meadow-lens-first-live.jpg)
 
 *The first published version, from the public site: the producer's first frame.*
 
@@ -472,7 +472,7 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 
 **First published, 02:14.** Kaleidoscope is the first of the three on the public site, after two code reviews and before any critic has reported: the two Gemini critics are still playing. The producer flew the live page for twelve seconds and had four butterflies following.
 
-![Kaleidoscope, live: a blue butterfly low over the grass, a swallowtail following, three columns of light over the next sleepers, and the gold ring that points home](media/build/kaleidoscope-first-live.jpg)
+![Kaleidoscope, live: a blue butterfly low over the grass, a swallowtail following, three columns of light over the next sleepers, and the gold ring that points home](media/rounds/kaleidoscope-first-live.jpg)
 
 *The first published version, played from the public site. The columns of light are sleepers; the gold ring at the left edge points home.*
 
@@ -487,11 +487,11 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 - And the meadow: "a big slow lawn with an in grass / above grass toggle". Every round started facing the same cluster of sleepers, so "a fourth round would only be a route-optimization grind".
 - What worked: the grass ("one of the best-executed mechanics in the game"), and the swarm. No judge in the jury had more than four followers. The critic's best second: "flying through the glowing ring under the oak with 17 butterflies fluttering in a cloud behind me while two kites circled overhead".
 
-![A meadow in sunlight. A red marker in the upper right corner frames a patch of empty sky](media/build/kaleidoscope-the-empty-frame.jpg)
+![A meadow in sunlight. A red marker in the upper right corner frames a patch of empty sky](media/rounds/kaleidoscope-the-empty-frame.jpg)
 
 *Before. "A kite has seen you", says the game, and the red marker in the upper right corner frames the kite. There is no kite in it: this is the picture that showed the builder that the kites had never been drawn.*
 
-![The oak, the gold ring of home, three butterflies low over the grass, and a kite in a red frame beside the oak, with the words "it dives! down into the grass"](media/build/kaleidoscope-the-kite-dives.jpg)
+![The oak, the gold ring of home, three butterflies low over the grass, and a kite in a red frame beside the oak, with the words "it dives! down into the grass"](media/rounds/kaleidoscope-the-kite-dives.jpg)
 
 *After. The kite, in its frame, beside the oak; its shadow on the grass to the right.*
 
@@ -525,7 +525,7 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 
 **First published, 02:38.** After round 1: a pair glows over its ring, so that it can be seen from flying height, and the notebook says when you are near enough to be listening; the firefly you answer is one you look at. The producer opened the live page: the green pair was talking under the oak four seconds into the night.
 
-![Night under the oak: a pool of green light in the grass with two fireflies in it, a notebook in the corner with the first call and its answer](media/build/glimmer-first-live.jpg)
+![Night under the oak: a pool of green light in the grass with two fireflies in it, a notebook in the corner with the first call and its answer](media/rounds/glimmer-first-live.jpg)
 
 *The first published version, from the public site: the green pair in its pool of light, and the notebook's first line.*
 
@@ -533,11 +533,11 @@ On the way out the builder locked itself out for six minutes: it wrapped its tes
 
 The second code review found, among its eleven faults, that an answer could be counted against the wrong firefly, and that a counter kept in eight bits went round after 128 conversations.
 
-![Before: the night meadow from above, with thin rings of light on the grass around the talking pairs](media/build/glimmer-r1-before-rings.jpg)
+![Before: the night meadow from above, with thin rings of light on the grass around the talking pairs](media/rounds/glimmer-r1-before-rings.jpg)
 
 *Before round 1: the rings, which the critic could only find by climbing and looking down.*
 
-![After: from the grass, a lonely firefly under a tall thread of green light, with its call written at the bottom of the screen](media/build/glimmer-r1-after-lonely.jpg)
+![After: from the grass, a lonely firefly under a tall thread of green light, with its call written at the bottom of the screen](media/rounds/glimmer-r1-after-lonely.jpg)
 
 *After: at flying height, a lonely one under its thread of light, and its call written out as it flashes. ([clip](media/clips/glimmer-after-round-1.mp4))*
 

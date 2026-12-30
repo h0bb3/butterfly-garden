@@ -111,6 +111,6 @@
 - *Missing:* distance on compass dots, a warning before a butterfly leaves, a way to choose the subject, and a live size or quality hint.
 
 **Key screenshots**
-- [meadow-lens-r1-white-butterfly-ignored.jpg](../media/build/meadow-lens-r1-white-butterfly-ignored.jpg): white butterfly ignored, corner bell scored
-- [meadow-lens-r1-swallow-at-44-m.jpg](../media/build/meadow-lens-r1-swallow-at-44-m.jpg): B grade for a swallow I couldn't see at 44 m
-- [meadow-lens-r1-backlit-morpho.jpg](../media/build/meadow-lens-r1-backlit-morpho.jpg): the best moment, the backlit Blue Morpho
+- [meadow-lens-r1-white-butterfly-ignored.jpg](../media/rounds/meadow-lens-r1-white-butterfly-ignored.jpg): white butterfly ignored, corner bell scored
+- [meadow-lens-r1-swallow-at-44-m.jpg](../media/rounds/meadow-lens-r1-swallow-at-44-m.jpg): B grade for a swallow I couldn't see at 44 m
+- [meadow-lens-r1-backlit-morpho.jpg](../media/rounds/meadow-lens-r1-backlit-morpho.jpg): the best moment, the backlit Blue Morpho

@@ -120,7 +120,7 @@ Roll 2 felt fresh because it had new assignments and a new start position. By ro
 
 ## Key screenshots
 1. **Empty mist scored as a Macro Moon-Bell:** `./shots/KEY1-empty-air-moonbell.jpg`
-2. **Morpho locked at S+, then scored as a Moon-Bell:** [meadow-lens-r3-scored-as-moon-bell.jpg](../media/build/meadow-lens-r3-scored-as-moon-bell.jpg) (the frame before the click is [meadow-lens-r3-morpho-locked.jpg](../media/build/meadow-lens-r3-morpho-locked.jpg))
+2. **Morpho locked at S+, then scored as a Moon-Bell:** [meadow-lens-r3-scored-as-moon-bell.jpg](../media/rounds/meadow-lens-r3-scored-as-moon-bell.jpg) (the frame before the click is [meadow-lens-r3-morpho-locked.jpg](../media/rounds/meadow-lens-r3-morpho-locked.jpg))
 3. **"Target Locked: Moon-Bell", poppy scored:** `./shots/KEY3-T-lock-moonbell-scored-poppy.jpg`
 
 The play server on port 9123 is stopped.
