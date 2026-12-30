@@ -65,6 +65,7 @@ Times are Swedish time (CET).
 | 01:27 | Meadow Lens, round 1: the Opus critic would play again at 5 of 10. "It gives top marks for specks": a swallow it could not see, 44 metres away, got a B. Gemini starts on version 2.0. |
 | 01:40 | Kaleidoscope's code review (GPT-6.3 Astra): "15 of 17 dives ended after one frame." The kites, visible at last, could still almost never catch anyone. |
 | 01:41 | Meadow Lens, round 2, a new Opus critic on version 2.0: 5 of 10 again, for new reasons. A patch of empty grass got S+; the critic stalked the sun on the compass, taking it for a butterfly. Version 3.0 follows, and a third critic. |
+| 02:02 | Glimmer, round 1: the Gemini critic plays three nights, solves every language, works out by itself that violet is amber and then blue, and would play again at 5 of 10. It looked at the notebook three quarters of the time, and answered the old firefly from inside the hollow oak. |
 
 ## The pitches
 
@@ -394,6 +395,26 @@ The same score as round 1, for new reasons. Everything the first critic found wa
 - The warm-up warmed nothing. The game runs its rules five thousand times before the first frame so that the browser has optimised them before anyone plays; the first line of `reset()` switched the warm-up off, so all five thousand rounds went to the title screen's camera. Measured: 8.4 kB of garbage per frame in the game's rules, and afterwards none.
 
 **What the Gemini judge saw.** In the jury, the Gemini judge described a kite's miss: "looking up through the stems to see twin white wingtip trails arc past as 'it missed' appeared." The game has never drawn trails behind a kite, and that evening it drew no kite. The builder's best guess, from the code and not from the judge's picture: the meadow's own scent ribbons drifted by in the grass just as the text came. The judge filled in the bird.
+
+### Glimmer (Claude Fable 5.2, the night builder)
+
+**The first whole build, 28 minutes after the verdict.** The jury's fix first: a pair starts talking when you arrive and stands in a ring of light in the grass (the ring is borrowed from Echo Light); the lonely ones' threads of light are faint until you have heard their language; the companions fly low, under your eyes. A wrong answer no longer changes the call, but three wrong and the firefly leaves, so there is something to lose. Points, stars, a best night that is remembered, "one more night" with new languages. And a fourth colour: violet answers as amber would, and then as blue would.
+
+**The code review** (GPT-6.3 Astra): eleven findings, all mended before the critic had finished.
+
+**Round 1.** Critic: Gemini 4 Neon. Three whole nights, at 10 frames per second on the shared GPU. [The whole report](critique/glimmer-r1.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Its three nights |
+|---|---|---|---|---|---|
+| **5** | 7 | 6 | 7 | 4 | 4:14, 3:15 and 2:59, seven of seven each night, one wrong answer in all |
+
+- To a friend: "It's a gorgeous, bite-sized night-meadow puzzle where you fly around eavesdropping on glowing fireflies to crack each colour's secret Morse-code grammar before waking an ancient star under an oak tree."
+- The puzzle works. The critic cracked violet by itself on the first night: "Seeing Amber = invert and Blue = append `—` immediately snapped Violet into place as Amber applied first, then Blue […] notice the colour mix too (warm amber + blue = violet)". On the second night the two rules did not commute, and it bet on the order without visiting the violet pair: "landing it felt great".
+- But it played the notebook and not the meadow: "Roughly 75% at UI frames […] I never actually read flashes off a firefly's body in 3D space, and I answered multiple fireflies and the entire Round 2 Elder finale while staring straight into grass, dirt, a rock, or the inside of the oak trunk". Use of the meadow: 4.
+- The oak is hollow: "You clip straight into the hollow, stretched interior of the oak trunk and can even answer fireflies from inside it."
+- The rings that were to make the pairs findable cannot be seen from where you fly: "At normal flight altitude the tall grass completely obscures the rings". The critic learnt to climb and look down.
+- A fourth night? "Very little that Round 1–3 didn't already give. Rules already started repeating by Night 3".
+- Change first: "Make talking pairs clearly discoverable from flight height and responsive in-world".
 
 *The rounds follow here as they come in.*
 
