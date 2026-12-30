@@ -62,6 +62,7 @@ Times are Swedish time (CET).
 | 00:50 | Gemini has Meadow Lens 1.0 built, 20 minutes after the verdict, with the jury's first fix in it: the camera now checks, against the depth of the picture it actually drew, that the subject can be seen. A Claude Opus critic who has never seen the game starts playing. |
 | 00:57 | Kaleidoscope's first whole build goes to a Gemini critic. On the way the builder finds out why the Opus judge "never saw the danger": the kites have been invisible all evening (see Bloopers). |
 | 00:58 | Glimmer's first whole build goes to a Gemini critic, for three nights. Pairs now start talking when you arrive, and stand in a ring of light borrowed from Echo Light. |
+| 01:20 | Meadow Lens, round 1: the Opus critic would play again at 5 of 10. "It gives top marks for specks": a swallow it could not see, 44 metres away, got a B. Gemini starts on version 2.0. |
 
 ## The pitches
 
@@ -330,6 +331,35 @@ What the jury asked each game to fix first:
 | Glimmer | Make the talking pairs findable: all three judges spent more time looking for a conversation than solving it. Less waiting for a pair to call again. |
 | Meadow Lens | An honest photo judge: score what is in the picture, show what will be scored before the shutter goes, no points for the same subject twice. |
 | Kaleidoscope | Make the danger visible: "I never saw the danger" (Opus). The kite as a shape, a shadow and a cry, and a home marker that is not mistaken for a threat marker. Do not lose your own butterfly in the grass. |
+
+### Meadow Lens (Gemini 4 Neon)
+
+**Version 1.0, 20 minutes after the verdict.** The jury's fix first: the camera's judge now checks the subject against the depth of the picture that was really drawn, shows what it has locked on before the shutter goes, circles the subject on the Polaroid, gives nothing for the same subject twice, and butterflies take fright if you walk up to them.
+
+**Round 1.** Critic: Claude Opus 5.6. Three whole rolls, 36 exposures, at 7 to 18 frames per second on the shared GPU. [The whole report](critique/meadow-lens-r1.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
+|---|---|---|---|---|---|
+| **5** | 6 | 7 | 6 | 8 | 0 critical, 4 major, 8 moderate, 8 minor |
+
+- To a friend: "It's a beautiful butterfly safari with one great camera moment, but it gives top marks for specks."
+- "A swallow at 44 m that I couldn't see got a B (486)."
+- "The intended choice is to creep closer or shoot now. In practice, shooting now nearly always wins." And crouching, the game's way of creeping, "puts the camera below the flowers, so you can't see your target."
+- "I looked mostly at the compass and the lock label, not the meadow. That is the game's biggest loss, because the meadow is gorgeous."
+- The best moment: "holding my breath on the backlit Blue Morpho. The HUD faded, the grid appeared, and I got S+ for 1,448."
+- Was the scoring honest? "No, not 100%."
+
+So the jury's fault was half mended: the judge in the camera no longer rewards what is hidden, but it still rewards what is too small to see.
+
+![A hazy treeline. The Polaroid in the corner says "Barn Swallow · 486 · B"](media/build/meadow-lens-r1-swallow-at-44-m.jpg)
+
+*The critic's picture of a barn swallow, 44 metres away. The swallow is inside the small frame at the lower left, the critic was told. Grade B.*
+
+![A Blue Morpho against the light, with the viewfinder's grid](media/build/meadow-lens-r1-backlit-morpho.jpg)
+
+*And the critic's best moment, the same roll.*
+
+**Version 2.0, after round 1.** What the builder changed: the lock now weighs the centre of the picture and prefers animals to flowers in a corner, and the frame no longer trails behind a moving subject; size in the picture and distance decide the grade, in steps the player can read, and every point is shown in the tags ("1 210 = 1 210"); a swallow at 44 metres does not lock at all; crouching is now at flower height and pays (creeping up and holding your breath both give points), and a perched butterfly counts down before it leaves; the assignments change from roll to roll.
 
 *The rounds follow here as they come in.*
 
