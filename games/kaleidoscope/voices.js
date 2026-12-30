@@ -88,7 +88,7 @@ function wings(sec, rate, shape) {
 // stems and blades brushed aside: many small dry ticks in a breath of air
 function rustle(sec, ticks, body, shape) {
   const b = make(sec), n = b.length;
-  hush(b, 0, sec, body, rnd(1100, 1900), 0.8, u => shape(u));
+  hush(b, 0, sec, body, rnd(2100, 3300), 0.7, u => shape(u));
   for (let i = 0; i < ticks * sec; i++) {
     const u = rand(), t = u * sec * 0.96, f = rnd(1700, 4300), a = shape(u) * Math.pow(rand(), 3) * 1.6, d = rnd(0.003, 0.011) * RATE, o = t * RATE | 0, w = TAU * f * R1, k = Math.exp(-1 / d);
     let e = a;
@@ -106,11 +106,11 @@ function blow(f0, f1, dur, noise) {                // a soft low blow: a thud wi
 // ---- the birds ----
 const BIRDS = {
   lark() {                                         // a skylark high over the meadow: it never seems to breathe
-    const b = make(8); let t = 0.1;
-    while (t < 7.6) {
+    const b = make(4); let t = 0.1;
+    while (t < 3.6) {
       const syl = [], n = int(1, 4), rep = int(2, 6);
       for (let i = 0; i < n; i++) { const f = rnd(2700, 5600); syl.push([f, f * rnd(0.72, 1.35), rnd(0.03, 0.085), rnd(0.35, 1)]); }
-      for (let r = 0; r < rep && t < 7.6; r++) for (const [f0, f1, d, a] of syl) { whistle(b, t, f0, f1, d, a * Math.min(1, t, (8 - t) * 2), { at: 0.3, br: 0.02 }); t += d + rnd(0.006, 0.02); }
+      for (let r = 0; r < rep && t < 3.6; r++) for (const [f0, f1, d, a] of syl) { whistle(b, t, f0, f1, d, a * Math.min(1, t * 2, 4 - t), { at: 0.3, br: 0.02 }); t += d + rnd(0.006, 0.02); }
       t += rnd(0.01, 0.06);
     }
     return b;
@@ -160,10 +160,10 @@ const BIRDS = {
     return b;
   },
   owl() {                                          // a tawny owl, when the light has gone
-    const b = make(4.4), f = rnd(760, 830), o = { h2: 0.12, h3: 0.04, br: 0.12 };
+    const b = make(4.4), f = rnd(520, 560), o = { h2: 0.12, h3: 0.04, br: 0.12 };
     whistle(b, 0.05, f * 0.96, f, 0.75, 0.9, { ...o, at: 0.3 });
     whistle(b, 2.1, f * 0.95, f * 0.97, 0.14, 0.5, o); whistle(b, 2.36, f * 0.97, f * 0.97, 0.12, 0.5, o);
-    whistle(b, 2.6, f, f * 0.93, 1.5, 1, { ...o, vd: 0.02, vr: 13, at: 0.12, re: 0.7 });
+    whistle(b, 2.6, f, f * 0.93, 1.5, 1, { ...o, vd: 0.012, vr: 5.5, at: 0.12, re: 0.7 });
     return b;
   },
   alarm() {                                        // what small birds call when a bird of prey is over them: thin, high, from nowhere
@@ -195,10 +195,8 @@ function whump() {                                 // one slow stroke of big win
 function snap() {                                  // it has one: dry, close, and over at once
   const b = make(0.3); hush(b, 0, 0.03, 1.6, 2300, 1.4, fall(4)); hush(b, 0.028, 0.05, 1.1, 1300, 1.6, fall(5)); const t = blow(210, 60, 0.22, 0); for (let i = 0; i < t.length; i++) b[i] += t[i] * 0.55; return b;
 }
-function sigh() {                                  // it goes: the air it leaves behind, sinking
-  const b = make(1.3); let lp = 0, bp = 0; const n = b.length;
-  for (let i = 0; i < n; i++) { const u = i / n, k = TAU * (1150 - 700 * Math.sqrt(u)) * R1; lp += k * bp; bp += k * (rand() * 2 - 1 - lp - 0.28 * bp); b[i] = bp * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.45)), 2); }
-  return b;
+function leave() {                                 // it goes: two soft notes, sinking, from farther and farther away
+  const b = make(1.5), f = rnd(1600, 1760); whistle(b, 0.02, f, f * 0.86, 0.5, 1, { at: 0.25, re: 0.6, h2: 0.05, h3: 0, br: 0.05 }); whistle(b, 0.62, f * 0.84, f * 0.7, 0.75, 0.6, { at: 0.25, re: 0.7, h2: 0.04, h3: 0, br: 0.05, vd: 0.008, vr: 5 }); return b;
 }
 
 // ---- small life ----
@@ -282,8 +280,8 @@ export function* makeVoices() {
     for (let i = 0; i < n; i++) { const w = some[i % 9], o = rand() * w.length | 0; for (let j = 0; j < b.length; j++) b[j] += w[(j + o) % w.length]; }
     yield ['swarm', loud(round(b, 0.6), 0.6)];
   }
-  for (let i = 0; i < 8; i++) yield ['rustle', loud(rustle(rnd(0.22, 0.55), rnd(260, 700), 0.35, swell(rnd(0.45, 0.9))), 0.7)];
-  yield ['brush', loud(round(rustle(4.5, 420, 0.4, u => 0.6 + 0.4 * Math.sin(u * 40) * Math.sin(u * 23)), 0.5), 0.6)];
+  for (let i = 0; i < 8; i++) yield ['rustle', loud(rustle(rnd(0.26, 0.6), rnd(110, 260), 1.1, swell(rnd(0.45, 0.9))), 0.7)];
+  yield ['brush', loud(round(rustle(4.5, 160, 1.1, u => 0.6 + 0.4 * Math.sin(u * 40) * Math.sin(u * 23)), 0.5), 0.6)];
   for (let i = 0; i < 3; i++) {
     const b = make(0.9), t = blow(rnd(150, 190), rnd(42, 52), 0.34, 0.8), w = wings(0.8, rnd(19, 25), fall(3.5));
     b.set(t); for (let j = 0; j < w.length; j++) b[j + 1200] += w[j] * 1.3;
@@ -294,7 +292,7 @@ export function* makeVoices() {
   for (let i = 0; i < 4; i++) yield ['mew', loud(mew(i), 0.7)];
   for (let i = 0; i < 3; i++) yield ['whump', loud(whump(), 0.7)];
   yield ['snap', loud(snap(), 0.8)];
-  for (let i = 0; i < 3; i++) yield ['sigh', loud(sigh(), 0.7)];
+  for (let i = 0; i < 3; i++) yield ['leave', loud(leave(), 0.7)];
   for (const [name, n] of [['lark', 3], ['blackbird', 6], ['tit', 3], ['chiff', 3], ['hammer', 3], ['cuckoo', 2], ['pigeon', 2], ['nightingale', 5], ['owl', 2], ['alarm', 3]]) for (let i = 0; i < n; i++) yield [name, loud(BIRDS[name](), 0.7)];
   for (let i = 0; i < 4; i++) yield ['hopper', loud(hopper(), 0.6)];
   for (let i = 0; i < 4; i++) yield ['cricket', loud(cricket([4420, 4710, 4150, 4930][i]), 0.6)];

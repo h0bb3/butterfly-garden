@@ -26,8 +26,8 @@ const THEME = [[0, 0], [2, 0.2], [4, 0.4], [3, 0.7], [5, 0.9], [7, 1.25]];      
 const VOICES = [1, 2, 3, 5, 7, 10, 13, 17, 22, 28];      // the swarm's chord: so many followers bring in each voice
 // The singers: sound, where it sits (x, y, z), how loud, seconds between songs (least, most), and when it sings: 1 by day, 2 at dusk, 4 in the dark
 const SINGERS = [
-  ['lark', 20, 45, -30, 0.5, 9, 22, 1], ['blackbird', 3, 9, -3, 0.62, 7, 17, 3], ['tit', -30, 7, -48, 0.42, 10, 26, 1], ['chiff', -80, 9, 40, 0.5, 14, 34, 1],
-  ['hammer', 62, 3, 34, 0.5, 11, 26, 1], ['cuckoo', 30, 12, -140, 0.95, 38, 75, 1], ['pigeon', -60, 12, -110, 0.8, 24, 55, 3], ['nightingale', -48, 4, 30, 0.5, 9, 20, 2],
+  ['lark', 20, 45, -30, 0.5, 18, 40, 1], ['blackbird', 3, 9, -3, 0.62, 12, 26, 3], ['tit', -30, 7, -48, 0.42, 18, 42, 1], ['chiff', -80, 9, 40, 0.5, 24, 55, 1],
+  ['hammer', 62, 3, 34, 0.5, 20, 46, 1], ['cuckoo', 30, 12, -140, 0.95, 38, 75, 1], ['pigeon', -60, 12, -110, 0.8, 24, 55, 3], ['nightingale', -48, 4, 30, 0.5, 9, 20, 2],
   ['owl', -20, 14, 120, 1, 16, 34, 4],
 ];
 
@@ -116,7 +116,7 @@ export function createSoundscape() {
     // one's own flight: the rush of air, and the wings
     N.rushF = filt('bandpass', 600, 0.6); N.rush = gain(0); loop('air', 1, N.rushF, 1.1); N.rushF.connect(N.rush).connect(N.near);
     const wf = filt('lowpass', 1000, 0.5); N.wing = gain(0); N.wingS = loop('wing', 0, wf); wf.connect(N.wing).connect(N.near);
-    N.brush = gain(0); const bf = filt('lowpass', 3000, 0.5); loop('brush', 0, bf, 1.05); bf.connect(N.brush).connect(N.near);
+    N.brush = gain(0); const bf = filt('highpass', 1500, 0.5); loop('brush', 0, bf, 1.05); bf.connect(N.brush).connect(N.near);
     // the swarm: the wings of a few and of many, and its chord. Each voice flickers at its own pace, as wings do.
     N.few = gain(0); N.many = gain(0); const sf = filt('lowpass', 1300, 0.5); loop('swarm', 0, N.few); loop('swarm', 1, N.many); N.few.connect(sf); N.many.connect(sf); sf.connect(N.near);
     N.voices = VOICES.map((_, i) => {
@@ -136,7 +136,7 @@ export function createSoundscape() {
     // night: four crickets, each somewhere
     N.crick = gain(0); N.crick.connect(N.world);
     chord(0, true);
-    for (let i = 5; i < 10; i++) T[i] = rnd(1, 5);   // (not everything at once in the first moment)
+    for (let i = 5; i < 10; i++) T[i] = rnd(1, 5); T[7] = rnd(14, 34);   // (not everything at once in the first moment)
     N.master.gain.setTargetAtTime(level(), 0, 0.8);
   }
   // (the convolver takes only an impulse of the context's own rate)
@@ -196,10 +196,10 @@ export function createSoundscape() {
     // one's own flight
     const s = Math.min(1, v / 16);
     to(N.rush.gain, 0.15 * s * s * (1 - 0.7 * under) + (I[10] && !under ? 0.04 : 0), t, 0.1); to(N.rushF.frequency, 260 + 700 * s * s, t, 0.1);
-    to(N.wing.gain, flown ? 0.12 * I[9] * (1 - 0.4 * under) : 0, t, 0.05); to(N.wingS.playbackRate, 0.85 + 0.025 * v + 0.05 * Math.sin(t * 0.9), t, 0.1);
-    to(N.brush.gain, under * Math.min(0.2, 0.02 + 0.024 * v), t, 0.08);
+    to(N.wing.gain, flown ? 0.1 * I[9] * (1 - 0.85 * under) : 0, t, 0.05); to(N.wingS.playbackRate, 0.85 + 0.025 * v + 0.05 * Math.sin(t * 0.9), t, 0.1);
+    to(N.brush.gain, under * Math.min(0.16, Math.max(0, 0.02 * v - 0.02)), t, 0.08);
     // the swarm
-    to(N.few.gain, 0.06 * Math.min(1, nf / 4) * (1 - 0.6 * under), t, 0.25); to(N.many.gain, 0.1 * Math.min(1, Math.max(0, nf - 5) / 22) * (1 - 0.6 * under), t, 0.3);
+    to(N.few.gain, 0.042 * Math.min(1, nf / 4) * (1 - 0.85 * under), t, 0.25); to(N.many.gain, 0.075 * Math.min(1, Math.max(0, nf - 5) / 22) * (1 - 0.85 * under), t, 0.3);
     for (let i = 0; i < VOICES.length; i++) to(N.voices[i].g, nf >= VOICES[i] ? 0.034 * Math.pow(0.93, i) * (1 - 0.45 * dread) * (1 - 0.35 * under) : 0, t, nf >= VOICES[i] ? 0.4 : 0.12);
     const oak = hear(6.5, 5.2, 3);
     to(N.home.gain, (flown ? (nf > 0 ? 0.15 : 0.05) * far(oak.dist, 14) * (1 + 0.18 * Math.min(5, I[2] / 9)) * (1 - 0.5 * dread) : 0.03) + 0.2 * T[10], t, 0.4); to(N.homeP.pan, oak.pan, t); to(N.homeF.frequency, 480 + 260 * Math.min(5, I[2] / 9) + 1300 * T[10], t, 0.4);
@@ -226,14 +226,14 @@ export function createSoundscape() {
       const [name, x, y, z, g, a, b, when] = SINGERS[i], part = night < 0.18 ? 1 : night < 0.75 ? 2 : 4;
       NEXT[i] = t + rnd(a, b);
       if (!(when & part) || dread > 0.1 || (st === 2 && name !== 'owl')) continue;          // (at night only the owl)
-      if (t < songs && name !== 'lark') { NEXT[i] = t + rnd(1, 5); continue; }       // two at a time are a morning; five are a noise
+      if (t < songs && name !== 'lark') { NEXT[i] = t + rnd(3, 9); continue; }       // one, then a silence, then another: without the silences it was a clockwork
       const wander = name === 'lark' ? t * 0.03 : 0, h = hear(x * Math.cos(wander) - z * Math.sin(wander) + rnd(-6, 6), x * Math.sin(wander) + z * Math.cos(wander) + rnd(-6, 6), y);
       play(name, t + 0.03, { g: g * 0.62 * (name === 'owl' ? 1.7 : 1 - 0.85 * night) * far(h.dist, 34) * (1 - 0.25 * h.back), pan: h.pan, lp: dull(h.dist) * (1 - 0.35 * h.back), rv: 0.5 + h.dist / 90, to: N.birds });
-      songs = t + rnd(1.2, 3.5);
+      songs = t + rnd(3.5, 7);
     }
     if (t >= T[6]) { T[6] = t + rnd(1.5, 6); if (night < 0.55 && low > 0.4 && dread < 0.3) play('hopper', t + 0.02, { g: 0.03 * low, pan: rnd(-0.9, 0.9), rate: rnd(0.9, 1.1), to: N.world }); }
     if (t >= T[5]) { T[5] = t + (I[11] > 0.5 ? rnd(1.6, 4) : rnd(8, 20)); if (night < 0.5 && low > 0.3) { const p = rnd(-0.9, 0.9); play('bee', t + 0.02, { g: I[11] > 0.5 ? 0.2 : 0.1, pan: p, rate: rnd(0.9, 1.15), rv: 0.1, to: N.world }); } }
-    if (t >= T[9]) { T[9] = t + rnd(0.6, 1.2); if (night > 0.12) play('cricket', t + 0.02, { g: 0.21 * Math.sqrt(night) * rnd(0.4, 1), pan: rnd(-0.95, 0.95), lp: rnd(4500, 7000), rv: 0.2, to: N.world }); }
+    if (t >= T[9]) { T[9] = t + rnd(1, 2.2); if (night > 0.12) play('cricket', t + 0.02, { g: 0.1 * Math.sqrt(night) * rnd(0.4, 1), pan: rnd(-0.95, 0.95), lp: rnd(4500, 7000), rv: 0.2, to: N.world }); }
     if (t >= T[7]) { T[7] = t + rnd(24, 48); if (flown && !threat && t > 4 && night < 0.8) play('mew', t + 0.02, { g: 0.08 * far(kd, 25), rate: rnd(0.8, 0.9), pan: kp, lp: dull(kd), rv: 1.1, to: N.world }); }       // a kite far off: they are there
     // stems against the wings, down in the grass: the faster, the more
     if (under > 0.5 && t >= T[4]) { play('rustle', t + 0.01, { lp: 4200, g: Math.min(0.2, 0.05 + 0.017 * v), pan: rnd(-0.8, 0.8), rate: rnd(0.8, 1.25) }); T[4] = t + rnd(0.6, 1.5) / Math.max(0.8, v * 0.55); }
@@ -261,7 +261,7 @@ export function createSoundscape() {
     const sideK = () => { const h = hear(I[16], I[18], I[17]); return { pan: h.pan, d: h.dist }; };
     if (code === 1) {                             // one more follows: the next note of a phrase, higher the more they are
       if (t - lastWake > 5 || step > 3) { let p = PHRASES[Math.random() * PHRASES.length | 0]; if (p === phrase) p = PHRASES[(PHRASES.indexOf(p) + 1) % PHRASES.length]; phrase = p; step = 0; const m = ['kalimba', 'harp', 'glass'].filter(x => x !== timbre); timbre = m[Math.random() * m.length | 0]; }
-      lastWake = t; base = Math.min(4, a / 5 | 0);
+      lastWake = t; base = Math.min(3, a / 5 | 0);
       if (t < T[20]) t = T[20]; T[20] = t + 0.09;      // (a whole cluster wakes in one frame: one note after the other)
       T[18] = t - T[19] < 0.6 ? Math.min(6, T[18] + 1) : 0; T[19] = t;         // (many at once: each softer, and the high ones rounder)
       const many = 1 / Math.sqrt(1 + 0.5 * T[18]), lp = a > 8 ? 5200 : 9000; duck(N.worldD, 0.7, t, 0.3);
@@ -296,18 +296,18 @@ export function createSoundscape() {
     } else if (code === 4) {                      // a kite marks them: one small bird's alarm, then its own call from where it is; called just now, it calls short and low
       const k = sideK(), again = t - T[17] < 16 && T[17] > 0; T[17] = t; T[16] = 0;
       play('alarm', t, { g: 0.07, pan: rnd(-0.7, 0.7), lp: 7600, rv: 0.7 });
-      play('mew', t + 0.32, { rate: again ? rnd(0.8, 0.9) : rnd(0.92, 1.1), g: (again ? 0.6 : 1) * (0.24 + 0.24 * far(k.d, 25)), pan: k.pan, lp: Math.min(2900, dull(k.d * 0.5)), rv: 1.3, cut: again ? 0.8 : 0 });
+      play('mew', t + 0.32, { rate: again ? rnd(0.8, 0.9) : rnd(0.92, 1.1), g: (again ? 0.45 : 1) * (0.18 + 0.18 * far(k.d, 25)), pan: k.pan, lp: Math.min(2700, dull(k.d * 0.5)), rv: 2, cut: again ? 0.8 : 0 });
     } else if (code === 11) { T[16] = 0; T[17] = Math.max(T[17], t); duck(N.worldD, 0.45, t, 1.2); }        // it hangs over them: tick() beats its wings
     else if (code === 5) {                        // it dives
       const k = sideK(); duck(N.musicD, 0.55, t, 0.5); play('mew', t, { g: 0.26, rate: 1.12, pan: k.pan, lp: 3200, rv: 0.7, cut: 0.6 }); play('thud', t, { g: 0.42, rate: 0.7 });
     } else if (code === 6) {                      // it took one, and others fled: all is still for a breath, but for a snap and two hollow notes that rub
       T[1] = 0.4; T[15] = t + 1.35; duck(N.musicD, 0.1, t, 1.1); duck(N.worldD, 0.2, t, 1.1); to(N.stoop.gain, 0, t, 0.03);
       play('snap', t, { g: 1, spread: 0.3 }); play('strike', t + 0.02, { g: 0.6, lp: 2200 });
-      for (const [k, w, g] of [[1, 0.24, 0.5], [-5, 0.25, 0.24], [0, 0.7, 0.54], [-6, 0.71, 0.32]]) play('wood', t + w, { g, rate: hz(k - 5), pan: 0.15 * (w - 0.5), rv: 0.7, spread: 0 });
+      for (const [k, w, g] of [[1, 0.24, 0.5], [-5, 0.25, 0.24], [0, 0.7, 0.54], [-6, 0.71, 0.32]]) play('wood', t + w, { g, rate: hz(k + 5), pan: 0.15 * (w - 0.5), rv: 0.7, spread: 0 });
       for (let i = 0; i < Math.min(4, a); i++) play('flutter', t + 0.08 + i * rnd(0.06, 0.12), { g: 0.4, pan: rnd(-0.9, 0.9), rate: rnd(1.2, 1.5), rv: 0.3 });
-    } else if (code === 7 || code === 8) {        // it lost them, or missed: two strokes of its wings, farther and farther, the air behind it sinks, and the oak hums
+    } else if (code === 7 || code === 8) {        // it lost them, or missed: two strokes of its wings, two soft notes from far off, and the oak hums
       const k = sideK(); if (code === 8) play('rustle', t, { g: 0.2, lp: 3000, rate: 0.7, rv: 0.2 });
-      for (let i = 0; i < 3; i++) play('whump', t + 0.05 + 0.34 * i, { g: 0.34 * Math.pow(0.5, i), rate: 1.25, pan: k.pan * (0.6 + 0.2 * i), lp: 900 - 200 * i, rv: 0.5 }); play('sigh', t + 0.1, { g: 0.2, pan: k.pan, lp: 1500, rv: 0.9 }); T[10] = Math.max(T[10], 0.35);
+      for (let i = 0; i < 2; i++) play('whump', t + 0.05 + 0.4 * i, { g: 0.2 - 0.1 * i, pan: k.pan * 0.6, rv: 0.4 }); play('leave', t + 0.15, { g: 0.1, pan: k.pan, lp: 2200, rv: 1.8 }); T[10] = Math.max(T[10], 0.35);
     } else if (code === 10) {                     // nectar: two dewdrops, of the chord, and a bee
       const k = 1 + (Math.random() * 3 | 0), w = rnd(0.13, 0.19); duck(N.worldD, 0.6, t, 0.5);
       play('drop', t, { g: 0.4, rate: rung(k), pan: 0.15, rv: 0.5, spread: 0.2 }); play('drop', t + w, { g: 0.46, rate: rung(k + 1 + (Math.random() * 2 | 0)), pan: -0.15, rv: 0.6, spread: 0.2 });
