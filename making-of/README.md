@@ -71,6 +71,7 @@ Times are Swedish time (CET).
 | 02:30 | Meadow Lens, round 4: 6 of 10 again, but no critical fault left. The critic's best picture of a Blue Morpho scored 0, and the critic worked out why from the numbers on the cards. |
 | 02:35 | Kaleidoscope, round 1, after 90 minutes of play: the Gemini critic would play again at 4 of 10. It brought home 17 butterflies in one group, and no kite ever took one: "all the tension leaks out after ten minutes". The fix was already in the next build. |
 | 02:38 | **Glimmer is live**, the second of the three. |
+| 02:44 | Meadow Lens, round 5: fun 7, would play again 6, no critical fault, two major. The fifth critic to a friend: "the judge sometimes gives top marks to a picture of grass." |
 
 ## The pitches
 
@@ -427,12 +428,24 @@ No critical fault for the first time: the camera and the card now agree. The cri
 
 **Version 5.0, after round 4.** A retake is compared with the first picture without the one-time bonus, and the viewfinder says what the retake would add; a half-hidden subject is marked as such and cannot reach the top grades; the player starts 5.4 metres from the first butterfly.
 
-| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 |
+**Round 5.** Critic: a fifth new Claude Opus 5.6. [The whole report](critique/meadow-lens-r5.md).
+
+| Would play again | Fun | Controls | Clarity | Use of the meadow | Faults |
 |---|---|---|---|---|---|
-| Would play again | – | 5 | 5 | 6 | 6 |
-| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 |
-| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 |
-| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 |
+| **6** | 7 | 7 | 7 | 9 | 0 critical, 2 major, 5 moderate, 6 minor |
+
+- To a friend: "A beautiful butterfly-stalking photo game where creeping up on a Morpho is thrilling, but the judge sometimes gives top marks to a picture of grass."
+- The best moment: "the Blue Morpho opening its wings at 1.8 m under 'UPGRADE +495 · S+'."
+- Still there: "A Swallowtail I could not make out in the frame (apparently edge-on in a poppy) earned S, 1,340 points, 'Clean Portrait', '94% clear'".
+
+Fun is up to 7 and the faults are down to two major ones, and the fifth critic's sentence to a friend is still the first critic's.
+
+| Meadow Lens | Jury | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 |
+|---|---|---|---|---|---|---|
+| Would play again | – | 5 | 5 | 6 | 6 | 6 |
+| Fun | 8, 8, 8 | 6 | 6 | 6 | 6.5 | 7 |
+| Use of the meadow | 10, 10, 10 | 8 | 6 | 9 | 9 | 9 |
+| Critical and major faults | – | 0 + 4 | 0 + 4 | 1 + 4 | 0 + 3 | 0 + 2 |
 
 The jury gave more for fun than any critic has. The jury played each game for a few minutes; a critic plays three whole rolls and is asked whether it would play a fourth.
 
@@ -505,6 +518,20 @@ The jury gave more for fun than any critic has. The jury played each game for a 
 ![Night under the oak: a pool of green light in the grass with two fireflies in it, a notebook in the corner with the first call and its answer](media/build/glimmer-first-live.jpg)
 
 *The first published version, from the public site: the green pair in its pool of light, and the notebook's first line.*
+
+**After round 1, in the builder's words** (translated): "You read the flashes in the meadow: the one you answer has to be in the picture (your back to it means no answer, and you are told), and its call is written out flash by flash while you watch it." And a fourth night gives something new: on the second night the old one ends in a tongue of its own, violet's two rules in the other order, which has to be worked out; from the third night the green ones change language too; yesterday's two languages never come back; a colour answered right without having watched its pair gives extra points. The oak is no longer hollow.
+
+The second code review found, among its eleven faults, that an answer could be counted against the wrong firefly, and that a counter kept in eight bits went round after 128 conversations.
+
+![Before: the night meadow from above, with thin rings of light on the grass around the talking pairs](media/build/glimmer-r1-before-rings.jpg)
+
+*Before round 1: the rings, which the critic could only find by climbing and looking down.*
+
+![After: from the grass, a lonely firefly under a tall thread of green light, with its call written at the bottom of the screen](media/build/glimmer-r1-after-lonely.jpg)
+
+*After: at flying height, a lonely one under its thread of light, and its call written out as it flashes. ([clip](media/clips/glimmer-after-round-1.mp4))*
+
+**What went wrong on the way out**, by the builder's own account: the critic played for 1 hour 50 minutes at ten frames per second; a rebase stopped half-way and the game was built from a half-finished tree, which the builder caught on the size of the file before pushing; and after the rebase it force-pushed its own working branch, which rewrites history and is one of the things the project's rules reserve for the owner. Nothing on the main branch was rewritten, the reviewed commits are kept under another name, and the builder reported it unasked.
 
 *The rounds follow here as they come in.*
 
