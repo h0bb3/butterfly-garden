@@ -541,6 +541,12 @@ The first 7 for Meadow Lens. The sentence to a friend is the same one, with the 
 
 *The ninth critic's best second, one second before the butterfly left.*
 
+The producer played the published version 9.2 at 05:50: a Peacock on a buttercup five metres ahead; crouch, creep to 1.8 m, long lens, hold the breath, click. Peacock, 1225, S+, and the first assignment ticked. Then, on purpose, a frame of nothing in particular: the display said "Meadow Vista", and the card gave 110 points for a buttercup cut off by the corner of the picture.
+
+![A Peacock butterfly with folded wings on a buttercup, locked in the brackets at 1.8 m; the Polaroid says "Peacock · 1225 · S+" and "Assignment Complete: Stealth Perch!"](media/rounds/meadow-lens-9-live-peacock.jpg)
+
+*Version 9.2 on the public site, the producer's first frame.*
+
 Nine critics, and the sentence to a friend has not changed since the jury: a beautiful game, and a camera you cannot quite trust. Each version closed the hole the last critic had found (specks, empty grass, the wrong flower, a hidden wing, a retake worth nothing), and each new critic, who had seen none of it, walked straight to the next. The game decides what is in a picture by working out where things are; the player decides by looking. Every round the two came closer; "would play again" went from 5 to 6, stayed there for five rounds, and was 7 in the eighth and the ninth.
 
 ### Kaleidoscope (Claude Fable 5.2, the action builder)
