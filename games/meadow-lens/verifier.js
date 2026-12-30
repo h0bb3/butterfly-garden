@@ -210,7 +210,12 @@ export async function createVerifier(ctx) {
           s.name = FLOWER_NAMES[sp];
           s.speciesKey = FLOWER_NAMES[sp];
           s.basePts = FLOWER_PTS[sp];
-          s.diam = FLOWER_DIAMS[sp];
+          // Recover exact real plant diameter (incl. size variation & near-eye ducking) from GPU pxDiam for HUD/capture parity!
+          const pxD = arr[o + 6];
+          const cw = ctx.G[3] * nx + ctx.G[7] * ny + ctx.G[11] * nz + ctx.G[15];
+          const tanH = Math.max(ctx.G[111], 1e-4);
+          const rawD = (pxD > 1 && cw > 0.12) ? (pxD / 900) * (2 * cw * tanH) : FLOWER_DIAMS[sp];
+          s.diam = Math.max(FLOWER_DIAMS[sp] * 0.45, Math.min(FLOWER_DIAMS[sp] * 1.22, rawD));
           s.id = `fl_${sp}_${uid}`;
         } else {
           s.state = 0;
@@ -287,16 +292,16 @@ export async function createVerifier(ctx) {
       return true;
     },
     async readCapture() {
-      if (!captureBusy) return subjects;
+      if (!captureBusy) throw new Error('No pending capture');
       try {
         await captureBuf.mapAsync(GPUMapMode.READ);
         applyInto(captureSubjects, new Float32Array(captureBuf.getMappedRange()), ctx.time, false);
         captureBuf.unmap();
         captureBusy = false;
         return captureSubjects;
-      } catch (_) {
+      } catch (e) {
         captureBusy = false;
-        return subjects;
+        throw e;
       }
     },
     async verifyNow(encOptional) {

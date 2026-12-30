@@ -3,8 +3,8 @@
 // Matches lens_fauna.wgsl extended perch schedule (11..19s perched) AND flowers.wgsl near-eye ducking 1-to-1!
 // Checks BOTH front occlusion AND rendered wing-slab pixel presence so edge-on/hidden butterflies never score S/S+!
 // Slots 0..93: living fauna; 94: Ancient Oak; 95..102: 8 Moon-Bell compass beacons;
-// Slots 103..126: 12 forward cells x 2 distinct real flower species per cell (so T-cycling never loses a neighbor!);
-// Slot 127: telephoto deep-ray real flower probe (5.5..10.5m) for distant Foxgloves/Moon-Bells at 105-180mm!
+// Slots 103..126: 12 ray-marched cells (6 gap-free center-ray + 6 zoom-scaled flanks) x 2 distinct flower species/cell;
+// Slot 127: dedicated 3x3 foreground reticle super-probe (0.35..5.2m) for close Poppies & arching Moon-Bells!
 #include "common.inc.wgsl"
 #include "fauna.inc.wgsl"
 
@@ -241,12 +241,20 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
 
   let cellIdx = k >> 1u;
   let pickSecond = (k & 1u) == 1u;
-  let di = i32(cellIdx % 4u);        // 0, 1, 2, 3 depth bands along fwd2
-  let li = i32(cellIdx / 4u) - 1;    // -1, 0, +1 lateral lanes along right2
-  // Scale ray depth dynamically with telephoto zoom so 180mm reaches 10.5m and 28mm covers 0..6m cleanly at ANY heading!
-  let zoomStep = clamp(0.22 / max(G.camFwd.w, 0.06), 1.0, 2.25);
-  let distAlong = (0.35 + f32(di) * zoomStep) * CELL;
-  let latOff = f32(li) * CELL * (0.85 + 0.35 * f32(di));
+  var distAlong = 0.0;
+  var latOff = 0.0;
+  if (cellIdx < 6u) {
+    // 6 consecutive center-ray cells spaced 0.90*CELL (1.8m < 2.0m CELL): ZERO gaps from 0.35m to 10.6m at ANY zoom/angle!
+    distAlong = (0.40 + f32(cellIdx) * 0.90) * CELL;
+  } else {
+    // 6 lateral flank cells (3 depths x left/right) scaled tightly to current FOV frustum!
+    let fi = cellIdx - 6u;
+    let di = fi >> 1u;
+    let side = select(-1.0, 1.0, (fi & 1u) == 1u);
+    distAlong = (0.70 + f32(di) * 1.40) * CELL;
+    let fovLat = clamp(G.camFwd.w * 3.8 * (1.0 + 0.55 * f32(di)), 0.72, 1.75);
+    latOff = side * CELL * fovLat;
+  }
   let sampleXZ = G.camPos.xz + fwd2 * distAlong + right2 * latOff;
   let tc = vec2i(floor((sampleXZ + HALFW) / CELL));
   if (tc.x < 1 || tc.y < 1 || tc.x >= i32(NC) - 1 || tc.y >= i32(NC) - 1) { return res0; }
@@ -291,7 +299,9 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     let i = idx - 40u;
     let h = rnd3(i * 733u + 19u);
     let hv = vHover(i * 53u + 3u, vec2f(cos(h.x * TAU), sin(h.x * TAU)) * (24.0 + 28.0 * h.y), 22.0, 3.0 + 1.5 * h.z, 0.6, vec2f(0.5, 2.0), t);
-    p = hv.xyz; state = hv.w; diam = 0.095;
+    // Exact match to lens_fauna.wgsl dragon() wobble offset!
+    p = hv.xyz + 0.015 * vec3f(sin(t * 5.0 + h.x * 30.0), sin(t * 7.0 + h.y * 30.0), cos(t * 6.0 + h.z * 30.0));
+    state = hv.w; diam = 0.095;
   } else if (idx < 70u) {
     let i = idx - 48u;
     p = vBirdP(i, t);
@@ -301,7 +311,10 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     let i = (idx - 70u) * 5u;
     let h = rnd3(i * 389u + 5u);
     let hv = vHover(i * 31u + 7u, vBeeHome(i / 5u) + (h.xy - 0.5) * 1.5, 2.6, 1.6 + 1.6 * h.z, 0.3, vec2f(0.03, 0.2), t);
-    p = hv.xyz; state = f32(i % 3u == 2u); diam = 0.046;
+    // Exact match to lens_fauna.wgsl bee() dash hop + wobble offset!
+    let m = sin(PI * hv.w);
+    p = hv.xyz + vec3f(0.0, 0.1 * m, 0.0) + 0.012 * vec3f(sin(t * 9.0 + h.x * 30.0), sin(t * 13.0 + h.y * 30.0), cos(t * 11.0 + h.z * 30.0));
+    state = f32(i % 3u == 2u); diam = 0.046;
   } else if (idx < 103u) {
     let st = STATIC_PTS[idx - 94u];
     p = st.xyz; diam = st.w; state = 1.0;
@@ -343,7 +356,7 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
   let near = 0.04;
   let frontBias = select(0.75, 0.55, idx >= 95u);
   let frontDist = max(dist - diam * frontBias, 0.05);
-  let backDist = dist + diam * 1.35;
+  let backDist = dist + diam * select(1.35, 0.90, idx < 40u);
   let frontZ = (near / frontDist) * select(1.015, 1.22, idx == 94u);
   let backZ = (near / backDist) * 0.985;
   let cx = sx * W; let cy = sy * H;
@@ -376,9 +389,10 @@ fn findLocalRealFlower(k: u32) -> LocalFlower {
     // Centered butterfly wings reliably hit depth slab; unobstructed wings hit 1.0, truly edge-on slivers drop to Partly Hidden!
     let presence = smoothstep(0.03, 0.16, hitFrac);
     visFrac = clearFrac * mix(0.52, 1.0, presence);
-  } else if (idx < 94u) {
-    // Flying swallows, kites, dragonflies, bees MUST have actual rendered pixels in the slab (blocks empty-cloud bird scores!)
-    let presence = smoothstep(0.0, 0.08, hitFrac);
+  } else if (idx >= 48u && idx < 70u) {
+    // Solid-winged birds (Swallows & Kites) MUST have rendered pixels inside their depth slab (blocks empty-sky bird scores!).
+    // Dragonflies & Bees have transparent wings (no depth write) and 1.7-3.6mm needle bodies, so they use clearFrac directly.
+    let presence = smoothstep(0.0, 0.05, hitFrac);
     visFrac = clearFrac * mix(0.18, 1.0, presence);
   }
   OUT[idx * 2u + 1u] = vec4f(sx, sy, pxDiam, visFrac);

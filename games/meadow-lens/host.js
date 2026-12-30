@@ -246,7 +246,7 @@ export async function startLensHost(factories, createGame) {
   }
 
   const cmds = [null];
-  function frame(full) {
+  function frame(full, doCapture = false) {
     queue.writeBuffer(gBuf, 0, G);
     post.upload();
     const enc = device.createCommandEncoder();
@@ -259,7 +259,7 @@ export async function startLensHost(factories, createGame) {
       for (let i = 0; i < trans.length; i++) trans[i].drawTransparent(pass, ctx);
       pass.end();
       for (let i = 0; i < vols.length; i++) vols[i].volumetric(enc, ctx);
-      if (ctx.captureNext && ctx.verifier) ctx.verifier.encodeCapture(enc);
+      if (doCapture && ctx.verifier) ctx.verifier.encodeCapture(enc);
       post.run(enc, context.getCurrentTexture().createView(), null);
     }
     cmds[0] = enc.finish();
@@ -339,8 +339,9 @@ export async function startLensHost(factories, createGame) {
     ctx.time += ctx.dt;
     game.tick(rdt);
     prepare();
-    frame(true);
-    if (ctx.captureNext) {
+    const doCap = !!ctx.captureNext;
+    frame(true, doCap);
+    if (doCap) {
       const cb = ctx.captureNext;
       ctx.captureNext = null;
       cb(canvas);

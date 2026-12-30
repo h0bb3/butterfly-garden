@@ -361,6 +361,8 @@ export async function createMeadowLensGame(ctx) {
 
   function resetRoll() {
     if (journalTimer) { clearTimeout(journalTimer); journalTimer = 0; }
+    ctx.captureNext = null;
+    snapInFlight = false;
     rollCounter++;
     activeAssignments = pickAssignments(rollCounter);
     shots = [];
@@ -660,6 +662,7 @@ export async function createMeadowLensGame(ctx) {
     const tanH = Math.max(ctx.G[111], 1e-4);
     const dtExtrap = liveReproject ? Math.min(0.14, Math.max(0, ctx.time - verifier.sampleTime)) : 0;
     const activeManualId = snap ? snap.manualTargetId : (manualTargetTimer > 0 ? manualTargetId : null);
+    const activeStickyId = snap ? snap.stickyId : (liveReproject ? liveStickyId : null);
     const candidates = [];
 
     // Match the 16:10 Polaroid photo crop so ultrawide windows NEVER score subjects outside the printed photo,
@@ -697,7 +700,7 @@ export async function createMeadowLensGame(ctx) {
       if (sx < minSX || sx > maxSX || sy < minSY || sy > maxSY) continue;
 
       let minVis = s.kind === 'landmark' ? 0.22 : (s.kind === 'flower' || s.kind === 'moonbell') ? 0.42 : 0.44;
-      if (liveReproject && s.kind !== 'landmark' && s.id !== liveStickyId && s.id !== activeManualId) {
+      if ((liveReproject || snap) && s.kind !== 'landmark' && s.id !== activeStickyId && s.id !== activeManualId) {
         minVis += 0.05;
       }
       if (s.vis < minVis) continue;
@@ -722,11 +725,13 @@ export async function createMeadowLensGame(ctx) {
         Math.hypot(fxN - 0.333, fyN - 0.667), Math.hypot(fxN - 0.667, fyN - 0.667)
       );
       const compThird = dThird < 0.095;
-      const margin = Math.min(fxN, 1 - fxN, fyN, 1 - fyN);
+      const edgeX = Math.min(fxN, 1 - fxN);
+      const edgeY = Math.min(fyN, 1 - fyN);
+      const margin = Math.min(edgeX, edgeY);
       const clipped = margin < 0.075;
 
-      // NEVER let an edge-clipped corner flyby hijack a clean landscape or flower shot!
-      if (clipped && dc > 0.32 && s.id !== activeManualId) continue;
+      // Drop only small flybys grazing an extreme corner (both X and Y edges!); keep genuine edge-clipped subjects lockable!
+      if (edgeX < 0.08 && edgeY < 0.12 && px < 110 && s.id !== activeManualId) continue;
 
       const isFullMacro = s.kind === 'landmark' ? false : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 245 : px >= 200;
       const isMacro = s.kind === 'landmark' ? px >= 270 : (s.kind === 'flower' || s.kind === 'moonbell') ? px >= 165 : px >= 118;
@@ -757,8 +762,9 @@ export async function createMeadowLensGame(ctx) {
       } else if (s.kind === 'landmark') {
         kindBoost = 1.05;
       }
-      const stickyBonus = (liveReproject && s.id === liveStickyId && dc < 0.24) ? 1.45 : 1.0;
-      const heroRank = (0.08 + spotW * 3.8 * bullseye) * sizeW * foreW * kindBoost * (0.45 + 0.55 * s.vis) * stickyBonus;
+      const stickyBonus = ((liveReproject || snap) && s.id === activeStickyId && dc < 0.24) ? 1.45 : 1.0;
+      const clipRank = clipped ? 0.55 : 1.0;
+      const heroRank = (0.08 + spotW * 3.8 * bullseye) * sizeW * foreW * kindBoost * (0.45 + 0.55 * s.vis) * stickyBonus * clipRank;
 
       candidates.push({
         ref: s, id: s.id, name: s.name, kind: s.kind, speciesKey: s.speciesKey, uvReactive: s.uvReactive,
@@ -963,17 +969,21 @@ export async function createMeadowLensGame(ctx) {
       foley.chime(false);
     }
 
-    $('pImg').src = imgPinned;
-    $('pSub').textContent = isUpgrade ? `${title} · ${photoPts} (+${score})` : `${title} · ${score}`;
-    const pg = $('pGrade');
-    pg.textContent = grade;
-    pg.className = grade === 'S+' ? 'pgrade sp' : score === 0 ? 'pgrade dup' : 'pgrade';
-    $('pBreak').innerHTML = tags.map(t => `<span class="ptag ${t.hi ? 'hi' : t.warn ? 'warn' : ''}">${t.label}</span>`).join('');
-    $('polaroid').classList.add('show');
-    polaroidTimer = 1.95;
-    focusAfterShot = false;
+    if (journalOpen) {
+      buildContactSheet(true);
+    } else {
+      $('pImg').src = imgPinned;
+      $('pSub').textContent = isUpgrade ? `${title} · ${photoPts} (+${score})` : `${title} · ${score}`;
+      const pg = $('pGrade');
+      pg.textContent = grade;
+      pg.className = grade === 'S+' ? 'pgrade sp' : score === 0 ? 'pgrade dup' : 'pgrade';
+      $('pBreak').innerHTML = tags.map(t => `<span class="ptag ${t.hi ? 'hi' : t.warn ? 'warn' : ''}">${t.label}</span>`).join('');
+      $('polaroid').classList.add('show');
+      polaroidTimer = 1.95;
+      focusAfterShot = false;
+    }
 
-    if (shots.length >= FILM_SIZE) {
+    if (shots.length >= FILM_SIZE && !journalOpen) {
       if (journalTimer) clearTimeout(journalTimer);
       journalTimer = setTimeout(() => { journalTimer = 0; openJournal(true); }, 1600);
     }
@@ -992,6 +1002,8 @@ export async function createMeadowLensGame(ctx) {
     requestAnimationFrame(() => { fl.style.transition = 'opacity 180ms ease-out'; fl.style.opacity = '0'; });
 
     const reqManualId = manualTargetTimer > 0 ? manualTargetId : null;
+    const reqStickyId = liveStickyId;
+    const shotRoll = rollCounter;
     // Synchronized shutter-frame capture: canvas copy + GPU csVerify BOTH execute on the EXACT SAME rendered frame!
     ctx.captureNext = (glCanvas) => {
       const cap = captureRawFrame(glCanvas);
@@ -1007,10 +1019,11 @@ export async function createMeadowLensGame(ctx) {
         vpW: glCanvas.width,
         vpH: glCanvas.height,
         manualTargetId: reqManualId,
+        stickyId: reqStickyId,
       };
       verifier.readCapture().then(exactSubjects => {
         snapInFlight = false;
-        if (window.BG && window.BG.error) return;
+        if (shotRoll !== rollCounter || (window.BG && window.BG.error)) return;
         const exactEval = evaluateSubjects(exactSubjects, false, frozen);
         const imgPinned = renderPinnedFromRaw(cap, exactEval.primary);
         gradeShot(exactEval, cap.imgRaw, imgPinned, frozen);
